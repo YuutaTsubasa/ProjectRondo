@@ -1,7 +1,28 @@
 # ProjectRondo — Developer Handoff
 
-Last updated: 2026-10-11. Purpose: everything the next machine / developer / Claude session needs to
+Last updated: 2026-12-07. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
+
+## White City greybox (2026-12-07)
+
+A walkable greybox of the replanned city, for judging size, slopes, sightlines and running feel before
+any buildings are made. Dev-only: open `/tools/greybox/city.html` on the dev server. Nothing in the
+game imports it, so the current town, saves, stage entrances and atlas are untouched; it is silent.
+
+- `domain/city/cityPlan.ts` holds every coordinate. `citySurfaceHeight(x, z, ceiling)` answers for
+  stacked surfaces (the aqueduct and the valley under it), which `townSurfaceHeight` cannot, and
+  `outsideCity` clears the 98 m tower.
+- `presentation/city/` builds the meshes, the Havok bodies and the preview scene. Stairs are drawn as
+  treads over a smooth collision slope.
+- `tests/presentation/cityGreyboxRoutes.test.ts` runs the real player controller from the south gate to
+  the palace (37.9 s) and round the loop (100.9 s).
+- Plan changes: member terrace's east edge moved 8-10 m east so its street sits on it; a gate slope joins
+  0 m to the 2 m quay; lots trimmed off the roads; the lot west of the gate street is 6 m tall so the
+  main tower shows from the gate; piers slope down to -1 m because the sea stays at -3.5 m, where the
+  field's shoreline needs it.
+- Open: right-handed scenes put +X (east) on the left when facing +Z (north), so the world is the mirror
+  image of the plan, the atlas and the title art. From the overlook the harbour is on the right, and at
+  30 m most of it is hidden behind the parapet and the town.
 
 ## Review follow-up (2026-10-11)
 
