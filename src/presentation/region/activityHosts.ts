@@ -11,7 +11,7 @@ import {REGION_INTERACTION_PLACES,regionHeight} from '../../domain/region/region
 
 /** Ten static town hosts share two colored silhouettes and one material; no rigs or animation work. */
 export function createActivityHosts(scene:Scene){
- const material=new StandardMaterial('activity-host-cloth',scene);material.diffuseColor=Color3.White();material.specularColor.set(.08,.08,.08);
+ const material=new StandardMaterial('activity-host-cloth',scene);material.diffuseColor=Color3.White();material.specularColor.set(.08,.08,.08);material.emissiveColor.set(.3,.31,.34);
  const template=(uniform:string)=>{
   const parts:Mesh[]=[];
   const part=(mesh:Mesh,x:number,y:number,z:number,color:string)=>{

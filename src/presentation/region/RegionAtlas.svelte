@@ -36,7 +36,7 @@
  <svg bind:this={surface} data-region-atlas class="atlas" viewBox={`${cx-width/2} ${cy-height/2} ${width} ${height}`} role="application" aria-roledescription="可縮放地圖" aria-label="白色王城與周邊地圖，方向鍵移動" tabindex="0" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={()=>drag=undefined} onwheel={wheel} onkeydown={key}>
   <rect x="-1000" y="-1000" width="2000" height="2000" class="ocean"/>
   {#if !failed}<image class="capture" href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={-atlas.bounds.maxX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ} onerror={()=>failed=true}/>
-  {:else}<g class="fallback"><path d="M-130-57H40V63L73 166 83 225 67 275 20 290H-130Z"/>{#each REGION_TRAILS as trail}<polyline points={trail.map(([x,z])=>`${-x},${-z}`).join(' ')}/>{/each}</g>{/if}
+  {:else}<g class="fallback"><path d="M-210-400H96V-300L72-205 46-125V-50L60 22 80 63 73 166 83 225 67 275 20 290H-210Z"/>{#each REGION_TRAILS as trail}<polyline points={trail.map(([x,z])=>`${-x},${-z}`).join(' ')}/>{/each}</g>{/if}
   <g class="routes" aria-hidden="true">{#each REGION_TRAILS as trail}<polyline points={trail.map(([x,z])=>`${-x},${-z}`).join(' ')}/>{/each}</g>
   {#if markers}{#each markerPlaces as place}
    <g class="marker" class:compact={!labelled.has(place.id)} class:selected={selectedId===place.id} class:visited={visited(place.id)} transform={`translate(${-place.x} ${-place.z}) scale(${1/zoom})`} role="button" tabindex="0" aria-label={`選取${place.name}`} aria-pressed={selectedId===place.id} onclick={()=>onSelect(place.id)} onkeydown={e=>markerKey(e,place.id)}>

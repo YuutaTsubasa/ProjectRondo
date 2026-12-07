@@ -17,7 +17,7 @@ it('survives corrupt saves, blocked storage and unsafe positions',()=>{
 
 it('does not restore an old airborne or rooftop save inside a building',()=>{
  const raw=JSON.stringify({version:1,progress:createRegionProgress(),position:{x:14,y:20,z:-30}});
- const loaded=readRegionSave({getItem:()=>raw});expect(loaded.position.x).toBe(0);expect(loaded.position.z).toBe(-35);
+ const loaded=readRegionSave({getItem:()=>raw});expect(loaded.position.x).toBe(0);expect(loaded.position.z).toBe(-54);
 });
 
 it('rejects corrupted progress as a loadable save and leaves the current slot untouched on backup failure',()=>{
@@ -28,10 +28,17 @@ it('rejects corrupted progress as a loadable save and leaves the current slot un
 });
 
 it('turns positions saved while east was +X, once, and keeps their progress',()=>{
- const progress=createRegionProgress(),east=JSON.stringify({version:1,progress,position:{x:33,y:1.3,z:-20}});
+ const progress=createRegionProgress(),east=JSON.stringify({version:1,progress,position:{x:33,y:1.3,z:-90}});
  let stored:string|null=east;const storage={getItem:()=>stored,setItem:(_:string,value:string)=>{stored=value;}};
  const loaded=readRegionSave(storage);
- expect(loaded).toEqual({progress,position:{x:-33,y:1.3,z:-20}});
+ expect(loaded.progress).toEqual(progress);expect([loaded.position.x,loaded.position.z]).toEqual([-33,-90]);
  writeRegionSave(storage,loaded);
  expect(readRegionSave(storage)).toEqual(loaded);
+});
+
+it('resumes old-town positions at the gate, and new ones on the surface the player stood on',()=>{
+ const progress=createRegionProgress(),load=(save:object)=>readRegionSave({getItem:()=>JSON.stringify({version:1,eastX:-1,progress,...save})}).position;
+ expect(load({position:{x:10,y:13.2,z:188}})).toEqual({x:0,y:1.3,z:-54});
+ expect(load({city:2,position:{x:82,y:37.1,z:163}})).toEqual({x:82,y:37.3,z:163});
+ expect(load({city:2,position:{x:40,y:42.6,z:309}}).y).toBeGreaterThan(40);
 });

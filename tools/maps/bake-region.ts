@@ -20,11 +20,14 @@ generate.onclick=async()=>{
   scene.imageProcessingConfiguration.exposure=1;scene.imageProcessingConfiguration.contrast=1;
   await scene.whenReadyAsync();if(!live)return;
   // Build shader variants for the capture camera without running a permanent second render loop.
+  engine.setSize(1024,1024);
   for(let i=0;i<4;i++){scene.render();await new Promise<void>(r=>requestAnimationFrame(()=>r()));}
   receipt={image:'/maps/white-tide-atlas.png',size:1024,bounds,generatedAt:new Date().toISOString(),orientation:'north:+Z,east:-X',source:'createRegionScene'};
   metadata.textContent=JSON.stringify(receipt,null,2);status.textContent='生成完成 · 1024 × 1024 · 北方朝上';png.disabled=false;manifest.disabled=false;
  }catch(error){console.error(error);status.textContent='生成失敗，可以重新生成。';}finally{generate.disabled=false;}
 };
-png.onclick=()=>{if(!region)return;region.scene.render();const out=document.createElement('canvas');out.width=out.height=1024;const ctx=out.getContext('2d')!;ctx.drawImage(canvas,0,0);out.toBlob(blob=>{if(blob)download(blob,'white-tide-atlas.png');},'image/png');};
+// Babylon follows the canvas's CSS size when the page resizes; the capture is always 1024.
+const capture=()=>{engine.setSize(1024,1024);region!.scene.render();};
+png.onclick=()=>{if(!region)return;capture();const out=document.createElement('canvas');out.width=out.height=1024;const ctx=out.getContext('2d')!;ctx.drawImage(canvas,0,0);out.toBlob(blob=>{if(blob)download(blob,'white-tide-atlas.png');},'image/png');};
 manifest.onclick=()=>download(new Blob([JSON.stringify(receipt,null,2)],{type:'application/json'}),'white-tide-atlas.json');
 window.addEventListener('pagehide',()=>{live=false;region?.dispose();engine.dispose();});

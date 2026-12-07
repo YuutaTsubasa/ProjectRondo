@@ -1,5 +1,5 @@
-import { CITY_BOUNDS, CITY_CLIFFS, CITY_DECKS, CITY_LOTS, CITY_MARKERS, CITY_SQUARES, CITY_STREETS, CITY_TERRACES, CITY_TOWERS, FIELD_EDGE_Z, FOUNDATION_Y, circle, cityTerrainHeight, deckHeight, insideOutline, type CityDeck, type DeckPoint, type PlanPoint } from '../../domain/city/cityPlan';
-import { REGION_BOUNDS } from '../../domain/region/regionLayout';
+import { CITY_BOUNDS, CITY_CLIFFS, CITY_DECKS, CITY_LOTS, CITY_MARKERS, CITY_SQUARES, CITY_STREETS, CITY_TERRACES, CITY_TOWERS, FOUNDATION_Y, circle, cityTerrainHeight, deckHeight, insideOutline, type CityDeck, type DeckPoint, type PlanPoint } from '../../domain/city/cityPlan';
+import { FIELD_EDGE_Z, MEADOW_BOUNDS } from '../../domain/region/meadow';
 
 type P3 = readonly [x: number, y: number, z: number];
 type Rgb = readonly [number, number, number];
@@ -11,7 +11,7 @@ const PAVING: Record<number, Rgb> = { 0: [.80, .77, .69], 2: [.83, .79, .70], 6:
 const COLORS = {
   wall: [.62, .60, .56], rock: [.43, .42, .39], street: [.93, .91, .85], steps: [.91, .81, .57], lot: [.76, .67, .52], palace: [.50, .56, .77], spire: [.22, .29, .52],
   white: [.90, .90, .91], parapet: [.70, .70, .72], wood: [.55, .42, .28], grass: [.36, .47, .27], steep: [.46, .45, .38], sand: [.66, .61, .47],
-  stage: [.86, .36, .08], story: [.02, .52, .49], parlor: [.60, .16, .46],
+  stage: [.86, .36, .08], parlor: [.60, .16, .46],
 } as const;
 
 /** Adds one triangle facing `out`; the caller need not care about vertex order. */
@@ -180,8 +180,9 @@ function joined(...parts: readonly Triangles[]): Triangles {
 }
 
 export interface CityGeometry { readonly solid: Triangles; readonly collision: Triangles; readonly terrain: Triangles; readonly paint: Triangles; readonly markers: Triangles }
-/** `solid` is drawn, `collision` has smooth slopes under its stairs; terrain serves both purposes. */
-export function buildCityGeometry(): CityGeometry {
+/** `solid` is drawn, `collision` has smooth slopes under its stairs; terrain serves both purposes.
+ * Only the preview needs its own stand-in field: the region has the real meadow. */
+export function buildCityGeometry(withField = true): CityGeometry {
   const shared = triangles(), steps = triangles(), slopes = triangles(), paint = triangles(), markers = triangles();
   for (const cliff of CITY_CLIFFS) {
     walls(shared, cliff.top, cliff.topY, cliff.foot, cliff.footY, COLORS.rock);
@@ -217,6 +218,7 @@ export function buildCityGeometry(): CityGeometry {
   for (const square of CITY_SQUARES) cap(paint, square.outline, square.y + .02, COLORS.street);
   for (const street of CITY_STREETS) ribbon(paint, street.line.map(([x, z]) => [x, z, street.y + .02] as const), street.half, COLORS.street);
   for (const m of CITY_MARKERS) prism(markers, circle(m.x, m.z, .35, 8), m.y, m.y + 3.2, COLORS[m.kind], COLORS[m.kind]);
-  const city = terrain(-112.5, CITY_BOUNDS.maxX + 10, FIELD_EDGE_Z, CITY_BOUNDS.maxZ + 10), field = terrain(REGION_BOUNDS.minX, CITY_BOUNDS.maxX + 10, -200, FIELD_EDGE_Z);
-  return { solid: joined(shared, steps), collision: joined(shared, slopes), terrain: joined(city, field), paint, markers };
+  const city = terrain(-112.5, CITY_BOUNDS.maxX + 10, FIELD_EDGE_Z, CITY_BOUNDS.maxZ + 10);
+  const field = withField ? [terrain(MEADOW_BOUNDS.minX, CITY_BOUNDS.maxX + 10, -200, FIELD_EDGE_Z)] : [];
+  return { solid: joined(shared, steps), collision: joined(shared, slopes), terrain: joined(city, ...field), paint, markers };
 }

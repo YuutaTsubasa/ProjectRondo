@@ -8,13 +8,12 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import type { Material } from '@babylonjs/core/Materials/material';
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
-import { COURSE_ENTRANCE, REGION_INTERACTION_PLACES, REGION_PLACES, regionHeight, regionPathDistance } from '../../domain/region/regionLayout';
+import { REGION_INTERACTION_PLACES, REGION_PLACES, regionHeight, regionPathDistance } from '../../domain/region/regionLayout';
 import type { TownBounds } from '../town/townAssets';
 import { createNaturalFoliage } from '../babylon/naturalFoliage';
 import { grassMesh, grassMaterial } from '../babylon/scatter';
@@ -33,17 +32,10 @@ export function createRegionScenery(scene: Scene) {
   const stone = material('weathered-stone', '#777e6d'), ivory = material('pale-stone', '#b7b5a1'), wood = material('timber', '#67563f');
   const surface = createStoneTextures(scene);
   for(const mat of [stone,ivory]){mat.diffuseTexture=surface.albedo;mat.bumpTexture=surface.normal;mat.diffuseColor.scaleInPlace(.7);}
-  const palaceStone = new PBRMaterial('region-palace-cut-stone', scene);
-  palaceStone.albedoColor = Color3.FromHexString('#e6e0d2').toLinearSpace();
-  palaceStone.albedoTexture = surface.albedo; palaceStone.bumpTexture = surface.normal;
-  palaceStone.metallicTexture = surface.roughness; palaceStone.useRoughnessFromMetallicTextureAlpha = false;
-  palaceStone.useRoughnessFromMetallicTextureGreen = true; palaceStone.useMetallnessFromMetallicTextureBlue = true;
-  palaceStone.roughness = .8; palaceStone.metallic = 0; palaceStone.environmentIntensity = .15;
-  const royalBlue = material('palace-blue-banner', '#416b91'), trim = material('palace-gold-trim', '#baa16a');
   const metal = material('signal-bronze', '#857050'), light = material('signal-light', '#91d6d7');
   light.emissiveColor = new Color3(.19, .53, .55);
   const register = (mesh: Mesh, mat: Material, solid = false) => {
-    mesh.material = mat; if(mat===stone||mat===ivory||mat===palaceStone)applyStoneUV(mesh); mesh.isPickable = false; casters.push(mesh); receivers.push(mesh);
+    mesh.material = mat; if(mat===stone||mat===ivory)applyStoneUV(mesh); mesh.isPickable = false; casters.push(mesh); receivers.push(mesh);
     if (solid) {
       new PhysicsAggregate(mesh, PhysicsShapeType.BOX, { mass: 0, friction: .8 }, scene);
       mesh.computeWorldMatrix(true); const bounds = mesh.getBoundingInfo().boundingBox;
@@ -75,22 +67,6 @@ export function createRegionScenery(scene: Scene) {
   // The white stone ring: a modest ring of columns, not a wall across the main road.
   for (const [x, z, height] of [[6, -121, 3.4], [-6, -121, 4.8], [6, -113, 2.3], [-6, -113, 3.4]]) post('relay-column', x, z, height, .8, ivory);
   box('relay-lintel', -6, regionHeight(-6, -117) + 4.8, -117, 1.2, .65, 9, ivory);
-  // Northwest tower square: open passage with the same white stone and blue banners as the palace.
-  const { x: courseX, z: courseZ } = COURSE_ENTRANCE;
-  box('palace-entry-paving', courseX, .025, courseZ - 1, 12, .05, 10, palaceStone, false);
-  for (const sign of [-1, 1]) {
-    const x = courseX + sign * 4.7;
-    box('palace-entry-plinth', x, .3, courseZ, 1.7, .6, 2, palaceStone);
-    box('palace-entry-pier', x, 3.4, courseZ, 1.15, 5.6, 1.5, palaceStone);
-    box('palace-entry-capital', x, 6.25, courseZ, 1.65, .4, 1.9, palaceStone);
-    box('palace-entry-banner', x, 4.35, courseZ - .78, .68, 2.25, .035, royalBlue, false);
-    box('palace-entry-banner-trim', x, 3.3, courseZ - .805, .7, .12, .04, trim, false);
-  }
-  box('palace-entry-lintel', courseX, 6.65, courseZ, 11.1, .5, 1.9, palaceStone);
-  box('palace-entry-cornice', courseX, 7.02, courseZ, 11.7, .24, 2.15, palaceStone);
-  box('palace-entry-inlay', courseX, 6.65, courseZ - .965, 8.2, .16, .04, royalBlue, false);
-  const crest = CreateTorus('region-palace-entry-crest', { diameter: 1.15, thickness: .12, tessellation: 32 }, scene);
-  crest.position.set(courseX, 7.6, courseZ); crest.rotation.x = Math.PI / 2; register(crest, trim);
   // Ridge cairns frame the view without closing the arriving trail.
   for (const [x, z] of [[109, -90], [110, -80]]) {
     box('ridge-cairn-base', x, regionHeight(x, z) + .6, z, 2.3, 1.2, 2, stone);
@@ -104,13 +80,11 @@ export function createRegionScenery(scene: Scene) {
   // Cove fishing shelter and shoreline boulders sit north of the arrival clearing.
   for (const x of [-59, -69]) post('cove-mooring', x, -188, 1.8, .4, wood);
   box('cove-bench', -63, regionHeight(-63, -188) + .5, -188, 4, .25, .8, wood);
-  // North shoulders end visibly at the town's retaining wall rather than an invisible edge.
-  for (const [x, width] of [[85, 88], [-62, 43]]) box('northern-retaining-wall', x, .85, -64.3, width, 1.7, 1.1, stone);
-
   createVegetation(scene, casters, receivers, cameraSolids, wood, stone);
   const current = material('aqueduct-current', '#65cedc'); current.emissiveColor = new Color3(.06, .35, .39);
-  // Flow exits over the existing east parapet into the sea; it is decorative and below the walkway.
-  const water = box('aqueduct-water', -40.3, -1.4, -23, .32, 3.6, 2.2, current, false);
+  // Decorative outflow down the quay wall beside the aqueduct host; the wall leans 17 degrees off north.
+  const water = box('aqueduct-water', -51.7, -1.1, 5, .32, 5, 2.2, current, false);
+  water.rotation.y = Math.atan2(10, 32);
   let time = 0;
   scene.onBeforeRenderObservable.add(() => {
     time += Math.min(.05, scene.getEngine().getDeltaTime() / 1000);

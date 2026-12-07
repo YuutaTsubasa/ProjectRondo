@@ -1,7 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {townSurfaceHeight} from '../../src/domain/town/townTerraces';
 import {TOWN_BOUNDS,townLocation,outsideTown} from '../../src/domain/town/townLayout';
-import {regionHeight,isRegionPositionSafe} from '../../src/domain/region/regionLayout';
 
 // Player-sized clearance is checked separately against the rendered static bodies.
 const route=[[10,188],[10,217],[10,241],[10,267],[10,284],[-29,284],[-29,267],[-29,217],[10,217]];
@@ -12,9 +11,7 @@ describe('palace public floor',()=>{
    for(let j=0;j<=steps;j++){
     const x=ax+(bx-ax)*j/steps,z=az+(bz-az)*j/steps;
     expect(townSurfaceHeight(x,z),`floor at ${x},${z}`).toBe(12);
-    expect(regionHeight(x,z)).toBe(12);
     expect(outsideTown(x,13.3,z)).toBe(false);
-    expect(isRegionPositionSafe({x,y:13.3,z})).toBe(true);
    }
   }
   expect(TOWN_BOUNDS.maxZ).toBeGreaterThanOrEqual(291);

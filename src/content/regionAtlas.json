@@ -1,14 +1,14 @@
 {
   "size": 1024,
   "bounds": {
-    "minX": -280,
-    "maxX": 325,
+    "minX": -327,
+    "maxX": 377,
     "minZ": -302,
-    "maxZ": 303
+    "maxZ": 402
   },
-  "generatedAt": "2026-10-21T02:52:51.879Z",
+  "generatedAt": "2026-12-07T08:32:15.535Z",
   "orientation": "north:+Z,east:-X",
   "source": "createRegionScene",
   "image": "/maps/white-tide-atlas.png",
-  "sha256": "300c46b2372b46aa4934ff4c9a3e3312dbf54c88ccd84bdbcddacd14513040e5"
+  "sha256": "4459663a0ab0a91bf965ae3ca4a70af30ca169aa896ec5f0c1e5c0ca3577baab"
 }

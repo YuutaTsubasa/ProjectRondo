@@ -4,8 +4,6 @@ import { Camera } from '@babylonjs/core/Cameras/camera';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { HavokPlugin } from '@babylonjs/core/Physics/v2/Plugins/havokPlugin';
-import { PhysicsRaycastResult } from '@babylonjs/core/Physics/physicsRaycastResult';
-import type { PhysicsEngine } from '@babylonjs/core/Physics/v2/physicsEngine';
 import '@babylonjs/core/Physics/joinedPhysicsEngineComponent';
 import { createCharacterRig } from '../babylon/characterRig';
 import { CAPSULE_HALF, spawnCentreY } from '../babylon/capsule';
@@ -20,6 +18,7 @@ import { createShadows } from '../babylon/shadows';
 import { deviceInput } from '../input/deviceInput';
 import { createTownSea } from '../town/townSea';
 import { CITY_ROUTES, CITY_SPAWN, SEA_Y, citySurfaceHeight, followRoute, outsideCity, type CityRouteId, type PlanPoint } from '../../domain/city/cityPlan';
+import { keepCameraClear } from './cityCamera';
 import { createCityWorld } from './cityWorld';
 
 /** Where to stand and the point to look toward; a negative `pitch` looks down. */
@@ -45,19 +44,6 @@ export interface CityGreybox {
 }
 
 const LEVEL_PITCH = .02;
-const CAMERA_PADDING = .3, MIN_CAMERA_DISTANCE = .4;
-/** Pulls the camera in front of anything solid between it and the player. */
-function keepCameraClear(scene: Scene, camera: TargetCamera): void {
-  const engine = scene.getPhysicsEngine() as PhysicsEngine, hit = new PhysicsRaycastResult();
-  scene.onBeforeRenderObservable.add(() => {
-    const aim = camera.getTarget().clone(), offset = camera.position.subtract(aim), distance = offset.length();
-    if (distance <= MIN_CAMERA_DISTANCE) return;
-    engine.raycastToRef(aim, aim.add(offset.scale((distance + CAMERA_PADDING) / distance)), hit);
-    if (!hit.hasHit) return;
-    const clear = Math.max(MIN_CAMERA_DISTANCE, Vector3.Distance(aim, hit.hitPointWorld) - CAMERA_PADDING);
-    if (clear < distance) { camera.position.copyFrom(aim.add(offset.scale(clear / distance))); camera.setTarget(aim); }
-  });
-}
 
 const OVERHEAD_HALF = 265;
 /** North-up orthographic camera over the whole plan. */

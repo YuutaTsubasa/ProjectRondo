@@ -17,21 +17,25 @@ function toMesh(scene: Scene, name: string, source: Triangles): Mesh {
 }
 const collide = (scene: Scene, mesh: Mesh) => new PhysicsAggregate(mesh, PhysicsShapeType.MESH, { mass: 0, friction: .8 }, scene);
 
-/** The greybox's meshes and Havok bodies, shared by the preview and the headless route test. */
-export function createCityWorld(scene: Scene): { readonly casters: readonly Mesh[]; readonly receivers: readonly Mesh[] } {
-  const geometry = buildCityGeometry();
+/** The city's meshes and Havok bodies. `preview` adds marker posts and a stand-in field; the region has hosts and the real meadow. */
+export function createCityWorld(scene: Scene, preview = true): { readonly casters: readonly Mesh[]; readonly receivers: readonly Mesh[] } {
+  const geometry = buildCityGeometry(preview);
   const material = (name: string) => {
     const result = new StandardMaterial(name, scene);
     result.diffuseColor = new Color3(.8, .8, .8); result.specularColor = Color3.Black(); result.backFaceCulling = false;
+    // The region's light is tuned for grass and leaves flat shaded walls black.
+    if (!preview) { result.diffuseColor.set(.52, .52, .52); result.emissiveColor.set(.46, .48, .53); }
     return result;
   };
   const stone = material('city-greybox'), paint = material('city-greybox-paint');
   paint.zOffset = -2;
   const solid = toMesh(scene, 'city-solid', geometry.solid), ground = toMesh(scene, 'city-terrain', geometry.terrain);
-  const streets = toMesh(scene, 'city-streets', geometry.paint), markers = toMesh(scene, 'city-markers', geometry.markers);
-  solid.material = ground.material = markers.material = stone; streets.material = paint;
+  const streets = toMesh(scene, 'city-streets', geometry.paint);
+  solid.material = ground.material = stone; streets.material = paint;
   const collision = toMesh(scene, 'city-collision', geometry.collision);
   collision.isVisible = false;
   collide(scene, collision); collide(scene, ground);
-  return { casters: [solid, markers], receivers: [solid, ground, streets] };
+  const casters = [solid];
+  if (preview) { const markers = toMesh(scene, 'city-markers', geometry.markers); markers.material = stone; casters.push(markers); }
+  return { casters, receivers: [solid, ground, streets] };
 }

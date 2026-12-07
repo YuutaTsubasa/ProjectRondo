@@ -5,8 +5,9 @@ import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { HavokPlugin } from '@babylonjs/core/Physics/v2/Plugins/havokPlugin';
 import '@babylonjs/core/Physics/joinedPhysicsEngineComponent';
-import { REGION_SPAWN, isRegionPositionSafe, regionHeight, regionLocation } from '../../domain/region/regionLayout';
+import { REGION_SPAWN, REGION_SPAWN_FACING, isRegionPositionSafe, regionHeight, regionLocation } from '../../domain/region/regionLayout';
 import { regionMusicScene } from '../../domain/region/regionMusic';
+import { CAPSULE_HALF } from '../babylon/capsule';
 import { createCharacterRig } from '../babylon/characterRig';
 import type { Player } from '../babylon/playerController';
 import type { FollowCamera } from '../babylon/followCamera';
@@ -20,12 +21,11 @@ import { loadHavok } from '../babylon/havokModule';
 import { disposeLevel, type LevelParts } from '../babylon/levelTeardown';
 import { exposeDevHandle } from '../babylon/devHandles';
 import { createHubAudio, type HubAudio } from '../audio/hubAudio';
-import { createTownAssets } from '../town/townAssets';
-import { createTownScenery } from '../town/townScenery';
+import { keepCameraClear } from '../city/cityCamera';
+import { createCityWorld } from '../city/cityWorld';
 import { createParlorFrontage } from '../town/parlorFrontage';
 import { createParlorInterior } from '../parlor/parlorInterior';
-import { inParlor, PARLOR_NAME } from '../../domain/town/mahjongParlor';
-import { townCameraPosition } from '../town/townCamera';
+import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongParlor';
 import { createRegionTerrain } from './regionTerrain';
 import { createRegionScenery } from './regionScenery';
 
@@ -43,13 +43,13 @@ export interface RegionScene {
   dispose(): void;
 }
 
-/** A single physics world connects town, meadow, ridgeline and coast. The session owns expeditions. */
+/** A single physics world connects city, meadow, ridgeline and coast. The session owns expeditions. */
 export async function createRegionScene(
   engine: Engine,
   canvas: HTMLCanvasElement,
   spawn: { x: number; y: number; z: number } = REGION_SPAWN,
-  /** World X/Z direction the player faces on arrival; the camera starts behind it. Defaults to south. */
-  facing: { x: number; z: number } = { x: 0, z: -1 },
+  /** World X/Z direction the player faces on arrival; the camera starts behind it. Defaults to north. */
+  facing: { x: number; z: number } = REGION_SPAWN_FACING,
 ): Promise<RegionScene> {
   const scene = new Scene(engine), parts: LevelParts = {};
   try {
@@ -58,8 +58,7 @@ export async function createRegionScene(
     sun.intensity = 2.5;
     scene.getLightByName('ambient')!.intensity = .38;
     scene.enablePhysics(Vector3.Zero(), new HavokPlugin(true, await loadHavok()));
-    const assets = await createTownAssets(scene);
-    const town = createTownScenery(scene, assets, { southExitWidth: 12, backdrop: false, sea: false });
+    const city = createCityWorld(scene, false);
     const parlorFrontage = await createParlorFrontage(scene);
     const parlor = await createParlorInterior(scene);
     const terrain = createRegionTerrain(scene);
@@ -67,11 +66,12 @@ export async function createRegionScene(
     const scenery = createRegionScenery(scene);
     const objectiveMarker = createRegionObjectiveMarker(scene);
     const initial = isRegionPositionSafe(spawn) ? spawn : REGION_SPAWN;
-    const arrival = initial === spawn ? facing : { x: 0, z: -1 }, arrivalYaw = Math.atan2(-arrival.x, -arrival.z);
+    const arrival = initial === spawn ? facing : REGION_SPAWN_FACING, arrivalYaw = Math.atan2(-arrival.x, -arrival.z);
+    let playerY = initial.y;
     const rig = await createCharacterRig(scene, {
       canvas,
       makeShadows: camera => createShadows(sun, camera, { maxZ: 105, cascades: 3 }),
-      groundHeight: (x, z) => isRegionPositionSafe({ x, y: 1, z }) ? regionHeight(x, z) : inParlor({ x, y: 1.2, z }) ? 0 : null,
+      groundHeight: (x, z) => inParlor({ x, y: PARLOR_ORIGIN.y + 1.2, z }) ? PARLOR_ORIGIN.y : isRegionPositionSafe({ x, y: 1, z }) ? regionHeight(x, z, playerY + 1) : null,
       spawn: new Vector3(initial.x, initial.y, initial.z),
       crystals: createCrystals(scene, []),
       initialYaw: arrivalYaw,
@@ -82,9 +82,8 @@ export async function createRegionScene(
     parts.rig = rig;
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
-    const buildings = assets.flatMap(asset => asset.meshes);
-    rig.shadows.cast(...town.casters, ...scenery.casters, ...parlorFrontage.casters, ...parlor.casters, ...buildings);
-    rig.shadows.receive(terrain.ground, ...town.receivers, ...scenery.receivers, ...parlor.receivers, ...buildings);
+    rig.shadows.cast(...city.casters, ...scenery.casters, ...parlorFrontage.casters, ...parlor.casters);
+    rig.shadows.receive(terrain.ground, ...city.receivers, ...scenery.receivers, ...parlor.receivers);
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
     scene.fogDensity = .0016;
@@ -92,40 +91,49 @@ export async function createRegionScene(
     parts.audio = audio;
     let musicScene = regionMusicScene(initial.z);
     audio.setMusicScene(musicScene);
-    const cameraSolids = [...town.cameraSolids, ...scenery.cameraSolids, ...parlor.cameraSolids];
     let disposed = false;
+    // The two last footholds, a second apart: a fall returns to the older one, clear of the edge.
+    const start = new Vector3(initial.x, initial.y, initial.z);
+    let footholds = [start, start], sinceFoothold = 0;
     const teleport = (point: { x: number; y: number; z: number }, facing: { x: number; z: number }) => {
       if (disposed) return;
-      rig.player.teleport(new Vector3(point.x, point.y, point.z));
+      const to = new Vector3(point.x, point.y, point.z);
+      rig.player.teleport(to); playerY = to.y;
+      if (!inParlor(to)) footholds = [to, to];
       rig.player.motion = { ...rig.player.motion, facing: { x: facing.x, y: facing.z } };
       const yaw = Math.atan2(-facing.x, -facing.z);
       rig.player.root.rotation.y = yaw;
       rig.follow.snap(yaw); scene.resetLastAnimationTimeFrame();
     };
-    const reset = () => teleport(REGION_SPAWN, { x: 0, z: -1 });
+    const reset = () => teleport(REGION_SPAWN, REGION_SPAWN_FACING);
     let seconds = 0;
     scene.onBeforeRenderObservable.add(() => {
       const position = rig.player.capsulePosition();
-      if (!isRegionPositionSafe(position) && !inParlor(position)) reset();
-      seconds += Math.min(.05, engine.getDeltaTime() / 1000);
+      const dt = Math.min(.05, engine.getDeltaTime() / 1000);
+      playerY = position.y; seconds += dt; sinceFoothold += dt;
+      if (!inParlor(position)) {
+        if (!isRegionPositionSafe(position)) { rig.player.teleport(footholds[0]); playerY = footholds[0].y; rig.follow.snap(); }
+        else if (sinceFoothold > 1) {
+          const ground = regionHeight(position.x, position.z, position.y);
+          if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
+        }
+      }
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       const nextMusicScene = regionMusicScene(rig.player.root.position.z, musicScene);
       if (nextMusicScene !== musicScene) {
         musicScene = nextMusicScene;
         audio.setMusicScene(musicScene);
       }
-      const camera = rig.follow.camera, target = camera.getTarget();
-      camera.position.copyFrom(townCameraPosition(target, camera.position, cameraSolids));
-      camera.setTarget(target);
     });
+    keepCameraClear(scene, rig.follow.camera);
     const region: RegionScene = {
       scene, player: rig.player, follow: rig.follow, audio, reset, teleport,
-      getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.root.position.z),
+      getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
       suspendInput: on => { if (!disposed) rig.suspendInput(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
       dispose: () => { if (disposed) return; disposed = true; disposeLevel(scene, parts); },
     };
-    exposeDevHandle(scene, 'region', region); exposeDevHandle(scene, 'regionAssets', assets);
+    exposeDevHandle(scene, 'region', region);
     exposeDevHandle(scene, 'shadows', rig.shadows);
     await waitForAudioReadiness(()=>audio.whenReady());
     return region;

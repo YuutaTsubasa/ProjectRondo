@@ -27,7 +27,7 @@ it.each(['course','palace','course-2','course-3','course-4','course-5','palace-1
  expect(document.querySelector('.overlay')).toBeNull();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
  const saved=JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!);expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!)).toEqual(returnPosition);
  if(id==='course'||id==='palace')expect(saved.progress.completedExpeditions).toContain(id);
- if(id==='course')expect(saved.position).toEqual({x:20,y:1.3,z:40});
+ if(id==='course')expect(saved.position).toEqual({x:-20.5,y:7.3,z:57});
 });
 it('loads a save from the removed story into free exploration and keeps its records',async()=>{
  localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter:'relay-report',discoveries:['ridge'],completedExpeditions:['course']},position:{x:0,y:1.3,z:-35}}));await start();expect(document.querySelector('.overlay')).toBeNull();
@@ -116,7 +116,7 @@ it('enters the mahjong parlor, talks to 一目元 and leaves at its door',async(
  expect(teleported()).toEqual({point:PARLOR_ARRIVAL,facing:{x:0,z:1}});
  expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position).toEqual(PARLOR_RETURN);
  // Spawning beside the door offers leaving; the host is across the room.
- expect(button('離開 · 白石街')).toBeTruthy();
+ expect(button('離開 · 南門街')).toBeTruthy();
  await move('parlor host');expect(button('交談 · 一目元')).toBeTruthy();key('e');await settle();
  expect(document.body.textContent).toContain('一目元');expect(document.querySelector('.chapter h2')?.textContent).toBe('白石台麻館');
  expect(document.querySelector('[data-world-paused=true]')).not.toBeNull();
@@ -127,7 +127,7 @@ it('enters the mahjong parlor, talks to 一目元 and leaves at its door',async(
  key('e');await settle();expect(document.querySelector('.chapter .titles p')?.textContent).toContain('花牌要分開收');await skip();
  await move('parlor exit');key('e');await settle();
  expect(document.querySelector('[data-world-paused]')).toBe(worldNode);
- expect(teleported()).toEqual({point:PARLOR_RETURN,facing:{x:1,z:0}});
+ expect(teleported()).toEqual({point:PARLOR_RETURN,facing:{x:0,z:-1}});
  expect(button('進入 · 白石台麻館')).toBeTruthy();
  expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position).toEqual(PARLOR_RETURN);
 });
@@ -135,7 +135,7 @@ it('enters the mahjong parlor, talks to 一目元 and leaves at its door',async(
 it('returns from the parlor to the south gate from the pause menu',async()=>{
  await start();await move('parlor door');key('e');await settle();
  key('Escape');await settle();button('返回王城南門').click();await settle();
- expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position.z).toBe(-35);
+ expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position.z).toBe(-54);
 });
 
 it('NEW GAME forgets the parlor introduction once the new run saves',async()=>{
@@ -146,13 +146,13 @@ it('NEW GAME forgets the parlor introduction once the new run saves',async()=>{
  expect(JSON.parse(localStorage.getItem(PARLOR_SAVE_KEY)!).talks).toBe(0);
 });
 
-it('never saves a position inside the parlor and resumes a door save facing the street',async()=>{
+it('never saves a position inside the parlor and resumes a door save facing along it',async()=>{
  await start();await move('parlor door');key('e');await settle();
  await move('parlor host');window.dispatchEvent(new Event('pagehide'));await settle();
  const {PARLOR_RETURN}=await import('../../src/domain/town/mahjongParlor');
  expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position).toEqual(PARLOR_RETURN);
  await unmount(app!);app=undefined;document.body.innerHTML='';await start();
- expect(JSON.parse(document.querySelector('[data-spawn-facing]')!.getAttribute('data-spawn-facing')!)).toEqual({x:1,z:0});
+ expect(JSON.parse(document.querySelector('[data-spawn-facing]')!.getAttribute('data-spawn-facing')!)).toEqual({x:0,z:-1});
 });
 
 it('shows the parlor door, not the far room, on the map while indoors',async()=>{

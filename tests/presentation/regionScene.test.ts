@@ -13,8 +13,8 @@ vi.mock('../../src/presentation/babylon/environment', () => ({ createEnvironment
 } }));
 vi.mock('../../src/presentation/babylon/characterRig', () => ({ createCharacterRig: state.rig }));
 vi.mock('../../src/presentation/audio/hubAudio', () => ({ createHubAudio: state.audio }));
-vi.mock('../../src/presentation/town/townAssets', () => ({ createTownAssets: async () => [] }));
-vi.mock('../../src/presentation/town/townScenery', () => ({ createTownScenery: () => ({ casters: [], receivers: [], cameraSolids: [] }) }));
+vi.mock('../../src/presentation/city/cityWorld', () => ({ createCityWorld: () => ({ casters: [], receivers: [] }) }));
+vi.mock('../../src/presentation/city/cityCamera', () => ({ keepCameraClear: vi.fn() }));
 vi.mock('../../src/presentation/region/regionTerrain', () => ({ createRegionTerrain: () => ({ ground: {} }) }));
 vi.mock('../../src/presentation/region/regionScenery', () => ({ createRegionScenery: () => ({ casters: [], receivers: [], cameraSolids: [] }) }));
 vi.mock('../../src/presentation/babylon/wind', () => ({ createWind: vi.fn() }));
@@ -113,4 +113,22 @@ it('keeps the region builder pending until the required music is decoded',async(
   expect(state.audio.mock.calls.at(-1)?.[3]).toEqual({musicCues:['music.town','music.meadow']});
   ready();const region=await building;expect(shown).toHaveBeenCalledOnce();region.dispose();
  }finally{engine.dispose();}
+});
+
+it('returns a fall into the harbour to an earlier foothold, not to the gate', async () => {
+  const engine = new NullEngine(), position = new Vector3(-42, 3, 90), teleport = vi.fn();
+  engine.getDeltaTime = () => 50;
+  try {
+    state.rig.mockResolvedValue({
+      player: { motion: {}, root: { position, rotation: Vector3.Zero() }, capsulePosition: () => position, teleport },
+      follow: { camera: {}, snap: vi.fn() }, shadows: { cast: vi.fn(), receive: vi.fn() }, dispose: vi.fn(), suspendInput: vi.fn(),
+    });
+    state.audio.mockReturnValue({ whenReady: vi.fn().mockResolvedValue(undefined), setMusicScene: vi.fn(), dispose: vi.fn() });
+    const region = await createRegionScene(engine, document.createElement('canvas'));
+    const run = (x: number, y: number) => { position.x = x; position.y = y; for (let i = 0; i < 22; i++) region.scene.onBeforeRenderObservable.notifyObservers(region.scene); };
+    run(-42, 3); run(-44, 3); expect(teleport).not.toHaveBeenCalled();
+    position.x = -60; position.y = -4; region.scene.onBeforeRenderObservable.notifyObservers(region.scene);
+    expect(teleport.mock.calls[0][0].asArray()).toEqual([-42, 3, 90]);
+    region.dispose();
+  } finally { engine.dispose(); }
 });

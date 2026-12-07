@@ -48,10 +48,10 @@
  // Maps and the HUD place the player at the parlor's street door, not at the far-off room.
  const mapPosition=$derived(indoors?PARLOR_RETURN:position);
  const parlorSpot=$derived(indoors?nearbyParlorSpot(toParlorRoom(position)):undefined);
- // A save at the parlor door resumes facing the street, not the sidewalk trees behind.
+ // A save at the parlor door resumes the way leaving does.
  const spawnFacing=$derived(Math.hypot(spawn.x-PARLOR_RETURN.x,spawn.z-PARLOR_RETURN.z)<.5?PARLOR_RETURN_FACING:undefined);
  const paused=$derived(loading||fading||!!dialogue||modal!==null||!!error);
- const prompt=$derived(parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 白石街':nearDoor?`進入 · ${PARLOR_NAME}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
+ const prompt=$derived(parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
  // The talk count is saved with the region, so NEW GAME replaces it only when the new run first saves.
  function persist(){saveWarning=!writeRegionSave(storage,{progress,position:safePosition});writeParlorTalks(storage,parlorTalks);lastSavedAt=Date.now();}
  function inform(text:string){notice=text;if(noticeTimer)clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice='',5000);}
@@ -69,7 +69,7 @@
   if(mode!=='world'||error)return;position=next;locationLabel=label;
   // Indoors the door stays the safe position, so a save never resumes inside the room.
   if(inParlor(next)){if(Date.now()-lastSavedAt>5000)persist();return;}
-  const onGround=Math.abs(next.y-regionHeight(next.x,next.z)-1.2)<.3;
+  const onGround=Math.abs(next.y-regionHeight(next.x,next.z,next.y)-1.2)<.3;
   if(onGround)safePosition={...next};
   const place=nearbyRegionPlace(next,REGION_INTERACTION_PLACES,regionHeight);
   if(place?.kind==='vista'){

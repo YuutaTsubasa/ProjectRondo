@@ -1,10 +1,8 @@
 import {STAGE_IDS} from '../../src/domain/stage/stageIds';
 import {REGION_VISTAS} from '../../src/domain/region/regionProgress';
-import {NodeIO} from '@gltf-transform/core';
-import {getBounds} from '@gltf-transform/functions';
-import {TOWN_BUILDINGS} from '../../src/domain/town/townLayout';
+import {CITY_LOTS,CITY_MARKERS,CITY_TOWERS,insideOutline} from '../../src/domain/city/cityPlan';
 import { describe, expect, it } from 'vitest';
-import { REGION_INTERACTION_PLACES, REGION_PLACES, REGION_SPAWN, REGION_TRAILS, regionHeight, isRegionPositionSafe } from '../../src/domain/region/regionLayout';
+import { COURSE_RETURN, REGION_INTERACTION_PLACES, REGION_PLACES, REGION_SPAWN, REGION_TRAILS, regionHeight, regionLocation, isRegionPositionSafe } from '../../src/domain/region/regionLayout';
 
 describe('first region traversal', () => {
   it('joins the town and outdoor road at exactly the same supported height', () => {
@@ -33,50 +31,44 @@ describe('first region traversal', () => {
     for (const place of REGION_PLACES) {
       const y = regionHeight(place.x, place.z);
       expect(isRegionPositionSafe({ ...place, y: y + 1.3 })).toBe(true);
-      for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) {
+      // City places stand on paving, some beside a parapet.
+      if (place.z < -63) for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) {
         expect(Math.abs(regionHeight(place.x + dx, place.z + dz) - y)).toBeLessThan(.8);
       }
     }
   });
-  it('recovers sea falls, invalid positions and escape around the town platform', () => {
-    expect(isRegionPositionSafe({ x: -60, y: 1, z: 0 })).toBe(false);
+  it('recovers sea falls and invalid positions', () => {
+    expect(isRegionPositionSafe({ x: -100, y: -3.2, z: 80 })).toBe(false);
     expect(isRegionPositionSafe({ x: -90, y: 1, z: -180 })).toBe(false);
     expect(isRegionPositionSafe({ x: 0, y: -13, z: -118 })).toBe(false);
     expect(isRegionPositionSafe({ x: NaN, y: 1, z: 0 })).toBe(false);
   });
 });
 
-it('places the palace tower course west of the white tower with distinct nearby interactions', () => {
- const course=REGION_PLACES.find(p=>p.id==='course')!;
- expect(course.name).toBe('白宮天廊');expect(course.x).toBe(20);expect(course.z).toBe(43);
- expect(regionHeight(course.x,course.z)).toBe(0);
- for(const other of REGION_PLACES.filter(p=>p.id!=='course'))expect(Math.hypot(course.x-other.x,course.z-other.z)).toBeGreaterThan(8);
-});
-
-it('keeps the northwest entry and its approach clear of actual scaled town asset bounds',async()=>{
- const io=new NodeIO();
- const footprints=await Promise.all([...new Set(TOWN_BUILDINGS.map(b=>b.kind))].map(async kind=>{
-  const doc=await io.read('public/town/'+kind+'.glb');return [kind,getBounds(doc.getRoot().listScenes()[0])] as const;
- }));
- const bounds=new Map(footprints);
- // The southern approach skirts the square's tree planters; the arch is 11.7 units wide.
- const route=[[6,38],[20,38],[20,43]];
- for(const building of TOWN_BUILDINGS){
-  const raw=bounds.get(building.kind)!,scale=building.height/(raw.max[1]-raw.min[1]);
-  const width=(raw.max[0]-raw.min[0])*scale,depth=(raw.max[2]-raw.min[2])*scale;
-  const halfX=(Math.abs(Math.cos(building.yaw))*width+Math.abs(Math.sin(building.yaw))*depth)/2;
-  const halfZ=(Math.abs(Math.sin(building.yaw))*width+Math.abs(Math.cos(building.yaw))*depth)/2;
-  const overlaps=(x:number,z:number,r:number)=>Math.abs(x-building.x)<halfX+r&&Math.abs(z-building.z)<halfZ+r;
-  expect(overlaps(20,43,6),building.id+' overlaps course arch').toBe(false);
-  for(let i=1;i<route.length;i++)for(let t=0;t<=1;t+=.05){
-   const [ax,az]=route[i-1],[bx,bz]=route[i];
-   expect(overlaps(ax+(bx-ax)*t,az+(bz-az)*t,.7),building.id+' blocks approach').toBe(false);
-  }
- }
-});
-
-it.each([['course-5',263,265],['palace-1-5',283,285]] as const)('places %s in the walkable public palace at floor 12', (id,placeZ,hostZ)=>{
- const place=REGION_PLACES.find(p=>p.id===id)!,host=REGION_INTERACTION_PLACES.find(p=>p.id===id)!;
- expect([place.x,place.z]).toEqual([10,placeZ]);expect([host.x,host.z]).toEqual([8.6,hostZ]);
- for(const point of [place,host]){expect(regionHeight(point.x,point.z)).toBe(12);expect(isRegionPositionSafe({...point,y:13.3})).toBe(true);}
+describe('places in the city', () => {
+  it('stand at their planned height, outside every building and tower', () => {
+    for (const place of REGION_INTERACTION_PLACES.filter(p => p.z >= -63)) {
+      const marker = CITY_MARKERS.find(m => m.id === place.id);
+      if (marker) expect(Math.abs(regionHeight(place.x, place.z) - marker.y), place.id).toBeLessThan(.3);
+      expect(CITY_LOTS.some(lot => insideOutline(place.x, place.z, lot.outline)), place.id).toBe(false);
+      expect(CITY_TOWERS.some(t => Math.hypot(t.x - place.x, t.z - place.z) < t.half + 2), place.id).toBe(false);
+    }
+  });
+  it('keeps interactions apart', () => {
+    for (const a of REGION_INTERACTION_PLACES) for (const b of REGION_INTERACTION_PLACES) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z), a.id + ' ' + b.id).toBeGreaterThan(8);
+  });
+  it('returns from the skyway to the square beside its host', () => {
+    const host = REGION_PLACES.find(p => p.id === 'course')!;
+    expect(COURSE_RETURN.y - regionHeight(COURSE_RETURN.x, COURSE_RETURN.z)).toBeCloseTo(1.3);
+    expect(Math.hypot(COURSE_RETURN.x - host.x, COURSE_RETURN.z - host.z)).toBeLessThan(4.1);
+  });
+  it('tells the aqueduct from the valley under it', () => {
+    const deck = regionHeight(40, 309), valley = regionHeight(40, 309, 20);
+    expect(deck - valley).toBeGreaterThan(20);
+    expect(regionLocation(40, deck + 1, 309)).toContain('引水橋');
+    expect(regionLocation(40, valley + 1, 309)).toContain('王城郊外');
+  });
+  it.each([[0, 1, -54, '王城南門'], [-3, 3, -5, '南門街'], [-5.6, 5.5, 9, '南門街'], [-4, 7, 45, '白塔廣場'], [-42, 3, 90, '港口碼頭'], [-12, 13, 143, '成員街'], [30, 13, 52.9, '大階梯'], [82, 31, 120, '上城'], [82, 37, 163, '白色王宮'], [-40, 47, 320, '北眺望台'], [-60, 0, 49, '碼頭棧橋']] as const)('names %s,%s,%s %s...', (x, y, z, name) => {
+    expect(regionLocation(x, y, z)).toContain(name);
+  });
 });

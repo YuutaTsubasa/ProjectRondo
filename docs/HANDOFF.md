@@ -3,6 +3,22 @@
 Last updated: 2026-12-07. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## The replanned city is the playable city (2026-12-07)
+
+`createRegionScene` builds the greybox city (`createCityWorld(scene, false)`) where the old town stood. The
+old town's code is left only for the standalone `TownSession`.
+
+- `domain/region/meadow.ts` is the field and knows nothing of the city; `cityPlan.ts` builds on it and
+  `regionLayout.ts` on both. Stage hosts stand at `CITY_MARKERS`.
+- City surfaces stack, so pass the player's height: `regionHeight(x, z, y)`, `regionLocation(x, y, z)`.
+- NEW GAME starts outside the south gate facing the city.
+- A fall into the sea returns to a foothold about a second back, not to the gate.
+- Saves gain `city: 2`. A save without it keeps meadow positions; old-town positions resume at the gate.
+- The camera avoids walls with a physics ray (`cityCamera.ts`) instead of a list of boxes.
+- The parlor door is on South Street. Its room is at x 500, z -150, behind the western ridges. It must stay
+  near y 0: the follow camera has a fixed minimum height.
+- The atlas was re-baked. Re-bake it whenever the city changes.
+
 ## No story, free exploration (2026-12-07)
 
 The user dropped the AI-written script. NEW GAME now puts the player straight into the world with no
@@ -29,13 +45,13 @@ older sections of this file still use east = +X: negate their x.
   and the bake no longer flips the canvas.
 - Saves stay `version: 1` and gain `eastX: -1`. A save without it has its position x negated on load.
 - `createEnvironment(scene, sunFrom)`: region, town and greybox pass -1 so the sun stays on the sea side.
-- The parlor room is at x -240. Side names inside it are the room's own, not the world's compass.
+- Side names inside the parlor room are the room's own, not the world's compass.
 
 ## White City greybox (2026-12-07)
 
 A walkable greybox of the replanned city, for judging size, slopes, sightlines and running feel before
-any buildings are made. Dev-only: open `/tools/greybox/city.html` on the dev server. Nothing in the
-game imports it; it is silent.
+any buildings are made. The game uses the same city; the preview with autopilot and an overhead view is
+dev-only at `/tools/greybox/city.html`, and silent.
 
 - `domain/city/cityPlan.ts` holds every coordinate. `citySurfaceHeight(x, z, ceiling)` answers for
   stacked surfaces (the aqueduct and the valley under it), which `townSurfaceHeight` cannot, and

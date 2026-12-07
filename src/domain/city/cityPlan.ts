@@ -1,8 +1,9 @@
-import { REGION_BOUNDS, regionHeight } from '../region/regionLayout';
+import type { StageId } from '../stage/stageIds';
+import { FIELD_EDGE_Z, MEADOW_BOUNDS, meadowHeight } from '../region/meadow';
 
 /**
- * Greybox of the replanned White City (plan draft 1). Metres in game coordinates: north is +Z and
- * east (the sea) is -X. Nothing in the playable game imports this; see tools/greybox.
+ * The White City, still a greybox (plan draft 1). Metres in game coordinates: north is +Z and east
+ * (the sea) is -X. The playable region and the preview in tools/greybox both build from this.
  */
 export type PlanPoint = readonly [x: number, z: number];
 /** A point on a deck's centreline, with its walking height. */
@@ -10,13 +11,12 @@ export type DeckPoint = readonly [x: number, z: number, y: number];
 export interface CityTerrace { readonly id: string; readonly y: number; readonly outline: readonly PlanPoint[]; /** 'rail' can be seen through but not walked through. */ readonly parapet?: boolean | 'rail' }
 /** `solid` stands on the ground, `bridge` can be walked under. */
 export interface CityDeck { readonly id: string; readonly half: number; readonly kind: 'solid' | 'bridge'; readonly steps?: boolean; readonly parapet?: boolean; readonly line: readonly DeckPoint[] }
-export interface CityMarker { readonly kind: 'stage' | 'parlor'; readonly name: string; readonly x: number; readonly z: number; readonly y: number }
+export interface CityMarker { readonly id: StageId | 'parlor'; readonly kind: 'stage' | 'parlor'; readonly name: string; readonly x: number; readonly z: number; readonly y: number }
 
 /** The field keeps its current shoreline, so the sea stays at its current level. */
 export const SEA_Y = -3.5;
 /** Every solid reaches below the sea so no underside is ever visible. */
 export const FOUNDATION_Y = -8;
-export const FIELD_EDGE_Z = -63;
 export const CITY_BOUNDS = { minX: -150, maxX: 200, minZ: -150, maxZ: 390 } as const;
 export const CITY_SPAWN = { x: 0, z: -54 } as const;
 
@@ -112,10 +112,10 @@ export const CITY_TOWERS = [
   { id: 'gate-east', x: -8, z: -43, half: 2.5, base: 0, shaft: 11, top: 15 },
 ] as const;
 
-const markers = (kind: CityMarker['kind'], rows: readonly (readonly [string, number, number, number])[]): CityMarker[] => rows.map(([name, x, z, y]) => ({ kind, name, x, z, y }));
+const markers = (kind: CityMarker['kind'], rows: readonly (readonly [CityMarker['id'], string, number, number, number])[]): CityMarker[] => rows.map(([id, name, x, z, y]) => ({ id, kind, name, x, z, y }));
 export const CITY_MARKERS: readonly CityMarker[] = [
-  ...markers('stage', [['白宮引水道', -45, 8, 2], ['白宮天廊', -23, 60, 6], ['蒼藍中庭', -15, 79, 6], ['白柱迴廊', -58.5, 180, 2], ['晨光階庭', 58, 50, 15], ['天空露台', 19, 77, 21], ['拱橋', 137, 190, 30], ['水晶星廊', 40, 307, 41.4], ['王冠巡禮', 82, 166, 36], ['空中花園', 82, 221, 36]]),
-  ...markers('parlor', [['白石台麻館', -12.5, 4, 2]]),
+  ...markers('stage', [['palace', '白宮引水道', -45, 8, 2], ['course', '白宮天廊', -23, 60, 6], ['palace-1-2', '蒼藍中庭', -15, 79, 6], ['course-2', '白柱迴廊', -58.5, 180, 2], ['course-3', '晨光階庭', 58, 50, 15], ['palace-1-3', '天空露台', 19, 77, 21], ['palace-1-4', '拱橋', 137, 190, 30], ['course-4', '水晶星廊', 40, 307, 41.4], ['course-5', '王冠巡禮', 82, 166, 36], ['palace-1-5', '空中花園', 82, 221, 36]]),
+  ...markers('parlor', [['parlor', '白石台麻館', -14.12, 4.2, 2]]),
 ];
 
 const ASCENT: readonly PlanPoint[] = [[7, 55.6], [44, 51.2], [50, 52.5], [27, 72], [22, 76], [28, 78.8], [62, 94.3], [68, 97], [76, 110], [82, 120]];
@@ -176,7 +176,7 @@ const SOLID_DECKS = CITY_DECKS.filter(deck => deck.kind === 'solid');
 const CLEARANCE_OFFSETS: readonly PlanPoint[] = [[0, 0], ...circle(0, 0, 3.7, 8)];
 /** Natural ground around and beneath the city; the existing field south of the gate is unchanged. */
 export function cityTerrainHeight(x: number, z: number): number {
-  if (z <= FIELD_EDGE_Z) return x < REGION_BOUNDS.minX ? FOUNDATION_Y : regionHeight(x, z);
+  if (z <= FIELD_EDGE_Z) return x < MEADOW_BOUNDS.minX ? FOUNDATION_Y : meadowHeight(x, z);
   const supports = CLEARANCE_OFFSETS.map(([dx, dz]) => highest([...terraceHeights(x + dx, z + dz), ...SOLID_DECKS.map(d => deckHeight(d, x + dx, z + dz))]));
   return Math.min(hillside(x, z), ...supports.filter(y => y !== null).map(y => y - .5));
 }
@@ -186,6 +186,23 @@ export function cityTerrainHeight(x: number, z: number): number {
  */
 export function citySurfaceHeight(x: number, z: number, ceiling: number): number | null {
   return highest([cityTerrainHeight(x, z), ...terraceHeights(x, z), ...CITY_DECKS.map(d => deckHeight(d, x, z))].map(y => y !== null && y <= ceiling ? y : null));
+}
+const TERRACE_NAMES: Record<string, string> = {
+  'gate-yard': '王城南門 · CITY GATE', quay: '港口碼頭 · HARBOUR QUAY', 'lower-town': '下城 · LOWER TOWN', 'member-terrace': '成員街 · MEMBER STREET',
+  'stair-landing-1': '大階梯 · GRAND STAIR', 'stair-landing-2': '大階梯 · GRAND STAIR', 'upper-town': '上城 · UPPER TOWN', 'palace-terrace': '白色王宮 · WHITE PALACE',
+  'north-overlook': '北眺望台 · NORTH OVERLOOK', 'south-light-pad': '南燈塔 · SOUTH LIGHT', 'north-light-pad': '北燈塔 · NORTH LIGHT',
+};
+const DECK_NAMES: readonly (readonly [prefix: string, name: string])[] = [['aqueduct', '引水橋 · AQUEDUCT'], ['grand-stair', '大階梯 · GRAND STAIR'], ['north-road', '北坡道 · NORTH ROAD'], ['south-breakwater', '南防波堤 · SOUTH BREAKWATER'], ['north-breakwater', '北防波堤 · NORTH BREAKWATER'], ['pier', '碼頭棧橋 · PIER']];
+/** Names the surface under a player at height `y`. */
+export function cityLocation(x: number, y: number, z: number): string {
+  const terrace = CITY_TERRACES.filter(t => t.y <= y && insideOutline(x, z, t.outline)).sort((a, b) => b.y - a.y)[0];
+  const deck = CITY_DECKS.find(d => { const h = deckHeight(d, x, z); return h !== null && h <= y && (!terrace || h > terrace.y); });
+  const deckName = deck && DECK_NAMES.find(([prefix]) => deck.id.startsWith(prefix))?.[1];
+  if (deckName) return deckName;
+  if (!terrace) return deck ? '南門街 · SOUTH STREET' : '王城郊外 · CITY OUTSKIRTS';
+  if (terrace.id === 'quay' && x > -38 && z < 20) return '南門街 · SOUTH STREET';
+  if (terrace.id === 'lower-town' && Math.hypot(x + 10, z - 50) < 18) return '白塔廣場 · TOWER SQUARE';
+  return TERRACE_NAMES[terrace.id];
 }
 /** In the sea, below the world or off the map. The ceiling clears the 98 m tower. */
 export function outsideCity(x: number, y: number, z: number): boolean {

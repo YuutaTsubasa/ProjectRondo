@@ -6,7 +6,7 @@ import { startInputRuntime } from '../../src/presentation/input/runtime';
 
 const canvas = document.querySelector('canvas')!, panel = document.querySelector('aside')!, status = document.querySelector('#status')!;
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true }), stopInput = startInputRuntime();
-const MARKER_KIND = { stage: '關卡', story: '劇情', parlor: '台麻館' } as const;
+const MARKER_KIND = { stage: '關卡', parlor: '台麻館' } as const;
 
 async function start(): Promise<void> {
   const city = await createCityGreybox(engine, canvas), meter = new SceneInstrumentation(city.scene);
