@@ -12,15 +12,24 @@ import { createEnvironment } from '../babylon/environment';
 import { driveKnightAnimation, loadKnight } from '../babylon/knight';
 import { createAtmosphere } from '../babylon/postProcessing';
 import { createShadows } from '../babylon/shadows';
+import { exposeDevHandle } from '../babylon/devHandles';
 import { createTownSea } from '../town/townSea';
-import { ROUTE_LENGTH, TARGETS, routeAt, routePosition } from '../../domain/speed/speedRoute';
+import { createHubAudio } from '../audio/hubAudio';
+import { waitForAudioReadiness } from '../audio/audioReadiness';
+import { pilot } from '../../domain/speed/speedPilot';
+import type { SpeedStage } from '../../domain/speed/speedStage';
 import { SPEED, charging, createSpeedRun, homingTarget, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../domain/speed/speedRun';
+import { createSpeedAudio } from './speedAudio';
+import { loadSpeedGuards } from './speedGuards';
+import { createSpeedInput } from './speedInput';
 import { createSpeedWorld } from './speedWorld';
 
 /** Metres behind and above the feet. The height clears the top of a high beam, which the camera passes straight over. */
 const CAMERA = { distance: 3.8, height: 3.2, lookAhead: 8, lookHeight: .7 } as const;
 /** An ordinary jump lifts the camera half as far, which keeps the landing spot in view; a spring takes it along. */
 const rise = (height: number) => height < 3 ? height * .5 : height - 1.5;
+/** Only what stands near the knight casts: casters all along the route would stretch the shadow map until nothing shows. */
+const CAST = { behind: 60, ahead: 130, every: 20 } as const;
 const LEAN = { slide: 1, boost: -.32, run: -.12 } as const;
 
 /** A ring of constant size on screen. The game's own reticle has thin lines that vanish at the 20 m these dashes start from. */
@@ -35,40 +44,66 @@ export interface SpeedScene {
   readonly scene: Scene;
   readonly run: SpeedRun;
   restart(): void;
-  /** Advances the stage by `dt` seconds; call before rendering. */
-  step(input: SpeedInput, dt: number): SpeedEvent[];
+  /** Reads the player's input and advances the stage by `dt` seconds; call before rendering. */
+  step(dt: number): SpeedEvent[];
+  /** Input and sound start suspended; the mounted session resumes them. */
+  suspendInput(on: boolean): void;
   dispose(): void;
 }
 
-/** Greybox of the high-speed test stage. Silent, and never touches saves. */
-export async function createSpeedScene(engine: Engine): Promise<SpeedScene> {
-  const scene = new Scene(engine);
+/** A high-speed stage. Progress lives in the run; records and menus belong to CourseSession. */
+export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promise<SpeedScene> {
+  const scene = new Scene(engine), owned: { dispose(): void }[] = [];
+  const release = () => { for (const part of owned.splice(0).reverse()) part.dispose(); scene.dispose(); };
   try {
     scene.useRightHandedSystem = true;
     const { sun } = createEnvironment(scene, -1);
-    sun.intensity = 1.9; scene.getLightByName('ambient')!.intensity = 1;
+    // The route turns every way, so the shade needs enough fill to keep columns from going black.
+    sun.intensity = 2.6; sun.direction.z = .4; scene.getLightByName('ambient')!.intensity = .75; scene.environmentIntensity = .5;
     const camera = new TargetCamera('speed-camera', Vector3.Zero(), scene);
     camera.minZ = .1; camera.maxZ = 1600;
-    const shadows = createShadows(sun, camera, { maxZ: 70, cascades: 2 }), world = createSpeedWorld(scene);
-    // Casters spread along 2.5 km stretch the shadow map until nothing shows, so only the knight casts.
+    const shadows = createShadows(sun, camera, { maxZ: 90, cascades: 2 }), world = createSpeedWorld(scene, stage);
+    const sound = createSpeedAudio(), music = sound.prepare();
+    // A failed download is reported at the readiness wait below.
+    owned.push(sound); music.catch(() => {});
     shadows.receive(...world.receivers);
-    const middle = routeAt(ROUTE_LENGTH / 2), sea = createTownSea(scene);
+    const middle = stage.at(stage.length / 2), sea = createTownSea(scene);
     sea.position.set(middle.x, -8, middle.z); sea.scaling.set(3, 1, 3);
-    createClouds(scene); createAtmosphere(scene, camera); scene.fogDensity = .0016;
+    (sea.material as StandardMaterial).diffuseColor = new Color3(.05, .25, .38);
+    createClouds(scene); createAtmosphere(scene, camera); scene.fogDensity = .0014;
+    // A clear blue day: the sky is shifted by the same amount as the fog that meets it at the horizon.
+    const horizon = scene.fogColor, day = new Color3(.62, .82, .95);
+    (scene.getMaterialByName('skyMat') as StandardMaterial).emissiveColor = day.subtract(horizon); scene.fogColor = day;
+    scene.getMeshByName('clouds')!.visibility = .75;
 
-    let run = createSpeedRun();
+    let run = createSpeedRun(stage);
     const root = new TransformNode('player', scene), aim = createAim(scene);
     root.rotation.setAll(0);
     // The feet are placed below, so the foot planting is told they are already on the ground.
     const knight = await loadKnight(scene, root, shadows, () => root.position.y - CAPSULE_HALF);
-    const stopAnimation = driveKnightAnimation(scene, knight, () => ({
+    owned.push({ dispose: () => knight.release() });
+    const motion = () => ({
       planarSpeed: run.mode === 'rail' || run.sliding ? 0 : Math.abs(run.v), verticalSpeed: run.up,
       airborne: run.mode === 'air' || run.mode === 'homing', homing: run.mode === 'homing', homingEntrySeconds: .2, bounced: false,
-    }), () => ({ walk: 3, run: Math.max(8, Math.min(20, Math.abs(run.v) * .45)), airtime: 2 * SPEED.jump / SPEED.gravity }));
+    });
+    const stopAnimation = driveKnightAnimation(scene, knight, motion, () => ({ walk: 3, run: Math.max(8, Math.min(20, Math.abs(run.v) * .45)), airtime: 2 * SPEED.jump / SPEED.gravity }));
+    owned.push({ dispose: stopAnimation }, createHubAudio(scene, motion, knight, { music: false }));
+    const guards = await loadSpeedGuards(scene, stage), input = createSpeedInput();
+    owned.push(input);
+    const scenery = [...world.casters, ...guards.meshes.flatMap(g => g.meshes.map(mesh => ({ s: g.s, mesh })))];
+    let cast = new Set<(typeof scenery)[number]>(), castAt = -Infinity;
+    const castNear = (s: number) => {
+      if (Math.abs(s - castAt) < CAST.every) return;
+      castAt = s;
+      const near = new Set(scenery.filter(c => c.s > s - CAST.behind && c.s < s + CAST.ahead));
+      for (const c of cast) if (!near.has(c)) shadows.generator.removeShadowCaster(c.mesh, false);
+      for (const c of near) if (!cast.has(c)) shadows.cast(c.mesh);
+      cast = near;
+    };
 
     let lean = 0, roll = 0, cameraD = 0, cameraHeight = 0, fov = 1, trail = false;
     const pose = (dt: number) => {
-      const ease = (rate: number) => 1 - Math.exp(-rate * dt), at = routeAt(run.s), feet = routePosition(run.s, run.d, run.y), afoot = run.mode === 'ground' || run.mode === 'rail';
+      const ease = (rate: number) => 1 - Math.exp(-rate * dt), at = stage.at(run.s), feet = stage.position(run.s, run.d, run.y), afoot = run.mode === 'ground' || run.mode === 'rail';
       lean += ((run.sliding ? LEAN.slide : charging(run) ? LEAN.boost : Math.abs(run.v) > 20 ? LEAN.run : 0) + (afoot ? Math.atan(at.slope) : 0) - lean) * ease(16);
       roll += (run.side * .025 - roll) * ease(12);
       // The knight faces -Z in its own frame, like every level's player root.
@@ -81,31 +116,38 @@ export async function createSpeedScene(engine: Engine): Promise<SpeedScene> {
 
       // The camera rides the route behind the knight, so a bend never swings it through anything.
       cameraD += (run.d * .85 - cameraD) * ease(9); cameraHeight += (rise(Math.max(-6, run.y - at.y)) - cameraHeight) * ease(10);
-      const speed = Math.abs(run.v), back = CAMERA.distance + Math.min(speed, 70) * .006, behind = routeAt(run.s - back);
-      const eye = routePosition(run.s - back, cameraD, Math.max(behind.y, at.y - back * .5) + cameraHeight + CAMERA.height), ahead = routeAt(run.s + CAMERA.lookAhead);
-      const look = routePosition(run.s + CAMERA.lookAhead, cameraD, (ahead.y + at.y) / 2 + cameraHeight + CAMERA.lookHeight);
+      const speed = Math.abs(run.v), back = CAMERA.distance + Math.min(speed, 70) * .006, behind = stage.at(run.s - back);
+      const eye = stage.position(run.s - back, cameraD, Math.max(behind.y, at.y - back * .5) + cameraHeight + CAMERA.height), ahead = stage.at(run.s + CAMERA.lookAhead);
+      const look = stage.position(run.s + CAMERA.lookAhead, cameraD, (ahead.y + at.y) / 2 + cameraHeight + CAMERA.lookHeight);
       fov += ((52 + Math.min(speed, 72) * .14 + (charging(run) ? 4 : 0)) * Math.PI / 180 - fov) * ease(5);
       camera.fov = fov; camera.position.set(eye.x, eye.y, eye.z); camera.setTarget(new Vector3(look.x, look.y, look.z));
 
       const target = homingTarget(run);
       aim.setEnabled(target !== null);
       if (target !== null) {
-        const t = TARGETS[target], p = routePosition(t.s, t.d, routeAt(t.s).y + t.y);
+        const t = stage.targets[target], p = stage.position(t.s, t.d, stage.at(t.s).y + t.y);
         aim.position.set(p.x, p.y, p.z); aim.lookAt(camera.position, 0, Math.PI / 2); aim.scaling.setAll(Vector3.Distance(aim.position, camera.position) * .1);
       }
-      world.update(run);
+      world.update(run); guards.update(run, dt); castNear(run.s);
     };
     pose(1);
-    return {
+    let suspended = true, auto = false;
+    const level: SpeedScene = {
       scene,
       get run() { return run; },
-      restart() { run = createSpeedRun(); pose(1); },
-      step(input, dt) {
-        const events = stepSpeedRun(run, input, dt);
+      restart() { run = createSpeedRun(stage); sound.reset(); pose(1); },
+      step(dt) {
+        const down = new Set(run.downTargets), controls: SpeedInput = import.meta.env.DEV && auto ? pilot(run) : input.read(), events = stepSpeedRun(run, controls, dt);
+        for (const i of run.downTargets) if (!down.has(i) && stage.targets[i].kind === 'crystal') world.strike(i);
+        sound.hear(events);
         pose(events.includes('fall') ? 1 : dt);
         return events;
       },
-      dispose() { stopAnimation(); knight.release(); scene.dispose(); },
+      suspendInput(on) { if (scene.isDisposed || suspended === on) return; suspended = on; input.setEnabled(!on); sound.pause(on); },
+      dispose: release,
     };
-  } catch (error) { scene.dispose(); throw error; }
+    exposeDevHandle(scene, 'course', { level, autopilot(on: boolean) { auto = on; } });
+    await waitForAudioReadiness(() => music);
+    return level;
+  } catch (error) { release(); throw error; }
 }

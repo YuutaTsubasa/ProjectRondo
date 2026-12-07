@@ -2,6 +2,9 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import CourseHud from '../../src/presentation/course/CourseHud.svelte';
+import { createSpeedRun, viewSpeedRun, type SpeedView } from '../../src/domain/speed/speedRun';
+import { getSpeedStage } from '../../src/domain/speed/speedStages';
+const shown = (id = 'course', over: Partial<SpeedView> = {}) => { const stage = getSpeedStage(id); return { stage, view: { ...viewSpeedRun(createSpeedRun(stage)), ...over } }; };
 beforeEach(()=>{vi.stubGlobal('matchMedia',()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}));});
 afterEach(()=>vi.unstubAllGlobals());
 let app: ReturnType<typeof mount>;
@@ -9,7 +12,7 @@ afterEach(async () => { await unmount(app); document.body.innerHTML = ''; });
 const settle = async () => { flushSync(); await new Promise(r => setTimeout(r, 0)); flushSync(); };
 it('focuses and traps pause controls including settings, and guards repeated exit actions', async () => {
   const resume = vi.fn(), restart = vi.fn(), exit = vi.fn();
-  app = mount(CourseHud, { target: document.body, props: { run: { collected: [], health: 3, checkpoint: 1, elapsed: 63, falls: 2, finished: false }, status: 'paused', checkpointLabel: '斷橋彼端', onPause: vi.fn(), onResume: resume, onRestart: restart, onExit: exit } });
+  app = mount(CourseHud, { target: document.body, props: { ...shown('course', { time: 63, falls: 2 }), status: 'paused', onPause: vi.fn(), onResume: resume, onRestart: restart, onExit: exit } });
   await settle();
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')];
   expect(document.activeElement).toBe(buttons[0]);
@@ -20,7 +23,7 @@ it('focuses and traps pause controls including settings, and guards repeated exi
   expect(document.querySelector<HTMLElement>('.course-hud')?.inert).toBe(true);
 });
 it('shows final time/falls and offers replay instead of resuming a finished run', async () => {
-  app = mount(CourseHud, { target: document.body, props: { run: { collected: [], health: 3, checkpoint: 3, elapsed: 83, falls: 2, finished: true }, status: 'finished', checkpointLabel: '遺跡終點', onPause: vi.fn(), onResume: vi.fn(), onRestart: vi.fn(), onExit: vi.fn() } });
+  app = mount(CourseHud, { target: document.body, props: { ...shown('course', { time: 83, falls: 2 }), status: 'finished', onPause: vi.fn(), onResume: vi.fn(), onRestart: vi.fn(), onExit: vi.fn() } });
   await settle();
   const dialog = document.querySelector('[role=dialog]')!;
   expect(dialog.textContent).toContain('STAGE CLEAR'); expect(dialog.textContent).toContain('01:23');
@@ -31,7 +34,7 @@ it('Space activates the HUD pause button without queuing a gameplay jump', async
   const { createInput } = await import('../../src/presentation/babylon/input');
   const input = createInput(), pause = vi.fn();
   try {
-    app = mount(CourseHud, { target: document.body, props: { run: { collected: [], health: 3, checkpoint: 0, elapsed: 0, falls: 0, finished: false }, status: 'playing', checkpointLabel: '草坡起跑', onPause: pause, onResume: vi.fn(), onRestart: vi.fn(), onExit: vi.fn() } });
+    app = mount(CourseHud, { target: document.body, props: { ...shown(), status: 'playing', onPause: pause, onResume: vi.fn(), onRestart: vi.fn(), onExit: vi.fn() } });
     await settle();
     const button = document.querySelector<HTMLButtonElement>('[aria-label="暫停關卡"]')!; button.focus();
     button.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
@@ -39,22 +42,27 @@ it('Space activates the HUD pause button without queuing a gameplay jump', async
   } finally { input.dispose(); }
 });
 
-it('uses character health for the meter and keeps checkpoint labels out of the health plate',async()=>{
- app=mount(CourseHud,{target:document.body,props:{run:{collected:[],health:2,checkpoint:1,elapsed:10,falls:0,finished:false},status:'playing',checkpointLabel:'斷橋彼端',onPause:vi.fn(),onResume:vi.fn(),onRestart:vi.fn(),onExit:vi.fn()}});
- await settle();const meter=document.querySelector('[role=meter]')!;
- expect(meter.getAttribute('aria-label')).toBe('生命');expect(meter.getAttribute('aria-valuenow')).toBe('2');expect(meter.getAttribute('aria-valuemax')).toBe('3');
- expect(document.querySelector('.vitals')?.textContent).not.toContain('斷橋彼端');expect(document.querySelector('[aria-label="紀錄點 1 / 3"]')).not.toBeNull();
+const idle = { onPause: vi.fn(), onResume: vi.fn(), onRestart: vi.fn(), onExit: vi.fn() };
+it('shows boost energy on the meter, with speed and checkpoints', async () => {
+  app = mount(CourseHud, { target: document.body, props: { ...shown('course', { energy: .4, v: 65.6, checkpoint: 1 }), status: 'playing', ...idle } });
+  await settle(); const meter = document.querySelector('[role=meter]')!;
+  expect(meter.getAttribute('aria-label')).toBe('衝刺能量'); expect(meter.getAttribute('aria-valuenow')).toBe('40');
+  expect(document.querySelector('.speed')?.textContent).toContain('66'); expect(document.querySelector('[aria-label="紀錄點 1 / 8"]')).not.toBeNull();
 });
-
-it('uses the selected course title, coin target and rank thresholds on results',async()=>{
- const {getCourseStage}=await import('../../src/domain/course/courseStages');const stage=getCourseStage('course-3');
- app=mount(CourseHud,{target:document.body,props:{stage,run:{collected:[0,1],health:3,checkpoint:stage.gates.length-1,elapsed:59,falls:0,finished:true},status:'finished',checkpointLabel:stage.gates.at(-1)!.label,onPause:vi.fn(),onResume:vi.fn(),onRestart:vi.fn(),onExit:vi.fn()}});
- await settle();const dialog=document.querySelector('[role=dialog]')!;
- expect(dialog.textContent).toContain(stage.title);expect(dialog.textContent).toContain('2 / '+stage.coins.length);expect(dialog.textContent).toContain(stage.times[0]+' 秒內完成');
+it('uses the selected stage for the results and the pause screen', async () => {
+  const props = shown('course-3', { time: 57, coins: 2 });
+  app = mount(CourseHud, { target: document.body, props: { ...props, status: 'finished', ...idle } }); await settle();
+  const dialog = document.querySelector('[role=dialog]')!;
+  for (const text of [props.stage.title, '2 / ' + props.stage.coins.length, props.stage.times[0] + ' 秒內完成']) expect(dialog.textContent).toContain(text);
+  await unmount(app);
+  app = mount(CourseHud, { target: document.body, props: { ...shown('course-5'), status: 'paused', ...idle } }); await settle();
+  expect(document.querySelector('.chapter')?.textContent).toContain('05');
 });
-
-it('keeps the selected trial number on its pause screen',async()=>{
- const {getCourseStage}=await import('../../src/domain/course/courseStages');const stage=getCourseStage('course-5');
- app=mount(CourseHud,{target:document.body,props:{stage,run:{collected:[],health:3,checkpoint:0,elapsed:0,falls:0,finished:false},status:'paused',checkpointLabel:stage.gates[0].label,onPause:vi.fn(),onResume:vi.fn(),onRestart:vi.fn(),onExit:vi.fn()}});
- await settle();expect(document.querySelector('.chapter')?.textContent).toContain('05');
+it('explains each move once, also across stages', async () => {
+  const hint = () => document.querySelector('.hint')?.textContent;
+  // The stages before this test in the file have already explained running.
+  app = mount(CourseHud, { target: document.body, props: { ...shown('course', { s: 100 }), status: 'playing', ...idle } }); await settle();
+  expect(hint()).toContain('按住 F 衝刺'); await unmount(app);
+  app = mount(CourseHud, { target: document.body, props: { ...shown('course-2', { s: 70 }), status: 'playing', ...idle } }); await settle();
+  expect(hint()).toBeUndefined();
 });

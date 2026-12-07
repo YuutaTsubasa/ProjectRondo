@@ -8,10 +8,16 @@ const files = readdirSync(dir);
 const entry = files.find(name => /^index-.*\.js$/.test(name));
 assert(entry, 'Missing application entry');
 const code = readFileSync(new URL(entry, dir), 'utf8');
-for (const component of ['RegionSession', 'LocationMarquee', 'StageHud', 'TownSession', 'PalaceSession', 'CourseSession']) {
+for (const component of ['RegionSession', 'TownSession', 'PalaceSession', 'CourseSession']) {
   const css = files.find(name => name.startsWith(component + '-') && name.endsWith('.css'));
   assert(css, `Missing ${component} stylesheet`);
   assert(code.includes(css), `${component} CSS is not preloaded by the game entry: ${css}`);
+}
+// Shared components land in chunks the bundler names after any of their neighbours, so look for their rules.
+for (const rule of ['.location-marquee', '.stage-hud']) {
+  const css = files.find(name => name.endsWith('.css') && !name.startsWith('index-') && readFileSync(new URL(name, dir), 'utf8').includes(rule));
+  assert(css, `Missing ${rule} stylesheet`);
+  assert(code.includes(css), `${rule} CSS is not preloaded by the game entry: ${css}`);
 }
 console.log('Production session CSS preload verified.');
 

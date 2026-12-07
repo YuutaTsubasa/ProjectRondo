@@ -1,21 +1,27 @@
 # ProjectRondo — Developer Handoff
 
-Last updated: 2026-12-07. Purpose: everything the next machine / developer / Claude session needs to
+Last updated: 2026-12-08. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
-## High-speed 3D test stage (2026-12-08)
+## The five 3D stages are high-speed stages (2026-12-08)
 
-A greybox to judge the feel before any 3D stage is rebuilt this way. Dev-only and silent: open
-`/tools/greybox/speed.html` on the dev server. Nothing in the game imports it.
+The user approved the feel of a greybox test stage, so `course` to `course-5` were rebuilt that way. The old
+platforming courses, their physics scene and the test page are gone; older notes below about them are history.
 
 - The design reference is SilverKnight (the user's choice): its speeds and button layout, no code or assets.
 - `domain/speed` is the whole simulation. The knight moves in route space: `s` along the centreline, `d` to
   the right of it, `y` world height. There is no physics engine, so the side of the road always holds and only
-  gaps can be fallen into. All tuning is in `SPEED`; the layout is in `speedRoute.ts`.
-- `speedPilot.ts` plays the stage for the tests and for the page's P key: 44 s with the boost, 69 s without.
-  Moving anything on the route means running `tests/domain/speed`.
+  gaps can be fallen into. All tuning is in `SPEED`.
+- Stages are in `speedStages.ts`. Stage 1 is the approved route, in absolute distances. The others are lists of
+  pieces with distances from each piece's own start, which `layOut` turns into the same form.
+- `speedPilot.ts` plays every stage in the tests, with the boost (41 to 54 s) and without. Run `tests/domain/speed`
+  after moving anything. In a dev build `course.autopilot(true)` in the console plays the stage on screen.
+- `CourseSession` owns records and menus, `presentation/speed` the scene. Only scenery near the knight casts
+  shadows: casters along the whole route stretch the shadow map until nothing shows.
+- A pad or touch button that is held comes from `deviceInput.held()`, for scenes that register with `speed`.
+- Best times from the old layouts are dropped: the 3D stages record under `<id>:speed`.
 - The knight has no slide or rail clip yet; the model is only tilted.
-- Edits in this worktree did not reach a running dev server. Restart it to see them.
+- Edits in this worktree did not always reach a running dev server. Restart it to see them.
 
 ## The replanned city is the playable city (2026-12-07)
 

@@ -1,5 +1,5 @@
 <script lang="ts">
- import {STAGE_CATALOG} from '../../content/stageCatalog';
+ import {STAGE_CATALOG,getStageInfo} from '../../content/stageCatalog';
  import {stageKind,type StageId} from '../../domain/stage/stageIds';
  import InputHint from '../input/InputHint.svelte';
  import {onDestroy,onMount,tick} from 'svelte';
@@ -12,7 +12,7 @@
  const steps=[{title:'旅程介紹',en:'THE JOURNEY'},{title:'遊戲設定',en:'PREFERENCES'},{title:'開始確認',en:'CONFIRM'}];
  const extras=[
   ...STAGE_CATALOG.filter(s=>s.id!=='course'&&s.id!=='palace').map(s=>({id:s.id,label:s.title,title:s.title,en:(s.kind==='course'?'3D TRIAL ':'2D TRIAL ')+s.number,tag:s.kind==='course'?'3D 試煉':'2.5D 試煉',description:s.description,short:`${s.coins} 枚金幣 · ${s.checkpoints} 處紀錄點`,group:'trials'})),
-  {id:'course',label:'試玩第一關',title:'白宮天廊',en:'PALACE SKYWAY',tag:'3D 試煉',description:'穿越王宮高塔間的白石天廊，以二段跳、揮劍與盾牌衝擊突破騎士守衛，抵達最高的白塔。',short:'跑跳、鎖定與空中接力。',group:'trials'},
+  {id:'course',label:'試玩第一關',title:'白宮天廊',en:'PALACE SKYWAY',tag:'3D 試煉',description:getStageInfo('course').description,short:'衝刺、滑鏟與滑軌。',group:'trials'},
   {id:'palace',label:'試玩 2D 關卡',title:'白宮引水道',en:'PALACE AQUEDUCT',tag:'2.5D 試煉',description:'沿著宮殿水道橫向前進，穿梭廊橋、躍過斷層，突破騎士守衛。',short:'橫向跑跳與騎士守衛。',group:'trials'},
   {id:'town',label:'白色王城',title:'白色王城',en:'WHITE PALACE TOWN',tag:'自由漫遊',description:'接續目前旅程，在王城和草原到處逛逛，找找試煉入口。',short:'接續旅程 · 到處逛逛。',group:'town'},
  ] as const;

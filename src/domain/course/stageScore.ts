@@ -1,8 +1,6 @@
 /** Scoring rules from ProjectAlmost revision 76b9ca1c680e98e27ac9f51871bf4feffb3f0bbc,
  * src/domain/gameplay/stageResult.ts; times in seconds, not milliseconds. */
 export const PALACE_RANK_TIMES = [30,42,58,78] as const;
-/** Initial targets for Rondo's original 3D trial; tune independently from Palace. */
-export const COURSE_RANK_TIMES = [45,65,90,120] as const;
 export interface StageScoreInput {
  elapsed:number;times:readonly [number,number,number,number];
  coins:number;coinTarget:number;enemies:number;enemyTarget:number;
