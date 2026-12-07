@@ -3,6 +3,20 @@
 Last updated: 2026-12-07. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## High-speed 3D test stage (2026-12-08)
+
+A greybox to judge the feel before any 3D stage is rebuilt this way. Dev-only and silent: open
+`/tools/greybox/speed.html` on the dev server. Nothing in the game imports it.
+
+- The design reference is SilverKnight (the user's choice): its speeds and button layout, no code or assets.
+- `domain/speed` is the whole simulation. The knight moves in route space: `s` along the centreline, `d` to
+  the right of it, `y` world height. There is no physics engine, so the side of the road always holds and only
+  gaps can be fallen into. All tuning is in `SPEED`; the layout is in `speedRoute.ts`.
+- `speedPilot.ts` plays the stage for the tests and for the page's P key: 44 s with the boost, 69 s without.
+  Moving anything on the route means running `tests/domain/speed`.
+- The knight has no slide or rail clip yet; the model is only tilted.
+- Edits in this worktree did not reach a running dev server. Restart it to see them.
+
 ## The replanned city is the playable city (2026-12-07)
 
 `createRegionScene` builds the greybox city (`createCityWorld(scene, false)`) where the old town stood. The

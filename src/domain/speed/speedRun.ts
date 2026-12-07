@@ -1,0 +1,258 @@
+import { CHECKPOINTS, GOAL, OBSTACLES, PADS, RAILS, SHARDS, SPRINGS, TARGETS, laneHalf, obstacleOffset, roadAt, routeAt, type Rail } from './speedRoute';
+
+/** Starting values follow SilverKnight, the reference the user chose. Metres and seconds. */
+export const SPEED = {
+  gravity: 38, slopeGravity: 22, jump: 14.8,
+  run: 34, boost: 66, boostAccel: 58, boostKick: 14, boostSeconds: 3.6, boostDrop: 80,
+  brake: 78, coast: 26, reverse: 8,
+  side: 12, boostSide: 14, sidePull: 120, edge: .7,
+  slideKick: 3.5, slideDrag: 5, stomp: 78,
+  homing: 62, homingRange: 25, airDash: 46, bounceUp: 13, bounceForward: 26,
+  railCruise: 44, railMin: 28, railCatch: 2.2, hopSeconds: .19, hopHeight: .75, railOff: 11,
+  pad: 56, padSeconds: 1.2, hurt: 16, invulnerable: 1.4,
+  height: 1.75, slideHeight: .8, radius: .42, shardEnergy: .045,
+} as const;
+const COYOTE = .1, BUFFER = .13, FALL = 25, STEP = 1 / 120;
+
+export interface SpeedInput { readonly x: number; readonly y: number; readonly jump: boolean; readonly attack: boolean; readonly slide: boolean; readonly boost: boolean }
+export const NO_INPUT: SpeedInput = { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false };
+export type SpeedEvent = 'jump' | 'land' | 'boost' | 'slide' | 'stomp' | 'homing' | 'hit' | 'spring' | 'pad' | 'rail' | 'hop' | 'shard' | 'hurt' | 'fall' | 'checkpoint' | 'finish';
+
+/** Mutable on purpose: it steps 120 times a second. `y` is the world height of the feet. */
+export interface SpeedRun {
+  s: number; d: number; y: number; v: number; side: number; up: number;
+  mode: 'ground' | 'air' | 'rail' | 'homing';
+  sliding: boolean; stomping: boolean; boosting: boolean; shedding: boolean; energy: number;
+  rail: Rail | null; hop: { from: number; t: number } | null; railCool: number;
+  target: number | null; dashed: boolean;
+  padTime: number; invulnerable: number; coyote: number; buffer: number; slideTime: number; homingTime: number;
+  readonly downTargets: Set<number>; readonly takenShards: Set<number>;
+  hits: number; falls: number; checkpoint: number; time: number; finished: boolean;
+  held: SpeedInput;
+}
+export function createSpeedRun(): SpeedRun {
+  return {
+    s: CHECKPOINTS[0], d: 0, y: routeAt(CHECKPOINTS[0]).y, v: 0, side: 0, up: 0, mode: 'ground',
+    sliding: false, stomping: false, boosting: false, shedding: false, energy: 1, rail: null, hop: null, railCool: 0, target: null, dashed: false,
+    padTime: 0, invulnerable: 0, coyote: 0, buffer: 0, slideTime: 0, homingTime: 0,
+    downTargets: new Set(), takenShards: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, finished: false, held: NO_INPUT,
+  };
+}
+const toward = (a: number, b: number, by: number) => Math.abs(b - a) <= by ? b : a + Math.sign(b - a) * by;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const targetY = (i: number) => routeAt(TARGETS[i].s).y + TARGETS[i].y;
+/** The boost, or the moment after a pad: what breaks guards on foot. */
+export const charging = (run: SpeedRun): boolean => run.boosting || run.padTime > 0;
+
+/** The nearest thing ahead that a homing dash would take, or null. */
+export function homingTarget(run: SpeedRun): number | null {
+  if (run.mode !== 'air' || run.stomping) return null;
+  let best: number | null = null, range: number = SPEED.homingRange;
+  TARGETS.forEach((t, i) => {
+    const ahead = t.s - run.s;
+    if (run.downTargets.has(i) || ahead < .5 || ahead > SPEED.homingRange || Math.abs(t.d - run.d) > 8) return;
+    const distance = Math.hypot(ahead, t.d - run.d, targetY(i) - run.y - 1);
+    if (distance < range) { best = i; range = distance; }
+  });
+  return best;
+}
+
+/** Puts the run at a checkpoint. Everything past it is back in place, so a missed crystal crossing can be tried again. */
+export function restartAt(run: SpeedRun, checkpoint: number): void {
+  const s = CHECKPOINTS[checkpoint];
+  Object.assign(run, {
+    checkpoint, s, d: 0, y: routeAt(s).y, v: 0, side: 0, up: 0, mode: 'ground', sliding: false, stomping: false, boosting: false, shedding: false,
+    rail: null, hop: null, railCool: 0, target: null, dashed: false, padTime: 0, buffer: 0, coyote: 0, invulnerable: 1.2, energy: Math.max(run.energy, .6),
+  } satisfies Partial<SpeedRun>);
+  for (const i of run.downTargets) if (TARGETS[i].s > s) run.downTargets.delete(i);
+  for (const i of run.takenShards) if (SHARDS[i].s > s) run.takenShards.delete(i);
+}
+
+/** Advances a frame in equal steps of at most 1/120 s, so movement stays smooth at any refresh rate. */
+export function stepSpeedRun(run: SpeedRun, input: SpeedInput, dt: number): SpeedEvent[] {
+  const events: SpeedEvent[] = [], count = Math.max(1, Math.ceil(dt / STEP - 1e-6));
+  for (let i = 0; i < count; i++) step(run, input, dt / count, events);
+  return events;
+}
+
+function step(run: SpeedRun, raw: SpeedInput, dt: number, events: SpeedEvent[]): void {
+  const input = run.finished ? { ...NO_INPUT, y: -1 } : raw, before = run.held;
+  const pressed = { jump: input.jump && !before.jump, attack: input.attack && !before.attack, slide: input.slide && !before.slide };
+  run.held = input;
+  // The clock starts with the first move.
+  if (!run.finished && (run.time > 0 || run.v !== 0 || run.mode !== 'ground')) run.time += dt;
+  for (const timer of ['padTime', 'invulnerable', 'coyote', 'buffer', 'railCool'] as const) run[timer] = Math.max(0, run[timer] - dt);
+  if (pressed.jump) run.buffer = BUFFER;
+
+  boost(run, input, dt, events);
+  if (run.mode === 'rail') rideRail(run, input, before, dt, events);
+  else if (run.mode === 'homing') home(run, dt, events);
+  else {
+    if (run.buffer > 0 && (run.mode === 'ground' || run.coyote > 0)) jump(run, events);
+    else if (run.mode === 'air' && !run.stomping) {
+      if (pressed.slide) { run.stomping = true; run.up = -SPEED.stomp; events.push('stomp'); }
+      else if (pressed.jump || pressed.attack) dash(run, events);
+    }
+    if (run.mode === 'ground') runOnRoad(run, input, dt, events);
+    else if (run.mode === 'air') fly(run, input, dt, events);
+  }
+  touch(run, events);
+  if (run.y < routeAt(run.s).y - FALL) { run.falls++; events.push('fall'); restartAt(run, run.checkpoint); }
+}
+
+function boost(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[]): void {
+  const was = run.boosting;
+  run.boosting = input.boost && !run.sliding && !run.stomping && run.mode !== 'homing' && run.energy > 0 && (was || run.energy > .08);
+  if (run.boosting) {
+    run.energy = Math.max(0, run.energy - dt / SPEED.boostSeconds); run.shedding = false;
+    if (!was) {
+      run.v = Math.max(run.v, Math.min(Math.max(run.v, 30) + SPEED.boostKick, SPEED.boost));
+      if (run.mode === 'air') run.up = Math.max(run.up, 0);
+      events.push('boost');
+    }
+    run.v = Math.max(run.v, Math.min(SPEED.boost, run.v + SPEED.boostAccel * dt));
+  } else {
+    if (was) run.shedding = true;
+    if (!input.boost) run.energy = Math.min(1, run.energy + dt * .06);
+  }
+  // Letting go drops back to a run at once. A slide or a pad keeps the speed.
+  if (run.shedding && !run.sliding && run.padTime <= 0) {
+    const floor = run.mode === 'rail' ? SPEED.railCruise : SPEED.run;
+    if (run.v > floor) run.v = Math.max(floor, run.v - SPEED.boostDrop * dt);
+    else run.shedding = false;
+  }
+}
+
+/** Sideways is for changing lanes, and the kerb holds: only a gap ahead can be fallen into. */
+function steer(run: SpeedRun, input: SpeedInput, dt: number): void {
+  const most = run.boosting ? SPEED.boostSide : 5 + (SPEED.side - 5) * clamp(Math.abs(run.v) / 20, 0, 1), half = laneHalf(run.s) - SPEED.edge;
+  run.side = toward(run.side, input.x * most * (run.sliding ? .5 : 1), SPEED.sidePull * dt);
+  run.d += run.side * dt;
+  if (Math.abs(run.d) > half) { run.d = toward(run.d, Math.sign(run.d) * half, 20 * dt); if (run.side * run.d > 0) run.side = 0; }
+}
+
+function runOnRoad(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[]): void {
+  if (input.slide && !run.sliding && run.v > 6) { run.sliding = true; run.slideTime = 0; if (run.v < 30) run.v += SPEED.slideKick; events.push('slide'); }
+  if (run.sliding) {
+    run.slideTime += dt; run.v -= SPEED.slideDrag * dt;
+    const under = OBSTACLES.some(o => o.kind === 'high' && Math.abs(o.s - run.s) < 1.5);
+    if ((!input.slide && run.slideTime > .3 && !under) || run.v < 3.5) run.sliding = false;
+  } else if (!run.boosting) {
+    if (input.y > .15) {
+      if (run.v < SPEED.run) run.v = Math.min(SPEED.run, run.v + (run.v < 12 ? 32 : run.v < 24 ? 17 : 8) * input.y * dt);
+      else run.v -= 4.5 * dt;
+    } else if (input.y < -.3) run.v = toward(run.v, run.finished ? 0 : -SPEED.reverse, SPEED.brake * dt);
+    else run.v = toward(run.v, 0, SPEED.coast * dt);
+  }
+  if (run.v > 6) run.v -= routeAt(run.s).slope * SPEED.slopeGravity * dt;
+  steer(run, input, dt);
+  run.s = Math.max(1, run.s + run.v * dt);
+  if (roadAt(run.s)) run.y = routeAt(run.s).y;
+  else { run.mode = 'air'; run.sliding = run.dashed = false; run.up = 0; run.coyote = COYOTE; }
+}
+
+function jump(run: SpeedRun, events: SpeedEvent[]): void {
+  Object.assign(run, { mode: 'air', sliding: false, dashed: false, up: SPEED.jump, coyote: 0, buffer: 0, rail: null, hop: null, railCool: .2 } satisfies Partial<SpeedRun>);
+  events.push('jump');
+}
+function dash(run: SpeedRun, events: SpeedEvent[]): void {
+  const target = homingTarget(run);
+  if (target !== null) Object.assign(run, { mode: 'homing', target, homingTime: 0, buffer: 0 } satisfies Partial<SpeedRun>);
+  else if (!run.dashed) Object.assign(run, { dashed: true, buffer: 0, v: Math.max(run.v, SPEED.airDash), up: Math.max(run.up, 2) } satisfies Partial<SpeedRun>);
+  else return;
+  events.push('homing');
+}
+
+function fly(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[]): void {
+  if (!run.stomping) run.up -= SPEED.gravity * dt;
+  if (input.y < -.3) run.v = toward(run.v, 0, 40 * dt);
+  else if (input.y > .15 && run.v < SPEED.run) run.v = Math.min(SPEED.run, run.v + 10 * dt);
+  steer(run, input, dt);
+  const was = run.y - routeAt(run.s).y, from = run.s;
+  run.s = Math.max(1, run.s + run.v * dt); run.y += run.up * dt;
+  const ground = routeAt(run.s).y;
+  if (run.y > ground) return;
+  const rail = run.railCool > 0 ? undefined : RAILS.filter(r => run.s >= r.from && run.s <= r.to && Math.abs(r.d - run.d) <= SPEED.railCatch)
+    .sort((a, b) => Math.abs(a.d - run.d) - Math.abs(b.d - run.d))[0];
+  if (rail && !roadAt(run.s) && was >= -1.2) {
+    Object.assign(run, { mode: 'rail', rail, hop: { from: run.d, t: 0 }, y: ground, up: 0, side: 0, stomping: false, dashed: false, v: Math.max(run.v, SPEED.railMin) } satisfies Partial<SpeedRun>);
+    events.push('rail');
+  } else if (roadAt(run.s)) {
+    // Just below the surface still lands on it; lower than that is the end face of the road.
+    if (was >= -.9) { Object.assign(run, { mode: 'ground', y: ground, up: 0, stomping: false, dashed: false, coyote: 0 } satisfies Partial<SpeedRun>); events.push('land'); }
+    else if (!roadAt(from)) { run.s = from; run.v = 0; }
+  }
+}
+
+function home(run: SpeedRun, dt: number, events: SpeedEvent[]): void {
+  const i = run.target!, t = TARGETS[i], ds = t.s - run.s, dd = t.d - run.d, dy = targetY(i) - 1 - run.y, distance = Math.hypot(ds, dd, dy), move = Math.max(SPEED.homing, run.v) * dt;
+  run.homingTime += dt;
+  if (distance <= move + .6) { run.downTargets.add(i); bounce(run, events); return; }
+  run.s += ds / distance * move; run.d += dd / distance * move; run.y += dy / distance * move;
+}
+function bounce(run: SpeedRun, events: SpeedEvent[]): void {
+  Object.assign(run, { mode: 'air', target: null, up: SPEED.bounceUp, v: SPEED.bounceForward, side: 0, dashed: false, shedding: false, coyote: 0 } satisfies Partial<SpeedRun>);
+  events.push('hit');
+}
+
+function rideRail(run: SpeedRun, input: SpeedInput, before: SpeedInput, dt: number, events: SpeedEvent[]): void {
+  if (run.buffer > 0) { jump(run, events); return; }
+  if (!run.boosting) {
+    run.v = toward(run.v, SPEED.railCruise, (run.v < SPEED.railCruise ? 18 : 9) * dt) - routeAt(run.s).slope * 16 * dt;
+    run.v = Math.max(SPEED.railMin, run.v);
+  }
+  const rail = run.rail!;
+  if (Math.abs(input.x) > .5 && Math.abs(before.x) <= .5 && (!run.hop || run.hop.t > .7)) {
+    const next = RAILS.filter(r => (r.d - rail.d) * input.x > 0).sort((a, b) => Math.abs(a.d - rail.d) - Math.abs(b.d - rail.d))[0];
+    if (next) { run.rail = next; run.hop = { from: run.d, t: 0 }; events.push('hop'); }
+  }
+  run.s += run.v * dt;
+  let lift = 0;
+  if (run.hop) {
+    const { from } = run.hop, to = run.rail!.d;
+    run.hop.t = Math.min(1, run.hop.t + dt / SPEED.hopSeconds);
+    run.d = from + (to - from) * run.hop.t;
+    if (Math.abs(to - from) > SPEED.railCatch) lift = Math.sin(run.hop.t * Math.PI) * SPEED.hopHeight;
+    if (run.hop.t >= 1) run.hop = null;
+  }
+  const at = routeAt(run.s);
+  run.y = at.y + lift;
+  if (run.s >= rail.to) Object.assign(run, { mode: 'air', rail: null, hop: null, up: at.slope * run.v + SPEED.railOff, railCool: .3, dashed: false } satisfies Partial<SpeedRun>);
+}
+
+/** Everything on the route the knight can run into. */
+function touch(run: SpeedRun, events: SpeedEvent[]): void {
+  const height = run.y - routeAt(run.s).y, tall = run.sliding ? SPEED.slideHeight : SPEED.height, afoot = run.mode === 'ground' || run.mode === 'rail';
+  SHARDS.forEach((shard, i) => {
+    if (Math.abs(shard.s - run.s) > 1.6 || run.takenShards.has(i) || Math.abs(shard.d - run.d) > 1.7 || Math.abs(shard.y - height - .9) > 1.8) return;
+    run.takenShards.add(i); run.energy = Math.min(1, run.energy + SPEED.shardEnergy); events.push('shard');
+  });
+  if (run.mode === 'ground') {
+    if (run.padTime < SPEED.padSeconds - .3 && PADS.some(p => Math.abs(p.s - run.s) < 2.5 && Math.abs(run.d) < p.half)) {
+      run.v = Math.max(run.v, SPEED.pad); run.padTime = SPEED.padSeconds; run.shedding = true; events.push('pad');
+    }
+    const spring = SPRINGS.find(p => Math.abs(p.s - run.s) < 1.5 && Math.abs(run.d) < p.half);
+    if (spring) {
+      Object.assign(run, { mode: 'air', up: spring.up, v: spring.forward, sliding: false, dashed: false, shedding: false, coyote: 0, buffer: 0 } satisfies Partial<SpeedRun>);
+      events.push('spring');
+    }
+  }
+  if (run.mode !== 'homing') TARGETS.forEach((t, i) => {
+    if (Math.abs(t.s - run.s) > 3 || run.downTargets.has(i) || Math.hypot(t.s - run.s, t.d - run.d, t.y - height - .9) > 1.45 + (afoot && charging(run) ? 1.5 : 0)) return;
+    if (!afoot) { run.downTargets.add(i); if (run.stomping) events.push('hit'); else bounce(run, events); }
+    else if (charging(run) || run.sliding) { run.downTargets.add(i); events.push('hit'); }
+    else hurt(run, events);
+  });
+  for (const o of OBSTACLES) {
+    if (Math.abs(o.s - run.s) > .9 || Math.abs(obstacleOffset(o, run.time) - run.d) > o.half + SPEED.radius || height >= o.hi || height + tall <= o.lo) continue;
+    hurt(run, events);
+  }
+  while (run.checkpoint + 1 < CHECKPOINTS.length && run.s >= CHECKPOINTS[run.checkpoint + 1]) { run.checkpoint++; events.push('checkpoint'); }
+  if (!run.finished && run.s >= GOAL) { run.finished = true; run.boosting = false; run.padTime = 0; events.push('finish'); }
+}
+/** A hit costs speed and nothing else: the run carries on. */
+function hurt(run: SpeedRun, events: SpeedEvent[]): void {
+  if (run.invulnerable > 0 || run.finished) return;
+  run.hits++; run.invulnerable = SPEED.invulnerable; run.v = Math.min(run.v, SPEED.hurt); run.padTime = 0; run.boosting = run.shedding = false;
+  events.push('hurt');
+}
