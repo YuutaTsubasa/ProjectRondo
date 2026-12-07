@@ -10,7 +10,7 @@ export type DeckPoint = readonly [x: number, z: number, y: number];
 export interface CityTerrace { readonly id: string; readonly y: number; readonly outline: readonly PlanPoint[]; /** 'rail' can be seen through but not walked through. */ readonly parapet?: boolean | 'rail' }
 /** `solid` stands on the ground, `bridge` can be walked under. */
 export interface CityDeck { readonly id: string; readonly half: number; readonly kind: 'solid' | 'bridge'; readonly steps?: boolean; readonly parapet?: boolean; readonly line: readonly DeckPoint[] }
-export interface CityMarker { readonly kind: 'stage' | 'story' | 'parlor'; readonly name: string; readonly x: number; readonly z: number; readonly y: number }
+export interface CityMarker { readonly kind: 'stage' | 'parlor'; readonly name: string; readonly x: number; readonly z: number; readonly y: number }
 
 /** The field keeps its current shoreline, so the sea stays at its current level. */
 export const SEA_Y = -3.5;
@@ -115,7 +115,6 @@ export const CITY_TOWERS = [
 const markers = (kind: CityMarker['kind'], rows: readonly (readonly [string, number, number, number])[]): CityMarker[] => rows.map(([name, x, z, y]) => ({ kind, name, x, z, y }));
 export const CITY_MARKERS: readonly CityMarker[] = [
   ...markers('stage', [['白宮引水道', -45, 8, 2], ['白宮天廊', -23, 60, 6], ['蒼藍中庭', -15, 79, 6], ['白柱迴廊', -58.5, 180, 2], ['晨光階庭', 58, 50, 15], ['天空露台', 19, 77, 21], ['拱橋', 137, 190, 30], ['水晶星廊', 40, 307, 41.4], ['王冠巡禮', 82, 166, 36], ['空中花園', 82, 221, 36]]),
-  ...markers('story', [['送貨簿', -41, 70, 2], ['風鈴', -15.2, 148, 12], ['舊路牌', 87, 126, 30], ['等船回來的地方', -58, 328, 46]]),
   ...markers('parlor', [['白石台麻館', -12.5, 4, 2]]),
 ];
 

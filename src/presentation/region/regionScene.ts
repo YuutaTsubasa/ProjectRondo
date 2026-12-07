@@ -39,7 +39,6 @@ export interface RegionScene {
   /** Moves the player within this world (for example through the parlor door) and snaps the camera behind them. */
   teleport(point: { x: number; y: number; z: number }, facing: { x: number; z: number }): void;
   getLocationLabel(): string;
-  setWaterRestored(on: boolean): void;
   setObjective(id: string | null): void;
   dispose(): void;
 }
@@ -124,7 +123,6 @@ export async function createRegionScene(
       getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.root.position.z),
       suspendInput: on => { if (!disposed) rig.suspendInput(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
-      setWaterRestored: on => { if (!disposed) scenery.setWaterRestored(on); },
       dispose: () => { if (disposed) return; disposed = true; disposeLevel(scene, parts); },
     };
     exposeDevHandle(scene, 'region', region); exposeDevHandle(scene, 'regionAssets', assets);

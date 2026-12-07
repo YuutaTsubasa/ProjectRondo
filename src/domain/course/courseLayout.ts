@@ -46,7 +46,7 @@ export const COURSE_GATES = [
   { label: '白石前庭', center: vec3(0, 1, 0), halfWidth: 4, halfDepth: 3, spawn: vec3(0, 1.3, 0) },
   { label: '拱橋露臺', center: vec3(0, 1, 80), halfWidth: 5, halfDepth: 3, spawn: vec3(0, 1.3, 80) },
   { label: '天廊中庭', center: vec3(0, 1.4, 126.5), halfWidth: 5, halfDepth: 3, spawn: vec3(0, 1.7, 126.5) },
-  { label: '白塔中繼台', center: vec3(0, 1.8, 199), halfWidth: 4, halfDepth: 3, spawn: vec3(0, 2.1, 199) },
+  { label: '白塔頂', center: vec3(0, 1.8, 199), halfWidth: 4, halfDepth: 3, spawn: vec3(0, 2.1, 199) },
 ] as const satisfies readonly [CourseGate, ...CourseGate[]];
 export const COURSE_SPAWN: Vec3 = COURSE_GATES[0].spawn;
 export const COURSE_KILL_Y = -12;

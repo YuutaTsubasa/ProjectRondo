@@ -7,7 +7,7 @@
  import type {RegionPoint} from '../domain/region/regionObjectives';
  import {compassHeading} from '../presentation/hud/hudNavigation';
  import type {SoundCue} from '../domain/audio/soundCue';
- let {paused,waterRestored,targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;waterRestored:boolean;targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
+ let {paused,targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
  let canvas:HTMLCanvasElement;
  let region:RegionScene|undefined;
  let lastPaused:boolean|undefined,discardNextFrame=true;
@@ -23,7 +23,6 @@
   if(!paused)canvas.focus();
  }
  $effect(()=>{paused;syncPause();});
- $effect(()=>{const restored=waterRestored;region?.setWaterRestored(restored);});
  $effect(()=>{const target=targetId;region?.setObjective(target);});
  export function reset(){region?.reset();region?.scene.resetLastAnimationTimeFrame();discardNextFrame=true;}
  export function playCue(cue:SoundCue){region?.audio.play(cue);}
@@ -53,7 +52,7 @@
    try{built=await createRegionScene(engine,canvas,spawn,spawnFacing);built.suspendInput(true);built.setObjective(targetId);await waitForRegionReadiness(built.scene,readinessAbort.signal);return built;}
    catch(error){built?.dispose();if(live)onFailure(error);throw error;}
   },built=>{
-   region=built;built.setWaterRestored(waterRestored);built.setObjective(targetId);
+   region=built;built.setObjective(targetId);
    // Establish the AVG backdrop before onReady can pause the first visible frame.
    built.suspendInput(true);built.scene.resetLastAnimationTimeFrame();built.scene.render();
    lastPaused=undefined;syncPause();

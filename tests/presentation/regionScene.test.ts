@@ -16,7 +16,7 @@ vi.mock('../../src/presentation/audio/hubAudio', () => ({ createHubAudio: state.
 vi.mock('../../src/presentation/town/townAssets', () => ({ createTownAssets: async () => [] }));
 vi.mock('../../src/presentation/town/townScenery', () => ({ createTownScenery: () => ({ casters: [], receivers: [], cameraSolids: [] }) }));
 vi.mock('../../src/presentation/region/regionTerrain', () => ({ createRegionTerrain: () => ({ ground: {} }) }));
-vi.mock('../../src/presentation/region/regionScenery', () => ({ createRegionScenery: () => ({ casters: [], receivers: [], cameraSolids: [], setWaterRestored: vi.fn() }) }));
+vi.mock('../../src/presentation/region/regionScenery', () => ({ createRegionScenery: () => ({ casters: [], receivers: [], cameraSolids: [] }) }));
 vi.mock('../../src/presentation/babylon/wind', () => ({ createWind: vi.fn() }));
 vi.mock('../../src/presentation/parlor/parlorInterior', () => ({ createParlorInterior: async () => ({ casters: [], receivers: [], cameraSolids: [], update: vi.fn() }) }));
 vi.mock('../../src/presentation/babylon/clouds', () => ({ createClouds: vi.fn() }));

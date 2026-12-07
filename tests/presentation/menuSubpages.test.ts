@@ -15,7 +15,7 @@ it('keeps settings inside the new-game flow and starts only from confirmation',a
  button('前往開始確認').click();await settle();expect(action).not.toHaveBeenCalled();button('確認開始新旅程').click();await settle();expect(action).toHaveBeenCalledWith('confirm-new');
 });
 it('shows saved progress and keeps the unavailable slot disabled',async()=>{
- app=mount(MenuSubpages,{target:document.body,props:{phase:'load-game',onAction:vi.fn(),saveAvailable:true,saveProgress:{version:1,chapter:'aqueduct',discoveries:['ridge'],completedExpeditions:['course']}}});await settle();expect(document.body.textContent).toContain('退潮之前');expect(document.querySelector('.save-details')?.textContent).toContain('1/ 3');expect(button('繼續旅程').disabled).toBe(false);
+ app=mount(MenuSubpages,{target:document.body,props:{phase:'load-game',onAction:vi.fn(),saveAvailable:true,saveProgress:{version:1,discoveries:['ridge'],completedExpeditions:['course']}}});await settle();expect(document.body.textContent).toContain('自由探索白色王城');expect(document.querySelector('.save-details')?.textContent).toContain('1/ 5');expect(button('繼續旅程').disabled).toBe(false);
 });
 it('filters extras, selects without loading, and ignores repeated launch during the fade',async()=>{
  vi.stubGlobal('matchMedia',()=>({matches:false}));vi.useFakeTimers();const action=vi.fn();app=mount(MenuSubpages,{target:document.body,props:{phase:'extras',onAction:action}});flushSync();button('王城漫遊').click();flushSync();expect(document.querySelectorAll('.extra-options button')).toHaveLength(1);expect(action).not.toHaveBeenCalled();button('進入選擇內容').click();button('進入選擇內容').click();flushSync();expect(action).not.toHaveBeenCalled();vi.advanceTimersByTime(240);expect(action).toHaveBeenCalledExactlyOnceWith('town');

@@ -1,31 +1,27 @@
 <script lang="ts">
  import InputHint from '../input/InputHint.svelte';
  import {fade} from 'svelte/transition';
- import type {RegionProgress} from '../../domain/region/regionProgress';
  import type {RegionPoint} from '../../domain/region/regionObjectives';
- import {regionObjective} from '../../domain/region/regionObjectives';
+ import {explorationObjective} from '../../domain/region/regionObjectives';
  import {REGION_INTERACTION_PLACES,REGION_TOWN_EDGE_Z} from '../../domain/region/regionLayout';
  import LocationMarquee from '../hud/LocationMarquee.svelte';
  import HudWaves from '../hud/HudWaves.svelte';
  import HudIdentity from '../hud/HudIdentity.svelte';
  import RegionMinimap from './RegionMinimap.svelte';
  import RegionCompass from './RegionCompass.svelte';
- import {regionHudCopy} from './regionHudCopy';
- let {objectiveOverride,subdued=false,progress,position,heading=0,playerHeading=180,locationLabel,navigationId,prompt,notice,saveWarning,onInteract,onMap,onPause}:{objectiveOverride?:{title:string;detail:string;placeId:string|null};subdued?:boolean;progress:RegionProgress;position:RegionPoint;heading?:number;playerHeading?:number;locationLabel:string;navigationId:string|null;prompt:string;notice:string;saveWarning:boolean;onInteract:()=>void;onMap:()=>void;onPause:()=>void}=$props();
+ let {subdued=false,position,heading=0,playerHeading=180,locationLabel,navigationId,prompt,notice,saveWarning,onInteract,onMap,onPause}:{subdued?:boolean;position:RegionPoint;heading?:number;playerHeading?:number;locationLabel:string;navigationId:string|null;prompt:string;notice:string;saveWarning:boolean;onInteract:()=>void;onMap:()=>void;onPause:()=>void}=$props();
  // Keep the final message readable until its outro finishes.
  let displayedNotice=$state('');
  $effect(()=>{if(notice)displayedNotice=notice;});
  function noticeFade(node:HTMLElement){
   return fade(node,{duration:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:350});
  }
- const objective=$derived(objectiveOverride??regionObjective(progress.chapter));
  const target=$derived(REGION_INTERACTION_PLACES.find(p=>p.id===navigationId));
- const copy=$derived(target&&target.id!==objective.placeId?{title:`前往${target.name}`,instruction:target.kind==='expedition'?'和接待員交談':target.kind==='vista'?'探索這處風景':'調查回聲管'}:objectiveOverride?{title:objectiveOverride.title,instruction:objectiveOverride.detail}:regionHudCopy[progress.chapter]);
+ const copy=$derived(target?{title:`前往${target.name}`,instruction:target.kind==='expedition'?'和接待員交談':'探索這處風景'}:{title:explorationObjective.title,instruction:''});
  const distance=$derived(target?Math.round(Math.hypot(target.x-position.x,target.z-position.z)):0);
  const location=$derived(locationLabel.split('·')[0].trim());
  const area=$derived(position.z>=REGION_TOWN_EDGE_Z?'白色王城':location);
  const promptVerb=$derived(prompt.split(' · ')[0]);
- const interactAction=$derived(promptVerb==='接聽回聲管'?'調查':promptVerb);
  const interactTarget=$derived(prompt.split(' · ').slice(1).join(' · '));
  function controlKey(event:KeyboardEvent){if(event.key===' '||event.key==='Spacebar')event.stopPropagation();}
 </script>
@@ -43,7 +39,7 @@
   <div class="mission-copy"><h1>{copy.title}</h1>
    <div class="mission-rule" aria-hidden="true"></div><div class="mission-details">
    {#if target}<p class="destination">{copy.instruction}</p><p class="distance"><span aria-hidden="true">◆</span>{distance} <small>m</small></p>
-   {:else}<p class="destination">自由探索 · 旅途仍在繼續</p>{/if}
+   {:else}<p class="destination">想去哪就去哪</p>{/if}
   </div></div>
  </section>
  {#key location}<div class="area-arrival" aria-hidden="true"><span></span><small>白潮原野</small><strong>{location}</strong><span></span></div>{/key}
@@ -58,7 +54,7 @@
      {:else if promptVerb==='進入'||promptVerb==='離開'}<path d="M9 28V4h14v24M5 28h22"/><path d="M19 16h1"/>
      {:else}<circle cx="13" cy="13" r="8"/><path d="m19 19 9 9"/>{/if}
     </svg>
-    <span class="interact-copy"><span class="interact-action">{interactAction}</span>{#if interactTarget}<span class="interact-target">{interactTarget}</span>{/if}</span>
+    <span class="interact-copy"><span class="interact-action">{promptVerb}</span>{#if interactTarget}<span class="interact-target">{interactTarget}</span>{/if}</span>
     <svg class="interact-chevron" viewBox="0 0 12 22" aria-hidden="true"><path d="m2 3 7 8-7 8"/></svg>
    </span>
   </button>

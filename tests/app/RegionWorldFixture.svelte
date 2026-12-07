@@ -3,7 +3,7 @@
  import {REGION_PLACES,regionHeight,REGION_SPAWN} from '../../src/domain/region/regionLayout';
  import type {RegionPoint} from '../../src/domain/region/regionObjectives';
  import {PARLOR_RETURN,PARLOR_HOST,PARLOR_EXIT,fromParlorRoom} from '../../src/domain/town/mahjongParlor';
- let {paused,spawn=REGION_SPAWN,spawnFacing,onReady,onFailure,onPosition,onPause}:{paused:boolean;waterRestored:boolean;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(e:unknown)=>void;onPosition:(p:RegionPoint,label:string)=>void;onPause:()=>void}=$props();
+ let {paused,spawn=REGION_SPAWN,spawnFacing,onReady,onFailure,onPosition,onPause}:{paused:boolean;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(e:unknown)=>void;onPosition:(p:RegionPoint,label:string)=>void;onPause:()=>void}=$props();
  export function reset(){onPosition(REGION_SPAWN,'白色王城');}
  export function playCue(){}
  let teleported=$state<{point:RegionPoint;facing:{x:number;z:number}}|null>(null);

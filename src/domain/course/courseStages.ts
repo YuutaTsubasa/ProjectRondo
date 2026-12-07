@@ -19,7 +19,7 @@ function walkwayCoins(platforms:readonly CoursePlatform[],goal:CourseGate):Vec3[
   return line.map(c=>({...c,z:Math.min(c.z,goal.center.z-goal.halfDepth-1.5)}));
  });
 }
-const original:CourseDefinition={id:'course',number:'01',title:'白宮天廊',subtitle:'白色王城',description:'穿越白宮天廊與騎士守衛，重新接通白塔中繼台。',objective:'抵達白塔中繼台',tip:'先確認下一個落腳處，再用二段跳與空中盾衝跨越缺口。',times:[45,65,90,120],platforms:COURSE_PLATFORMS,gates:COURSE_GATES,crystals:COURSE_CRYSTALS,guards:COURSE_GUARD_SPAWNS,coins:walkwayCoins(COURSE_PLATFORMS,COURSE_GATES.at(-1)!),spawn:COURSE_SPAWN,killY:COURSE_KILL_Y,jumps:COURSE_JUMPS,chains:COURSE_CHAINS};
+const original:CourseDefinition={id:'course',number:'01',title:'白宮天廊',subtitle:'白色王城',description:'穿越白宮天廊與騎士守衛，一路跑到最高的白塔。',objective:'抵達白塔頂',tip:'先確認下一個落腳處，再用二段跳與空中盾衝跨越缺口。',times:[45,65,90,120],platforms:COURSE_PLATFORMS,gates:COURSE_GATES,crystals:COURSE_CRYSTALS,guards:COURSE_GUARD_SPAWNS,coins:walkwayCoins(COURSE_PLATFORMS,COURSE_GATES.at(-1)!),spawn:COURSE_SPAWN,killY:COURSE_KILL_Y,jumps:COURSE_JUMPS,chains:COURSE_CHAINS};
 /** Each terrace supplies X, surface height, width, depth and the preceding gap. Large gaps are crystal crossings. */
 type Terrace=readonly[x:number,y:number,width:number,depth:number,gap:number];
 function build(id:CourseId,number:string,title:string,description:string,tip:string,times:CourseDefinition['times'],terraces:readonly Terrace[],gateLabels:readonly string[]):CourseDefinition{

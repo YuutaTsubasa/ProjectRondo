@@ -30,12 +30,7 @@ it('keeps interactions and every road clear of scenery colliders', () => {
     const beacon=scene.getMeshByName('region-activity-host-course')!;
     expect(Math.hypot(beacon.position.x-COURSE_ENTRANCE.x,beacon.position.z-COURSE_ENTRANCE.z)).toBeLessThan(6);
     expect(scene.meshes.some(m=>m.name.startsWith('region-ruins-'))).toBe(false);
-    const water = scene.getMeshByName('region-restored-water')!;
-    expect(water.isEnabled()).toBe(false);
-    scenery.setWaterRestored(true);
-    expect(water.isEnabled()).toBe(true);
-    scenery.setWaterRestored(false);
-    expect(water.isEnabled()).toBe(false);
+    expect(scene.getMeshByName('region-aqueduct-water')!.isEnabled()).toBe(true);
     expect(scene.meshes.filter(m => m.name.startsWith('region-place-'))).toHaveLength(REGION_PLACES.filter(place=>place.kind!=='expedition').length);
   } finally { scene.dispose(); engine.dispose(); }
 });

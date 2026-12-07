@@ -23,7 +23,6 @@ import { createStoneTextures, applyStoneUV } from '../palace/palaceStoneSurface'
 import { applyWind } from '../babylon/wind';
 import { rng } from '../../domain/math/rng';
 import {createActivityHosts} from './activityHosts';
-import {createCityJourneyProps} from './cityJourneyProps';
 
 export function createRegionScenery(scene: Scene) {
   const casters: AbstractMesh[] = [], receivers: AbstractMesh[] = [], cameraSolids: TownBounds[] = [];
@@ -62,11 +61,6 @@ export function createRegionScenery(scene: Scene) {
     return register(mesh, mat, true);
   };
 
-  // A physical source for the arrival conversation: an old brass speaking tube beside the street.
-  post('arrival-echo-pipe', -2, -35, 1.6, .22, metal);
-  const echoBell = CreateCylinder('region-arrival-echo-bell', { height: .38, diameterTop: .55, diameterBottom: .19, tessellation: 16 }, scene);
-  echoBell.position.set(-2, 1.75, -35); echoBell.rotation.z = .55; register(echoBell, metal);
-
   // Beacons and interactions use one anchor, beside the center of the road.
   for (const place of REGION_INTERACTION_PLACES.filter(place=>place.kind!=='expedition')) {
     const { x, z } = place;
@@ -78,9 +72,7 @@ export function createRegionScenery(scene: Scene) {
     halo.position.set(x, y + 1.75, z); register(halo, metal);
   }
   const hosts=createActivityHosts(scene);casters.push(...hosts.meshes);receivers.push(...hosts.meshes);
-  const cityProps=createCityJourneyProps(scene,{wood,ivory,stone,metal,blue:royalBlue,gold:trim});
-  casters.push(...cityProps.meshes);receivers.push(...cityProps.meshes);
-  // Broken signal relay: a modest ring of columns, not a wall across the main road.
+  // The white stone ring: a modest ring of columns, not a wall across the main road.
   for (const [x, z, height] of [[6, -121, 3.4], [-6, -121, 4.8], [6, -113, 2.3], [-6, -113, 3.4]]) post('relay-column', x, z, height, .8, ivory);
   box('relay-lintel', -6, regionHeight(-6, -117) + 4.8, -117, 1.2, .65, 9, ivory);
   // Northwest tower square: open passage with the same white stone and blue banners as the palace.
@@ -116,20 +108,15 @@ export function createRegionScenery(scene: Scene) {
   for (const [x, width] of [[85, 88], [-62, 43]]) box('northern-retaining-wall', x, .85, -64.3, width, 1.7, 1.1, stone);
 
   createVegetation(scene, casters, receivers, cameraSolids, wood, stone);
-  const restored = material('restored-current', '#65cedc'); restored.emissiveColor = new Color3(.06, .35, .39);
+  const current = material('aqueduct-current', '#65cedc'); current.emissiveColor = new Color3(.06, .35, .39);
   // Flow exits over the existing east parapet into the sea; it is decorative and below the walkway.
-  const water = box('restored-water', -40.3, -1.4, -23, .32, 3.6, 2.2, restored, false);
-  water.setEnabled(false);
-  const setWaterRestored = (on: boolean) => {
-    water.setEnabled(on);
-  };
-  setWaterRestored(false);
+  const water = box('aqueduct-water', -40.3, -1.4, -23, .32, 3.6, 2.2, current, false);
   let time = 0;
   scene.onBeforeRenderObservable.add(() => {
     time += Math.min(.05, scene.getEngine().getDeltaTime() / 1000);
-    if (water.isEnabled()) water.scaling.z = .94 + Math.sin(time * 3) * .06;
+    water.scaling.z = .94 + Math.sin(time * 3) * .06;
   });
-  return { casters, receivers, cameraSolids, setWaterRestored };
+  return { casters, receivers, cameraSolids };
 }
 
 function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: AbstractMesh[], cameraSolids: TownBounds[], wood: StandardMaterial, stone: StandardMaterial): void {

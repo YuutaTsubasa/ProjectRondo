@@ -1,4 +1,3 @@
-import {CITY_STOPS,type CityStopId} from './cityJourney';
 import type {ExtraStageId} from '../stage/stageIds';
 import {townSurfaceHeight} from '../town/townTerraces';
 import { TOWN_BOUNDS, townLocation } from '../town/townLayout';
@@ -6,13 +5,13 @@ import { TOWN_BOUNDS, townLocation } from '../town/townLayout';
 /** The town's southern gate: north of it is the terraced town, south of it is the meadow. */
 export const REGION_TOWN_EDGE_Z = TOWN_BOUNDS.minZ;
 
-export type RegionPlaceId = 'signal' | 'course' | 'palace' | 'homecoming' | 'ridge' | 'cove' | 'watch' | ExtraStageId | CityStopId;
+export type RegionPlaceId = 'signal' | 'course' | 'palace' | 'homecoming' | 'ridge' | 'cove' | 'watch' | ExtraStageId;
 export interface RegionPlace {
   readonly id: RegionPlaceId;
   readonly name: string;
   readonly x: number;
   readonly z: number;
-  readonly kind: 'story' | 'expedition' | 'vista';
+  readonly kind: 'expedition' | 'vista';
   readonly description: string;
 }
 export const REGION_BOUNDS = { minX: -85, maxX: 130, minZ: -290, maxZ: TOWN_BOUNDS.maxZ } as const;
@@ -21,7 +20,6 @@ export const COURSE_ENTRANCE = { x: 20, z: 43 } as const;
 /** South of the arch, inside the interaction radius and clear of its piers. */
 export const COURSE_RETURN = { x: COURSE_ENTRANCE.x, y: 1.3, z: COURSE_ENTRANCE.z - 3 } as const;
 export const REGION_PLACES: readonly RegionPlace[] = [
-  ...CITY_STOPS.map(stop=>({id:stop.id,name:stop.name,x:stop.x,z:stop.z,kind:'story' as const,description:stop.detail})),
   {id:'course-2',name:'白柱迴廊',x:70,z:76,kind:'expedition',description:'商店街西側的巡檢入口，練習錯列石橋與空中接力。'},
   {id:'course-3',name:'晨光階庭',x:-50,z:130,kind:'expedition',description:'白石巷東側，沿高低露臺逐步登上晨光階庭。'},
   {id:'course-4',name:'水晶星廊',x:60,z:188,kind:'expedition',description:'前庭西側的空中通道，以連續盾衝串接水晶。'},
@@ -30,10 +28,10 @@ export const REGION_PLACES: readonly RegionPlace[] = [
   {id:'palace-1-3',name:'天空露台',x:50,z:130,kind:'expedition',description:'白石巷西側通往高處露臺的維修路線。'},
   {id:'palace-1-4',name:'拱橋',x:-50,z:154,kind:'expedition',description:'東側登城坡道旁，連通王宮的長拱橋。'},
   {id:'palace-1-5',name:'空中花園',x:10,z:283,kind:'expedition',description:'王宮北側眺望露臺的花園側迴廊接待處，通往空中花園的長程巡檢路線。'},
-  { id: 'signal', name: '風原訊標', x: 0, z: -118, kind: 'story', description: '南門外的古老訊標，連結草原與海岸的道路。' },
+  { id: 'signal', name: '白石環', x: 0, z: -118, kind: 'vista', description: '南門外草原上的一圈白石柱，風很大，草很軟。' },
   { id: 'course', name: '白宮天廊', ...COURSE_ENTRANCE, kind: 'expedition', description: '白塔廣場西北側的白石拱門，通往王宮高塔間的空中迴廊。' },
   { id: 'palace', name: '白宮引水道', x: -33, z: -20, kind: 'expedition', description: '海風步道下方，通向白色宮殿的古代引水道。' },
-  { id: 'homecoming', name: '白塔廣場', x: 6, z: 33, kind: 'story', description: '白塔下的約定之地，也是旅程歸來的方向。' },
+  { id: 'homecoming', name: '白塔廣場', x: 6, z: 33, kind: 'vista', description: '王城正中央的廣場，往哪裡走都會經過。' },
   { id: 'ridge', name: '西風山脊', x: 105, z: -85, kind: 'vista', description: '循著緩坡登高，眺望城牆、草海與遠洋。' },
   { id: 'cove', name: '潮音海灣', x: -65, z: -180, kind: 'vista', description: '石岸環抱的小灣，遠方帆影沿著海面行進。' },
   { id: 'watch', name: '南境瞭望台', x: 50, z: -250, kind: 'vista', description: '草原南端的舊哨站，守望群山間的道路。' },
@@ -43,7 +41,7 @@ export const REGION_INTERACTION_PLACES: readonly RegionPlace[] = REGION_PLACES.m
   ...place,
   x: place.x + (place.id === 'ridge' ? 0 : place.id === 'course' ? 1.4 : -1.4),
   // New city streets run east/west: place their poles behind the promenade as well.
-  z: place.z + (place.id.startsWith('city-')||place.id.startsWith('course-')||place.id.startsWith('palace-') ? 2 : place.id === 'ridge' || place.id === 'signal' ? 1.4 : 0),
+  z: place.z + (place.id.startsWith('course-')||place.id.startsWith('palace-') ? 2 : place.id === 'ridge' || place.id === 'signal' ? 1.4 : 0),
 }));
 /** Every branch connects to the main southern road. Town routes follow existing streets. */
 export const REGION_TRAILS: readonly (readonly (readonly [number, number])[])[] = [

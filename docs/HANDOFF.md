@@ -3,6 +3,19 @@
 Last updated: 2026-12-07. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## No story, free exploration (2026-12-07)
+
+The user dropped the AI-written script. NEW GAME now puts the player straight into the world with no
+dialogue and no required order. Sections below that describe the chapter 潮聲未到的午後, the four city
+story scenes, objectives, the relay or the water restoration are history.
+
+- Region progress is only `discoveries` (five vistas) and `completedExpeditions`. An old save's
+  `chapter` is dropped on load; its records are kept.
+- 白石環 (`signal`) and 白塔廣場 (`homecoming`) are vistas. The aqueduct water always flows.
+- In the region only the 一目元 talks open dialogue. Stage hosts still greet. `intro.dlg` belongs to the
+  old hub (`GameSession`).
+- Do not write new story until the user has approved a short sample of its tone.
+
 ## East is -X (2026-12-07)
 
 The region (field, town, palace, greybox) is turned so that facing north (+Z) puts east and the sea on
