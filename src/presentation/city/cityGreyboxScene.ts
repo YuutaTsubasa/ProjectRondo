@@ -22,14 +22,14 @@ import { createTownSea } from '../town/townSea';
 import { CITY_ROUTES, CITY_SPAWN, SEA_Y, citySurfaceHeight, followRoute, outsideCity, type CityRouteId, type PlanPoint } from '../../domain/city/cityPlan';
 import { createCityWorld } from './cityWorld';
 
-/** Where to stand and the point to look toward. */
-export interface CityView { readonly label: string; readonly at: PlanPoint; readonly toward: PlanPoint }
+/** Where to stand and the point to look toward; a negative `pitch` looks down. */
+export interface CityView { readonly label: string; readonly at: PlanPoint; readonly toward: PlanPoint; readonly pitch?: number }
 export const CITY_VIEWS: readonly CityView[] = [
   { label: '南門進城', at: [0, -47], toward: [0, 0] },
   { label: '白塔廣場', at: [-9, 37], toward: [14, 78] },
   { label: '前庭往下看', at: [72, 93], toward: [-20, 30] },
   { label: '引水橋上', at: [72, 300], toward: [8, 318] },
-  { label: '北眺望台', at: [-30, 308], toward: [-7, 190] },
+  { label: '北眺望台', at: [-50, 307], toward: [-88, 130], pitch: -.3 },
 ];
 export interface CityGreybox {
   readonly scene: Scene;
@@ -44,6 +44,7 @@ export interface CityGreybox {
   dispose(): void;
 }
 
+const LEVEL_PITCH = .02;
 const CAMERA_PADDING = .3, MIN_CAMERA_DISTANCE = .4;
 /** Pulls the camera in front of anything solid between it and the player. */
 function keepCameraClear(scene: Scene, camera: TargetCamera): void {
@@ -84,7 +85,7 @@ export async function createCityGreybox(engine: Engine, canvas: HTMLCanvasElemen
     const rig = await createCharacterRig(scene, {
       canvas, spawn, makeShadows: camera => createShadows(sun, camera, { maxZ: 110, cascades: 3 }),
       groundHeight: (x, z) => citySurfaceHeight(x, z, playerY + 1), crystals: createCrystals(scene, []),
-      initialYaw: Math.PI, cameraFraming: { distance: 6.5, height: 1.25, initialPitch: .02 }, descentFollow: false,
+      initialYaw: Math.PI, cameraFraming: { distance: 6.5, height: 1.25, initialPitch: LEVEL_PITCH }, descentFollow: false,
     });
     parts.rig = rig;
     const { player, follow } = rig;
@@ -94,11 +95,11 @@ export async function createCityGreybox(engine: Engine, canvas: HTMLCanvasElemen
 
     const run = { id: null as CityRouteId | null, seconds: 0, active: false };
     let waypoint = 0, safe = [spawn, spawn], sinceSafe = 0;
-    const place = (to: Vector3, [towardX, towardZ]: PlanPoint) => {
+    const place = (to: Vector3, [towardX, towardZ]: PlanPoint, pitch = LEVEL_PITCH) => {
       const dx = towardX - to.x, dz = towardZ - to.z, length = Math.hypot(dx, dz), yaw = Math.atan2(-dx, -dz);
       player.teleport(to); playerY = to.y; safe = [to, to];
       player.motion = { ...player.motion, facing: { x: dx / length, y: dz / length } };
-      player.root.rotation.y = yaw; follow.snap(yaw);
+      player.root.rotation.y = yaw; follow.snap(yaw, pitch);
     };
     const stop = () => { if (run.active) { run.active = false; deviceInput.releaseTouch(); } };
     const overhead = (on: boolean) => { scene.activeCamera = on ? above : follow.camera; scene.fogMode = on ? Scene.FOGMODE_NONE : fogMode; for (const mesh of backdrop) mesh.setEnabled(!on); };
@@ -125,7 +126,7 @@ export async function createCityGreybox(engine: Engine, canvas: HTMLCanvasElemen
 
     const city: CityGreybox = {
       scene, player, run, overhead, stop,
-      view: v => { stop(); overhead(false); place(standing(v.at), v.toward); },
+      view: v => { stop(); overhead(false); place(standing(v.at), v.toward, v.pitch); },
       reset: () => { stop(); overhead(false); place(spawn, [spawn.x, spawn.z + 10]); },
       start: id => {
         const route = CITY_ROUTES[id];

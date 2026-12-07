@@ -67,10 +67,17 @@ describe('city greybox routes with the real player controller', () => {
   }, 120000);
 
   it('keeps a runner on the aqueduct when they press against its parapet', () => {
-    player.teleport(new Vector3(40, spawnCentreY(30), 309));
+    player.teleport(new Vector3(40, spawnCentreY(citySurfaceHeight(40, 309, 60)!), 309));
     axis.x = -.27; axis.y = -.96;
     for (let i = 0; i < 180; i++) tick();
-    expect(player.capsulePosition().y).toBeGreaterThan(30.5);
+    expect(player.capsulePosition().y).toBeGreaterThan(38);
+  });
+
+  it('keeps a runner on the 46 m overlook when they press against its railing', () => {
+    player.teleport(new Vector3(-50, spawnCentreY(46), 309));
+    axis.x = 0; axis.y = -1;
+    for (let i = 0; i < 180; i++) tick();
+    expect(player.capsulePosition().y).toBeGreaterThan(46.5);
   });
 
   it('stands on the valley floor under the aqueduct, not on the deck above', () => {

@@ -7,7 +7,7 @@ import { REGION_BOUNDS, regionHeight } from '../region/regionLayout';
 export type PlanPoint = readonly [x: number, z: number];
 /** A point on a deck's centreline, with its walking height. */
 export type DeckPoint = readonly [x: number, z: number, y: number];
-export interface CityTerrace { readonly id: string; readonly y: number; readonly outline: readonly PlanPoint[]; readonly parapet?: boolean }
+export interface CityTerrace { readonly id: string; readonly y: number; readonly outline: readonly PlanPoint[]; /** 'rail' can be seen through but not walked through. */ readonly parapet?: boolean | 'rail' }
 /** `solid` stands on the ground, `bridge` can be walked under. */
 export interface CityDeck { readonly id: string; readonly half: number; readonly kind: 'solid' | 'bridge'; readonly steps?: boolean; readonly parapet?: boolean; readonly line: readonly DeckPoint[] }
 export interface CityMarker { readonly kind: 'stage' | 'story' | 'parlor'; readonly name: string; readonly x: number; readonly z: number; readonly y: number }
@@ -24,11 +24,13 @@ export const circle = (x: number, z: number, radius: number, sides = 24): PlanPo
   Array.from({ length: sides }, (_, i) => [x + Math.cos(i / sides * Math.PI * 2) * radius, z + Math.sin(i / sides * Math.PI * 2) * radius] as const);
 
 const UPPER: readonly PlanPoint[] = [[130, 108], [100, 90], [60, 92], [30, 120], [24, 165], [32, 215], [60, 242], [115, 238], [142, 195], [145, 140]];
+/** High enough to look over the town to the harbour. */
+const OVERLOOK_Y = 46;
 const OVERLOOK: readonly PlanPoint[] = [[-8, 306], [-66, 306], [-70, 336], [-6, 338]];
 /** Rock faces: `foot` at `footY`, rising inward to the terrace edge. */
 export const CITY_CLIFFS: readonly { readonly top: readonly PlanPoint[]; readonly topY: number; readonly foot: readonly PlanPoint[]; readonly footY: number }[] = [
   { top: UPPER, topY: 30, foot: UPPER.map(([x, z]) => [82 + (x - 82) * 1.11, 165 + (z - 165) * 1.1] as const), footY: 6 },
-  { top: OVERLOOK, topY: 30, foot: [[-2, 300], [-74, 299], [-80, 342], [2, 345]], footY: 6 },
+  { top: OVERLOOK, topY: OVERLOOK_Y, foot: [[-2, 300], [-74, 299], [-80, 342], [2, 345]], footY: 6 },
 ];
 
 export const CITY_TERRACES: readonly CityTerrace[] = [
@@ -39,7 +41,7 @@ export const CITY_TERRACES: readonly CityTerrace[] = [
   { id: 'stair-landing-1', y: 15, parapet: true, outline: circle(54, 50, 11) },
   { id: 'stair-landing-2', y: 21, parapet: true, outline: circle(22, 76, 6.5) },
   { id: 'upper-town', y: 30, parapet: true, outline: UPPER },
-  { id: 'north-overlook', y: 30, parapet: true, outline: OVERLOOK },
+  { id: 'north-overlook', y: OVERLOOK_Y, parapet: 'rail', outline: OVERLOOK },
   { id: 'palace-terrace', y: 36, parapet: true, outline: [[120, 150], [46, 150], [42, 212], [66, 230], [110, 227], [126, 190]] },
   { id: 'south-light-pad', y: 2, outline: circle(-134, 48, 7) },
   { id: 'north-light-pad', y: 2, outline: circle(-140, 150, 7) },
@@ -53,12 +55,14 @@ export const CITY_DECKS: readonly CityDeck[] = [
   { id: 'quay-steps', half: 3, kind: 'solid', steps: true, line: [[-25, 49.9, 6], [-27, 50.1, 6], [-38, 51.6, 2], [-40, 51.9, 2]] },
   { id: 'member-street', half: 3.5, kind: 'solid', line: [[-9.3, 65.5, 6], [-9.2, 67.5, 6], [-8.1, 94, 12], [-8, 97, 12]] },
   { id: 'harbour-slope', half: 3, kind: 'solid', line: [[-35.8, 221, 12], [-38.5, 219.6, 12], [-64.5, 205.8, 2], [-66.3, 204.8, 2]] },
-  { id: 'north-road', half: 3.5, kind: 'solid', parapet: true, line: [[-39.7, 229.6, 12], [-41.5, 232, 12], [-52, 246, 16.1], [-58, 275, 23.05], [-50.3, 304, 30], [-49.5, 308, 30]] },
+  // Level turns: a sloping mitred corner would twist.
+  { id: 'north-road', half: 3.5, kind: 'solid', parapet: true, line: [[-39.7, 229.6, 12], [-41.5, 232, 12], [-52, 246, 16.36], [-75.7, 266.1, 24.11], [-78, 268, 24.11], [-76.9, 270.8, 24.11], [-73.1, 281.2, 26.87], [-72, 284, 26.87], [-69, 283.6, 26.87], [-17, 276.4, 39.96], [-14, 276, 39.96], [-13.6, 279, 39.96], [-12.4, 287, 41.98], [-12, 290, 41.98], [-14, 292.2, 41.98], [-25, 304, 46], [-27.5, 308, 46]] },
   { id: 'grand-stair-1', half: 3, kind: 'solid', steps: true, parapet: true, line: [[4.6, 55.9, 6], [7, 55.6, 6], [43.1, 51.3, 15], [45.1, 51.1, 15]] },
   { id: 'grand-stair-2', half: 3, kind: 'solid', steps: true, parapet: true, line: [[47, 55.7, 15], [45.46, 56.94, 15], [27.04, 71.9, 21], [25.5, 73.2, 21]] },
   { id: 'grand-stair-3', half: 3, kind: 'solid', steps: true, parapet: true, line: [[26.1, 77.9, 21], [27.9, 78.7, 21], [59, 92.9, 30], [64, 95.2, 30]] },
   { id: 'palace-steps', half: 6, kind: 'solid', steps: true, line: [[82, 131, 30], [82, 133, 30], [82, 150, 36], [82, 152, 36]] },
-  { id: 'aqueduct', half: 3.5, kind: 'bridge', parapet: true, line: [[122.3, 223, 30], [118, 264, 30], [72, 300, 30], [8, 318, 30], [-12, 321.3, 30]] },
+  // The water comes from the northern hills, so the deck climbs towards the overlook.
+  { id: 'aqueduct', half: 3.5, kind: 'bridge', parapet: true, line: [[122.3, 223, 30], [121.9, 227, 30], [118, 264, 33.32], [72, 300, 38.53], [8, 318, 44.46], [-9, 320.8, 46], [-12, 321.3, 46]] },
   { id: 'south-breakwater', half: 2.8, kind: 'solid', line: [[-56, -18.6, 2], [-100, -6, 2], [-128, 22, 2], [-134, 46, 2]] },
   { id: 'north-breakwater', half: 2.8, kind: 'solid', line: [[-72, 212.7, 2], [-118, 204, 2], [-138, 182, 2], [-140, 152, 2]] },
   ...[48, 86, 124].map(pier),
@@ -110,8 +114,8 @@ export const CITY_TOWERS = [
 
 const markers = (kind: CityMarker['kind'], rows: readonly (readonly [string, number, number, number])[]): CityMarker[] => rows.map(([name, x, z, y]) => ({ kind, name, x, z, y }));
 export const CITY_MARKERS: readonly CityMarker[] = [
-  ...markers('stage', [['白宮引水道', -45, 8, 2], ['白宮天廊', -23, 60, 6], ['蒼藍中庭', -15, 79, 6], ['白柱迴廊', -58.5, 180, 2], ['晨光階庭', 58, 50, 15], ['天空露台', 19, 77, 21], ['拱橋', 137, 190, 30], ['水晶星廊', 40, 307, 30], ['王冠巡禮', 82, 166, 36], ['空中花園', 82, 221, 36]]),
-  ...markers('story', [['送貨簿', -41, 70, 2], ['風鈴', -15.2, 148, 12], ['舊路牌', 87, 126, 30], ['等船回來的地方', -58, 328, 30]]),
+  ...markers('stage', [['白宮引水道', -45, 8, 2], ['白宮天廊', -23, 60, 6], ['蒼藍中庭', -15, 79, 6], ['白柱迴廊', -58.5, 180, 2], ['晨光階庭', 58, 50, 15], ['天空露台', 19, 77, 21], ['拱橋', 137, 190, 30], ['水晶星廊', 40, 307, 41.4], ['王冠巡禮', 82, 166, 36], ['空中花園', 82, 221, 36]]),
+  ...markers('story', [['送貨簿', -41, 70, 2], ['風鈴', -15.2, 148, 12], ['舊路牌', 87, 126, 30], ['等船回來的地方', -58, 328, 46]]),
   ...markers('parlor', [['白石台麻館', -12.5, 4, 2]]),
 ];
 
@@ -120,7 +124,7 @@ export type CityRouteId = 'palace' | 'loop';
 /** Walks proving the plan: both are run by the physics test and by the preview's autopilot. */
 export const CITY_ROUTES: Record<CityRouteId, readonly PlanPoint[]> = {
   palace: [[0, -43], [-3, -5], [-8.7, 25], [-4, 41], ...ASCENT, [82, 131], [82, 152], [82, 163]],
-  loop: [[-4, 45], ...ASCENT, [95, 128], [128, 148], [133, 190], [122.3, 224], [118, 264], [72, 300], [8, 318], [-12, 321.3], [-38, 322], [-49.5, 310], [-50.3, 304], [-58, 275], [-52, 246], [-41, 231.3], [-34, 222], [-20, 190], [-12, 143], [-8, 96], [-9.2, 67], [-4, 56], [-4, 45]],
+  loop: [[-4, 45], ...ASCENT, [95, 128], [128, 148], [133, 190], [122.3, 224], [118, 264], [72, 300], [8, 318], [-12, 321.3], [-28.5, 311], [-25, 304], [-12, 290], [-14, 276], [-72, 284], [-78, 268], [-52, 246], [-41, 231.3], [-34, 222], [-20, 190], [-12, 143], [-8, 96], [-9.2, 67], [-4, 56], [-4, 45]],
 };
 
 export function insideOutline(x: number, z: number, outline: readonly PlanPoint[]): boolean {
@@ -158,7 +162,9 @@ function hillside(x: number, z: number): number {
   const west = 20 * smooth((x - 95) / 70), valley = 3 * smooth((z - 200) / 60), north = 20 * smooth((z - 338) / 50);
   // Meets the member terrace's back edge, so a fall into the valley can be walked out of.
   const bank = 4 * Math.exp(-((segmentDistance(x, z, [22, 225], [-20, 262]) / 16) ** 2));
-  const land = (5.2 + west + valley + north + bank) * smooth((z - FIELD_EDGE_Z) / 30);
+  // Carries the overlook road's upper turns.
+  const knoll = 28 * Math.exp(-((segmentDistance(x, z, [-62, 294], [-22, 294]) / 18) ** 2));
+  const land = (5.2 + west + valley + north + bank + knoll) * smooth((z - FIELD_EDGE_Z) / 30);
   return land + (FOUNDATION_Y - land) * smooth((coastX(z) - x + 14) / 16);
 }
 const highest = (heights: readonly (number | null)[]): number | null => {

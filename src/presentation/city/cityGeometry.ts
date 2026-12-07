@@ -7,7 +7,7 @@ type Rgb = readonly [number, number, number];
 export interface Triangles { readonly positions: number[]; readonly normals: number[]; readonly colors: number[] }
 const triangles = (): Triangles => ({ positions: [], normals: [], colors: [] });
 
-const PAVING: Record<number, Rgb> = { 0: [.80, .77, .69], 2: [.83, .79, .70], 6: [.79, .73, .60], 12: [.73, .66, .51], 15: [.86, .76, .53], 21: [.86, .76, .53], 30: [.86, .85, .91], 36: [.75, .73, .87] };
+const PAVING: Record<number, Rgb> = { 0: [.80, .77, .69], 2: [.83, .79, .70], 6: [.79, .73, .60], 12: [.73, .66, .51], 15: [.86, .76, .53], 21: [.86, .76, .53], 30: [.86, .85, .91], 36: [.75, .73, .87], 46: [.86, .85, .91] };
 const COLORS = {
   wall: [.62, .60, .56], rock: [.43, .42, .39], street: [.93, .91, .85], steps: [.91, .81, .57], lot: [.76, .67, .52], palace: [.50, .56, .77], spire: [.22, .29, .52],
   white: [.90, .90, .91], parapet: [.70, .70, .72], wood: [.55, .42, .28], grass: [.36, .47, .27], steep: [.46, .45, .38], sand: [.66, .61, .47],
@@ -102,9 +102,19 @@ function treads(into: Triangles, line: readonly DeckPoint[], half: number): void
 }
 
 const PARAPET_HEIGHT = 1, PARAPET_HALF = .2, PARAPET_PIECE = 1.5;
+const RAIL_HALF = .05;
+/** A see-through railing: a thin top bar on posts. */
+function railing(into: Triangles, [from, to]: readonly DeckPoint[]): void {
+  ribbon(into, [from, to], RAIL_HALF, COLORS.parapet); skirts(into, [from, to], RAIL_HALF, y => y - .1, COLORS.parapet);
+  const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / PARAPET_PIECE));
+  for (let i = 0; i <= count; i++) {
+    const at = (k: 0 | 1 | 2) => from[k] + (to[k] - from[k]) * i / count;
+    prism(into, circle(at(0), at(1), .07, 4), at(2) - PARAPET_HEIGHT, at(2), COLORS.parapet, COLORS.parapet);
+  }
+}
 type Crossing = (x: number, z: number, y: number) => boolean;
-/** A low wall along a line, left open wherever another walkable surface continues across it. */
-function parapet(into: Triangles, from: DeckPoint, to: DeckPoint, open: Crossing): void {
+/** A low wall along a line, left open wherever another walkable surface continues across it. With `rail`, that is what is drawn. */
+function parapet(into: Triangles, from: DeckPoint, to: DeckPoint, open: Crossing, rail?: Triangles): void {
   const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / PARAPET_PIECE));
   const at = (t: number): DeckPoint => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
   const closed = Array.from({ length: count }, (_, i) => ![0, .5, 1].some(part => open(...at((i + part) / count))));
@@ -113,6 +123,7 @@ function parapet(into: Triangles, from: DeckPoint, to: DeckPoint, open: Crossing
     let end = start;
     while (closed[end]) end++;
     const line = [at(start / count), at(end / count)].map(([x, z, y]): DeckPoint => [x, z, y + PARAPET_HEIGHT]);
+    if (rail) railing(rail, line);
     ribbon(into, line, PARAPET_HALF, COLORS.parapet); skirts(into, line, PARAPET_HALF, y => y - PARAPET_HEIGHT - .3, COLORS.parapet);
     start = end;
   }
@@ -126,18 +137,19 @@ const ARCH = { depth: 1.6, span: 15, pier: 3.4, segments: 10 } as const;
 /** Round arches carried on piers down to the valley floor. */
 function arches(into: Triangles, deck: CityDeck): void {
   for (let i = 1; i < deck.line.length; i++) {
-    const [ax, az, deckY] = deck.line[i - 1], [bx, bz] = deck.line[i], length = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / length, dz = (bz - az) / length;
-    const spans = Math.max(1, Math.round(length / ARCH.span)), width = length / spans, radius = (width - ARCH.pier) / 2, half = deck.half - .3, y = deckY - ARCH.depth;
+    const [ax, az, ay] = deck.line[i - 1], [bx, bz, by] = deck.line[i], length = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / length, dz = (bz - az) / length;
+    const spans = Math.max(1, Math.round(length / ARCH.span)), width = length / spans, radius = (width - ARCH.pier) / 2, half = deck.half - .3;
+    const under = (s: number) => ay + (by - ay) * s / length - ARCH.depth;
     const side = (s: number, sign: number, h: number): P3 => [ax + dx * s - dz * half * sign, h, az + dz * s + dx * half * sign];
     for (let n = 0; n <= spans; n++) {
       const x = ax + dx * width * n, z = az + dz * width * n;
       const outline = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([u, v]): PlanPoint => [x + dx * u * ARCH.pier / 2 - dz * v * half, z + dz * u * ARCH.pier / 2 + dx * v * half]);
-      prism(into, outline, cityTerrainHeight(x, z) - 4, y, COLORS.white, COLORS.white);
+      prism(into, outline, cityTerrainHeight(x, z) - 4, under(width * n) + .2, COLORS.white, COLORS.white);
       if (n === spans) continue;
-      const curve = (k: number) => { const u = Math.PI * (1 - k / ARCH.segments); return { s: width * (n + .5) + Math.cos(u) * radius, h: y - radius + Math.sin(u) * (radius - .4) }; };
+      const curve = (k: number) => { const u = Math.PI * (1 - k / ARCH.segments); const s = width * (n + .5) + Math.cos(u) * radius; return { s, h: under(s) - radius + Math.sin(u) * (radius - .4) }; };
       for (let k = 0; k < ARCH.segments; k++) {
         const p = curve(k), q = curve(k + 1);
-        for (const sign of [-1, 1]) quad(into, side(p.s, sign, p.h), side(q.s, sign, q.h), side(q.s, sign, y), side(p.s, sign, y), [-dz * sign, 0, dx * sign], COLORS.white);
+        for (const sign of [-1, 1]) quad(into, side(p.s, sign, p.h), side(q.s, sign, q.h), side(q.s, sign, under(q.s)), side(p.s, sign, under(p.s)), [-dz * sign, 0, dx * sign], COLORS.white);
         quad(into, side(p.s, -1, p.h), side(q.s, -1, q.h), side(q.s, 1, q.h), side(p.s, 1, p.h), [0, -1, 0], COLORS.wall);
       }
     }
@@ -179,7 +191,8 @@ export function buildCityGeometry(): CityGeometry {
     prism(shared, terrace.outline, FOUNDATION_Y, terrace.y, PAVING[terrace.y], COLORS.wall);
     if (terrace.parapet) terrace.outline.forEach(([x, z], i) => {
       const [nx, nz] = terrace.outline[(i + 1) % terrace.outline.length];
-      parapet(shared, [x, z, terrace.y], [nx, nz, terrace.y], crossed(terrace.id));
+      const rail = terrace.parapet === 'rail';
+      parapet(rail ? slopes : shared, [x, z, terrace.y], [nx, nz, terrace.y], crossed(terrace.id), rail ? steps : undefined);
     });
   }
   for (const deck of CITY_DECKS) {

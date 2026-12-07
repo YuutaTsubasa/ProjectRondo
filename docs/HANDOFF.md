@@ -30,13 +30,14 @@ game imports it; it is silent.
 - `presentation/city/` builds the meshes, the Havok bodies and the preview scene. Stairs are drawn as
   treads over a smooth collision slope.
 - `tests/presentation/cityGreyboxRoutes.test.ts` runs the real player controller from the south gate to
-  the palace (37.9 s) and round the loop (100.9 s).
+  the palace (37.9 s) and round the loop (108.4 s).
 - Plan changes: member terrace's east edge moved 8-10 m east so its street sits on it; a gate slope joins
   0 m to the 2 m quay; lots trimmed off the roads; the lot west of the gate street is 6 m tall so the
   main tower shows from the gate; piers slope down to -1 m because the sea stays at -3.5 m, where the
   field's shoreline needs it.
-- Open: at 30 m the overlook sees little of the harbour; most of it is hidden behind the parapet and the
-  town.
+- The north overlook is at 46 m (30 m in the plan) so it sees the whole harbour. Its road climbs by
+  switchbacks with level turns, the aqueduct rises 9% towards it, and it has a see-through railing: a solid
+  parapet hid the harbour at any height.
 
 ## Review follow-up (2026-10-11)
 

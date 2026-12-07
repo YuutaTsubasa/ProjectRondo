@@ -208,8 +208,9 @@ export interface FollowCamera {
    *
    * `heading`, when given, also turns the camera to that yaw (same convention as `initialYaw`), for
    * a teleport that should arrive looking a particular way, such as walking through a door.
+   * `tilt` likewise sets the pitch (same convention as `initialPitch`).
    */
-  snap(heading?: number): void;
+  snap(heading?: number, tilt?: number): void;
   /** Removes the per-frame placement subscription and the canvas pointer listeners. The camera
    *  itself goes with the scene. */
   dispose(): void;
@@ -342,8 +343,9 @@ export function createFollowCamera(
     // frame is drawn. The descent history goes with it: a respawn moves the target by tens of units
     // in one frame, and reading that as a speed would engage the descent term on a cut. Nothing here
     // waits for a later frame, so nothing here depends on which observer runs first.
-    snap: (heading?: number) => {
+    snap: (heading?: number, tilt?: number) => {
       if (heading !== undefined && Number.isFinite(heading)) yaw = heading;
+      if (tilt !== undefined && Number.isFinite(tilt)) pitch = Math.min(config.maxPitch, Math.max(config.minPitch, tilt));
       // Forced, and the fix does not work without it: Babylon caches a node's world matrix per
       // RENDER ID, and `getAbsolutePosition` returns that cache. The observer above has already read
       // the target this frame, so the write `Player.teleport` makes in a later observer is invisible
