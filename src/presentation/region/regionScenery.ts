@@ -63,9 +63,9 @@ export function createRegionScenery(scene: Scene) {
   };
 
   // A physical source for the arrival conversation: an old brass speaking tube beside the street.
-  post('arrival-echo-pipe', 2, -35, 1.6, .22, metal);
+  post('arrival-echo-pipe', -2, -35, 1.6, .22, metal);
   const echoBell = CreateCylinder('region-arrival-echo-bell', { height: .38, diameterTop: .55, diameterBottom: .19, tessellation: 16 }, scene);
-  echoBell.position.set(2, 1.75, -35); echoBell.rotation.z = -.55; register(echoBell, metal);
+  echoBell.position.set(-2, 1.75, -35); echoBell.rotation.z = .55; register(echoBell, metal);
 
   // Beacons and interactions use one anchor, beside the center of the road.
   for (const place of REGION_INTERACTION_PLACES.filter(place=>place.kind!=='expedition')) {
@@ -81,8 +81,8 @@ export function createRegionScenery(scene: Scene) {
   const cityProps=createCityJourneyProps(scene,{wood,ivory,stone,metal,blue:royalBlue,gold:trim});
   casters.push(...cityProps.meshes);receivers.push(...cityProps.meshes);
   // Broken signal relay: a modest ring of columns, not a wall across the main road.
-  for (const [x, z, height] of [[-6, -121, 3.4], [6, -121, 4.8], [-6, -113, 2.3], [6, -113, 3.4]]) post('relay-column', x, z, height, .8, ivory);
-  box('relay-lintel', 6, regionHeight(6, -117) + 4.8, -117, 1.2, .65, 9, ivory);
+  for (const [x, z, height] of [[6, -121, 3.4], [-6, -121, 4.8], [6, -113, 2.3], [-6, -113, 3.4]]) post('relay-column', x, z, height, .8, ivory);
+  box('relay-lintel', -6, regionHeight(-6, -117) + 4.8, -117, 1.2, .65, 9, ivory);
   // Northwest tower square: open passage with the same white stone and blue banners as the palace.
   const { x: courseX, z: courseZ } = COURSE_ENTRANCE;
   box('palace-entry-paving', courseX, .025, courseZ - 1, 12, .05, 10, palaceStone, false);
@@ -100,25 +100,25 @@ export function createRegionScenery(scene: Scene) {
   const crest = CreateTorus('region-palace-entry-crest', { diameter: 1.15, thickness: .12, tessellation: 32 }, scene);
   crest.position.set(courseX, 7.6, courseZ); crest.rotation.x = Math.PI / 2; register(crest, trim);
   // Ridge cairns frame the view without closing the arriving trail.
-  for (const [x, z] of [[-109, -90], [-110, -80]]) {
+  for (const [x, z] of [[109, -90], [110, -80]]) {
     box('ridge-cairn-base', x, regionHeight(x, z) + .6, z, 2.3, 1.2, 2, stone);
     box('ridge-cairn-top', x, regionHeight(x, z) + 1.65, z, 1.35, .9, 1.2, ivory);
   }
   // Open-sided watch shelter: clear interior, physical piers and overhead beam.
-  const watchY = regionHeight(-50, -250);
-  for (const x of [-55, -45]) for (const z of [-255, -245]) post('watch-pillar', x, z, 5, .75, ivory);
-  box('watch-canopy', -50, watchY + 5.35, -250, 12, .65, 12, wood);
-  for (const x of [-55, -45]) box('watch-rafter', x, watchY + 4.85, -250, .4, .4, 12, wood);
+  const watchY = regionHeight(50, -250);
+  for (const x of [55, 45]) for (const z of [-255, -245]) post('watch-pillar', x, z, 5, .75, ivory);
+  box('watch-canopy', 50, watchY + 5.35, -250, 12, .65, 12, wood);
+  for (const x of [55, 45]) box('watch-rafter', x, watchY + 4.85, -250, .4, .4, 12, wood);
   // Cove fishing shelter and shoreline boulders sit north of the arrival clearing.
-  for (const x of [59, 69]) post('cove-mooring', x, -188, 1.8, .4, wood);
-  box('cove-bench', 63, regionHeight(63, -188) + .5, -188, 4, .25, .8, wood);
+  for (const x of [-59, -69]) post('cove-mooring', x, -188, 1.8, .4, wood);
+  box('cove-bench', -63, regionHeight(-63, -188) + .5, -188, 4, .25, .8, wood);
   // North shoulders end visibly at the town's retaining wall rather than an invisible edge.
-  for (const [x, width] of [[-85, 88], [62, 43]]) box('northern-retaining-wall', x, .85, -64.3, width, 1.7, 1.1, stone);
+  for (const [x, width] of [[85, 88], [-62, 43]]) box('northern-retaining-wall', x, .85, -64.3, width, 1.7, 1.1, stone);
 
   createVegetation(scene, casters, receivers, cameraSolids, wood, stone);
   const restored = material('restored-current', '#65cedc'); restored.emissiveColor = new Color3(.06, .35, .39);
   // Flow exits over the existing east parapet into the sea; it is decorative and below the walkway.
-  const water = box('restored-water', 40.3, -1.4, -23, .32, 3.6, 2.2, restored, false);
+  const water = box('restored-water', -40.3, -1.4, -23, .32, 3.6, 2.2, restored, false);
   water.setEnabled(false);
   const setWaterRestored = (on: boolean) => {
     water.setEnabled(on);
@@ -134,7 +134,7 @@ export function createRegionScenery(scene: Scene) {
 
 function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: AbstractMesh[], cameraSolids: TownBounds[], wood: StandardMaterial, stone: StandardMaterial): void {
   const random = rng(81723);
-  const clear = (x: number, z: number, road = 4) => z < -72 && x < 70 && x > -119 && z > -275
+  const clear = (x: number, z: number, road = 4) => z < -72 && x > -70 && x < 119 && z > -275
     && regionPathDistance(x, z) > road && REGION_PLACES.every(p => Math.hypot(x - p.x, z - p.z) > 11);
   const canopy = createNaturalFoliage(scene, 'region-tree-template', [
     { center: [0, 4.5, 0], radius: [2.1, 2.2, 2], sprays: 180 },
@@ -147,7 +147,7 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
   trunk.material = wood; trunk.setEnabled(false);
   let planted = 0;
   for (let attempt = 0; attempt < 300 && planted < 43; attempt++) {
-    const x = -116 + random() * 173, z = -76 - random() * 196;
+    const x = 116 - random() * 173, z = -76 - random() * 196;
     if (!clear(x, z, 7)) continue;
     const y = regionHeight(x, z), scale = .8 + random() * .45;
     const crown = canopy.clone('region-tree-' + planted)!; crown.position.set(x, y, z); crown.scaling.setAll(scale); crown.setEnabled(true);
@@ -159,7 +159,7 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
   }
   const rock = roundedBoulder(scene); rock.material = stone; rock.setEnabled(false);
   for (let i = 0; i < 80; i++) {
-    const x = -117 + random() * 196, z = -74 - random() * 204;
+    const x = 117 - random() * 196, z = -74 - random() * 204;
     if (!clear(x, z, 5)) continue;
     const size = 1.3 + random() * 3.3, y = regionHeight(x, z);
     const boulder = rock.clone('region-boulder-' + i)!; boulder.setEnabled(true); boulder.scaling.set(size, size * 1.1, size);
@@ -176,9 +176,9 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
   const size = new Vector3(), place = new Vector3(), turn = new Quaternion(), blade = new Matrix();
   let count = 0;
   for (let i = 0; i < ATTEMPTS; i++) {
-    const x = -118 + random() * 190, z = -69 - random() * 212;
+    const x = 118 - random() * 190, z = -69 - random() * 212;
     if (!clear(x, z, 3.3)) continue;
-    const patch=(Math.sin(x*.10+Math.cos(z*.04)*2)*Math.cos(z*.065)+1)/2;
+    const patch=(Math.sin(-x*.10+Math.cos(z*.04)*2)*Math.cos(z*.065)+1)/2;
     if(random()>.28+patch*.72)continue;
     const scale = .85 + random() * 1.1;
     size.setAll(scale); place.set(x, regionHeight(x, z), z);

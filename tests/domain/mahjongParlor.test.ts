@@ -14,10 +14,10 @@ const inRoom=(x:number,z:number,margin=0)=>x>=PARLOR_ROOM.minX+margin&&x<=PARLOR
 describe('the mahjong parlor entrance on Ivory Street',()=>{
  it('belongs to an existing street-facing townhouse',()=>{
   expect(house.kind).toBe('house');
-  // East houses face the street (-x); the entrance stands between the facade and the sidewalk.
-  expect(Math.sign(house.x)).toBe(1);
-  expect(PARLOR_ENTRANCE.x).toBeLessThan(house.x-3.6);
-  expect(PARLOR_ENTRANCE.x).toBeGreaterThan(6.3);
+  // East houses (-x) face the street (+x); the entrance stands between the facade and the sidewalk.
+  expect(Math.sign(house.x)).toBe(-1);
+  expect(PARLOR_ENTRANCE.x).toBeGreaterThan(house.x+3.6);
+  expect(PARLOR_ENTRANCE.x).toBeLessThan(-6.3);
   expect(Math.abs(PARLOR_ENTRANCE.z-house.z)).toBeLessThan(1);
  });
  it('returns the player to safe town ground within reach of the door',()=>{
@@ -87,7 +87,7 @@ describe('the parlor inside the region world',()=>{
  it('sits outside every region and town position, so the two never overlap',()=>{
   const corners=[[PARLOR_ROOM.minX,PARLOR_ROOM.minZ],[PARLOR_ROOM.maxX,PARLOR_ROOM.maxZ]].map(([x,z])=>fromParlorRoom({x,y:1.2,z}));
   for(const c of corners)expect(isRegionPositionSafe(c)).toBe(false);
-  expect(PARLOR_ORIGIN.x+PARLOR_ROOM.minX).toBeGreaterThan(85+100);
+  expect(PARLOR_ORIGIN.x+PARLOR_ROOM.maxX).toBeLessThan(-85-100);
  });
  it('converts between room and world coordinates',()=>{
   const p={x:1,y:2,z:3};

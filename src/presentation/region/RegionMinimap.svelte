@@ -19,24 +19,24 @@
   <circle r="83" class="outer"/><circle r="78" class="ring"/>
   <g clip-path={`url(#${id})`}>
    <circle r="76" class="water"/>
-   <g transform={`scale(${zoom}) translate(${-position.x} ${position.z})`}>
+   <g transform={`scale(${zoom}) translate(${position.x} ${position.z})`}>
     {#if !atlasFailed}
-     <image class="atlas-photo" href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={atlas.bounds.minX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ} onerror={()=>atlasFailed=true}/>
-    {:else}<g transform="scale(1 -1)">
-    <path d="M-180 100H42V-70L55-100 73-166 83-225 67-275 20-300H-180Z" class="land"/>
+     <image class="atlas-photo" href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={-atlas.bounds.maxX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ} onerror={()=>atlasFailed=true}/>
+    {:else}<g transform="scale(-1 -1)">
+    <path d="M180 100H-42V-70L-55-100-73-166-83-225-67-275-20-300H180Z" class="land"/>
     <path d={`M${TOWN_BOUNDS.minX} ${TOWN_BOUNDS.maxZ}H${TOWN_BOUNDS.maxX}V${TOWN_BOUNDS.minZ}H${TOWN_BOUNDS.minX}Z`} class="town"/>
-    <path d={`M0 52V${TOWN_BOUNDS.minZ}M-35 24H36M-32-32H32`} class="road"/>
+    <path d={`M0 52V${TOWN_BOUNDS.minZ}M35 24H-36M-32-32H32`} class="road"/>
     {#each REGION_TRAILS as trail}<polyline points={trail.map(([x,z])=>`${x},${z}`).join(' ')} class="road"/>{/each}
     {#each TOWN_BUILDINGS as b}<rect x={b.x-4} y={b.z-4} width="8" height="8" rx="1" class="building"/>{/each}
    </g>{/if}
-   <g transform="scale(1 -1)" class="palace-plan">
+   <g transform="scale(-1 -1)" class="palace-plan">
     {#each PALACE_SURFACES as floor}<rect data-palace-floor={floor.id} x={floor.minX} y={floor.minZ} width={floor.maxX-floor.minX} height={floor.maxZ-floor.minZ} class:hall={floor.id==='palace-great-hall'}/>{/each}
     <polyline points={PALACE_WALK_ROUTE.map(([x,z])=>`${x},${z}`).join(' ')} class="palace-route"/>
    </g>
    </g>
    <circle r="76" fill="#142137" opacity=".2"/>
-   <g transform={`scale(${zoom}) translate(${-position.x} ${position.z})`}>
-    {#each REGION_PLACES.filter(p=>p.id!==navigationId) as p}<circle cx={p.x} cy={-p.z} r="1.7" class="place"/>{/each}
+   <g transform={`scale(${zoom}) translate(${position.x} ${position.z})`}>
+    {#each REGION_PLACES.filter(p=>p.id!==navigationId) as p}<circle cx={-p.x} cy={-p.z} r="1.7" class="place"/>{/each}
    </g>
    <g class="camera-heading" transform={`rotate(${heading})`}><path d="M0 0-31-55Q0-69 31-55Z" class="vision"/></g>
    <g class="player-heading" transform={`rotate(${playerHeading})`}><path d="m0-8 5 14-5-3-5 3Z" class="player"/></g>

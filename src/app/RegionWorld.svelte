@@ -5,6 +5,7 @@
  import {waitForRegionReadiness} from './regionReadiness';
  import {createRegionScene,type RegionScene} from '../presentation/region/regionScene';
  import type {RegionPoint} from '../domain/region/regionObjectives';
+ import {compassHeading} from '../presentation/hud/hudNavigation';
  import type {SoundCue} from '../domain/audio/soundCue';
  let {paused,waterRestored,targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;waterRestored:boolean;targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
  let canvas:HTMLCanvasElement;
@@ -12,9 +13,9 @@
  let lastPaused:boolean|undefined,discardNextFrame=true;
  function reportPlayerHeading(){
   if(!region||!onPlayerHeading)return;
-  // Domain facing is world X/Z (stored as x/y); the atlas keeps +Z at the top.
+  // Domain facing is world X/Z (stored as x/y).
   const facing=region.player.motion.facing;
-  onPlayerHeading((Math.atan2(facing.x,facing.y)*180/Math.PI+360)%360);
+  onPlayerHeading(compassHeading(facing.x,facing.y));
  }
  function syncPause(){
   if(!region||paused===lastPaused)return;
@@ -40,7 +41,7 @@
    if(resizePending){engine.resize();resizePending=false;}
    if(discardNextFrame){discardNextFrame=false;region.scene.resetLastAnimationTimeFrame();return;}
    region.scene.render();reportSeconds+=engine.getDeltaTime()/1000;
-   if(reportSeconds>=.1){reportSeconds=0;const p=region.player.capsulePosition();onPosition({x:p.x,y:p.y,z:p.z},region.getLocationLabel());reportPlayerHeading();if(onHeading){const f=region.follow.planarBasis().forward;onHeading((Math.atan2(f.x,f.z)*180/Math.PI+360)%360);}}
+   if(reportSeconds>=.1){reportSeconds=0;const p=region.player.capsulePosition();onPosition({x:p.x,y:p.y,z:p.z},region.getLocationLabel());reportPlayerHeading();if(onHeading){const f=region.follow.planarBasis().forward;onHeading(compassHeading(f.x,f.z));}}
   });
   // Resizing the WebGL backing buffer clears its frozen pixels. During AVG/modals, let CSS
   // stretch that frame; resize the buffer on resume without taking a paused physics step.

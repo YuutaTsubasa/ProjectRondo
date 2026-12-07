@@ -55,7 +55,7 @@ export async function createRegionScene(
   const scene = new Scene(engine), parts: LevelParts = {};
   try {
     scene.useRightHandedSystem = true;
-    const { sun } = createEnvironment(scene);
+    const { sun } = createEnvironment(scene, -1);
     sun.intensity = 2.5;
     scene.getLightByName('ambient')!.intensity = .38;
     scene.enablePhysics(Vector3.Zero(), new HavokPlugin(true, await loadHavok()));

@@ -64,7 +64,7 @@
  <aside class="information" data-input-scroll>
   {#key selected.id}<section class="location-detail" data-location-detail aria-live="polite">
    <div class="detail-heading"><div><h2>{selected.name}</h2><small>{names[selected.id]??'WHITE PALACE'}</small></div><span aria-hidden="true">⌖</span></div>
-   {#if !previewFailed}<svg class="location-photo" viewBox={`${selected.x-37} ${-selected.z-20} 74 40`} role="img" aria-label={`${selected.name}俯拍預覽`}><image href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={atlas.bounds.minX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ} onerror={()=>previewFailed=true}/><path d={`m${selected.x} ${-selected.z-3} 3 3-3 3-3-3Z`}/></svg>{/if}
+   {#if !previewFailed}<svg class="location-photo" viewBox={`${-selected.x-37} ${-selected.z-20} 74 40`} role="img" aria-label={`${selected.name}俯拍預覽`}><image href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={-atlas.bounds.maxX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ} onerror={()=>previewFailed=true}/><path d={`m${-selected.x} ${-selected.z-3} 3 3-3 3-3-3Z`}/></svg>{/if}
    <p class="description">{selected.description}</p>
    {#if getActivityHost(selected.id)}<p class="description">接待員 · {getActivityHost(selected.id)!.name}（{getActivityHost(selected.id)!.role}）<br/>靠近後交談，即可查看關卡並出發。</p>{/if}
    <h3><span aria-hidden="true">▸</span> 地點資訊</h3>

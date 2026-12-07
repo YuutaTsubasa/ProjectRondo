@@ -41,7 +41,7 @@ export function createTownDistricts(scene:Scene){
    data.indices=side<0?[0,2,1]:[0,1,2];const normals:number[]=[];VertexData.ComputeNormals(data.positions,data.indices,normals);data.normals=normals;data.applyToMesh(gable);add(gable,stone);
   }
   box('ridge-cap',x,y+h+rise,z,.32,.35,d+1.2,roof);
-  box('chimney',x+w*.26,y+h+rise*.7,z+d*.2,.8,2.2,.8,trim);
+  box('chimney',x-w*.26,y+h+rise*.7,z+d*.2,.8,2.2,.8,trim);
   // Closed exterior doors and windows on both street fronts; no playable interiors.
   for(const side of [-1,1]){
    const face=z+side*(d/2+.035);
@@ -67,18 +67,18 @@ export function createTownDistricts(scene:Scene){
   for(const sx of [-1,1]){const m=CreateSphere('city-cypress',{diameter:2,segments:10},scene);m.scaling.set(.85,3.5,.85);m.position.set(x+sx*(w/2-1.2),y+4.1,z);add(m,green);}
  };
  district='market';
- for(const x of [-30,10])planter(x,103,0,12,6);
+ for(const x of [30,-10])planter(x,103,0,12,6);
  district='court';
- for(const x of [-35,15])for(const z of [178,201])planter(x,z,12,14,4);
+ for(const x of [35,-15])for(const z of [178,201])planter(x,z,12,14,4);
  // Benches face the palace and sea, leaving the forecourt's east-west route clear.
- for(const x of [-32,12])for(const z of [181,198]){
+ for(const x of [32,-12])for(const z of [181,198]){
   box('bench',x,12.55,z,3,.2,.8,wood);box('bench-back',x,13,z+.35,3,.8,.12,wood);
   solid('bench',x,12.65,z,3,1.3,.9);
  }
  // Paired blue banners give the open royal approach a visible destination.
- for(const x of [-20,0]){
+ for(const x of [20,0]){
   const pole=CreateCylinder('city-standard',{height:7,diameter:.16,tessellation:8},scene);pole.position.set(x,15.5,205);add(pole,brass);
-  box('royal-banner',x+1,17.6,205,1.8,2.6,.07,blue);
+  box('royal-banner',x-1,17.6,205,1.8,2.6,.07,blue);
  }
  const receivers:Mesh[]=[];
  for(const [key,parts] of batches){const m=Mesh.MergeMeshes(parts,true,true,undefined,false,false)!;m.name='city-blocks-'+key;m.isPickable=false;m.freezeWorldMatrix();receivers.push(m);}

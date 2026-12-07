@@ -6,20 +6,21 @@ export const PARLOR_HOUSE_ID='east-house-1';
 export const PARLOR_NAME='白石台麻館';
 const house=TOWN_BUILDINGS.find(b=>b.id===PARLOR_HOUSE_ID)!;
 /** In front of the street-facing door, clear of the sidewalk lamp. */
-export const PARLOR_ENTRANCE={id:'parlor',x:house.x-4.6,z:house.z} as const;
-export const PARLOR_RETURN={x:PARLOR_ENTRANCE.x-.6,y:1.3,z:PARLOR_ENTRANCE.z} as const;
+export const PARLOR_ENTRANCE={id:'parlor',x:house.x+4.6,z:house.z} as const;
+export const PARLOR_RETURN={x:PARLOR_ENTRANCE.x+.6,y:1.3,z:PARLOR_ENTRANCE.z} as const;
 /** Leaving faces the street, so the camera starts against the facade rather than in the sidewalk trees. */
-export const PARLOR_RETURN_FACING={x:-1,z:0} as const;
+export const PARLOR_RETURN_FACING={x:1,z:0} as const;
 
 /**
- * Room coordinates: metres, origin at the floor centre, door on -z. The room is built inside the
- * region world at PARLOR_ORIGIN, far east beyond the coast and fully enclosed, so entering is a
- * short fade and a teleport rather than a scene load.
+ * Room coordinates: metres, origin at the floor centre, door on -z. Side names here
+ * are the room's own ('east' is its +x), not the world's compass. The room is built inside the region
+ * world at PARLOR_ORIGIN, far east beyond the coast and fully enclosed, so entering is a short fade and
+ * a teleport rather than a scene load.
  */
 export const PARLOR_ROOM={minX:-6,maxX:6,minZ:-5,maxZ:5,height:4.2} as const;
 export const PARLOR_SPAWN={x:0,y:1.2,z:-3.6} as const;
 export const PARLOR_EXIT={x:0,z:-4.3} as const;
-export const PARLOR_ORIGIN={x:240,y:0,z:0} as const;
+export const PARLOR_ORIGIN={x:-240,y:0,z:0} as const;
 export const toParlorRoom=(p:RegionPoint):RegionPoint=>({x:p.x-PARLOR_ORIGIN.x,y:p.y-PARLOR_ORIGIN.y,z:p.z-PARLOR_ORIGIN.z});
 export const fromParlorRoom=(p:RegionPoint):RegionPoint=>({x:p.x+PARLOR_ORIGIN.x,y:p.y+PARLOR_ORIGIN.y,z:p.z+PARLOR_ORIGIN.z});
 /** Where entering places the player, in world coordinates, facing into the room. */

@@ -74,7 +74,7 @@ it('preserves the paused backdrop on resize and updates the buffer before resume
 });
 
 it('reports the real camera planar heading with the existing HUD sampling interval',async()=>{
- const scene={...level(),follow:{planarBasis:()=>({forward:{x:1,z:0},right:{x:0,z:1}})}};
+ const scene={...level(),follow:{planarBasis:()=>({forward:{x:-1,z:0},right:{x:0,z:-1}})}};
  fake.build.mockResolvedValue(scene);const heading=vi.fn();
  app=mount(RegionWorld,{target:document.body,props:{paused:false,waterRestored:false,onReady:vi.fn(),onFailure:vi.fn(),onPosition:vi.fn(),onPause:vi.fn(),onHeading:heading}});
  await settle();for(let i=0;i<9;i++)fake.frame();expect(heading).toHaveBeenLastCalledWith(90);
@@ -87,7 +87,7 @@ it('reports player facing independently of a stationary camera, including the fi
  fake.build.mockResolvedValue(scene);const cameraHeading=vi.fn(),playerHeading=vi.fn();
  app=mount(RegionWorld,{target:document.body,props:{paused:false,waterRestored:false,onReady:vi.fn(),onFailure:vi.fn(),onPosition:vi.fn(),onPause:vi.fn(),onHeading:cameraHeading,onPlayerHeading:playerHeading}});
  await settle();expect(playerHeading).toHaveBeenLastCalledWith(180);
- for(const [facing,degrees] of [[{x:1,y:0},90],[{x:-1,y:0},270],[{x:0,y:1},0]] as const){
+ for(const [facing,degrees] of [[{x:-1,y:0},90],[{x:1,y:0},270],[{x:0,y:1},0]] as const){
   player.motion.facing=facing;for(let i=0;i<9;i++)fake.frame();
   expect(playerHeading).toHaveBeenLastCalledWith(degrees);expect(cameraHeading).toHaveBeenLastCalledWith(0);
  }

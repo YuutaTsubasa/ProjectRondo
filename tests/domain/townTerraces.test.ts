@@ -22,15 +22,15 @@ describe('coastal city ascent',()=>{
   expect(peak).toBe(12);
  });
  it('leaves the existing story and expedition ground at zero and rejects unsupported western space',()=>{
-  for(const [x,z] of [[0,-54],[-20,43],[-6,33],[33,-20]])expect(townSurfaceHeight(x,z)).toBe(0);
-  expect(townSurfaceHeight(-90,-40)).toBeNull();
-  expect(outsideTown(-90,1,-40)).toBe(true);
-  expect(isRegionPositionSafe({x:-90,y:1,z:-40})).toBe(false);
+  for(const [x,z] of [[0,-54],[20,43],[6,33],[-33,-20]])expect(townSurfaceHeight(x,z)).toBe(0);
+  expect(townSurfaceHeight(90,-40)).toBeNull();
+  expect(outsideTown(90,1,-40)).toBe(true);
+  expect(isRegionPositionSafe({x:90,y:1,z:-40})).toBe(false);
  });
 });
 
 it('supports both ascent roads through a large explorable city and back to the old square',()=>{
- const route=[[-30,50],[-30,76],[-70,76],[-70,130],[-70,188],[50,188],[50,130],[50,76],[30,76],[30,50]];
+ const route=[[30,50],[30,76],[70,76],[70,130],[70,188],[-50,188],[-50,130],[-50,76],[-30,76],[-30,50]];
  for(let i=1;i<route.length;i++){
   const [ax,az]=route[i-1],[bx,bz]=route[i],n=Math.ceil(Math.hypot(bx-ax,bz-az)*4);
   let previous=townSurfaceHeight(ax,az)!;
@@ -41,6 +41,6 @@ it('supports both ascent roads through a large explorable city and back to the o
    expect(isRegionPositionSafe({x,y:y!+1.3,z})).toBe(true);previous=y!;
   }
  }
- expect(townSurfaceHeight(-10,188)).toBe(12);
- expect(townSurfaceHeight(-10,130)).toBe(6);
+ expect(townSurfaceHeight(10,188)).toBe(12);
+ expect(townSurfaceHeight(10,130)).toBe(6);
 });

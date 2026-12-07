@@ -20,10 +20,10 @@ it('gives all four story anchors finite small props without extra lights, materi
    const stop=CITY_STOPS.find(s=>s.id===mesh.metadata.cityStopId)!,anchor=REGION_INTERACTION_PLACES.find(p=>p.id===stop.id)!;
    mesh.computeWorldMatrix(true);const b=mesh.getBoundingInfo().boundingBox;
    expect([...mesh.getVerticesData(VertexBuffer.PositionKind)!,...mesh.getVerticesData(VertexBuffer.NormalKind)!]).toSatisfy(values=>values.every(Number.isFinite));
-   expect(b.minimumWorld.x).toBeGreaterThan(stop.x+.7);
+   expect(b.maximumWorld.x).toBeLessThan(stop.x-.7);
    expect(b.minimumWorld.y).toBeGreaterThanOrEqual(regionHeight(anchor.x,anchor.z)-.01);
    expect(b.maximumWorld.y).toBeLessThan(regionHeight(anchor.x,anchor.z)+2.7);
-   expect(b.maximumWorld.x).toBeLessThan(anchor.x+2.5);expect(Math.abs(b.maximumWorld.z-anchor.z)).toBeLessThan(2.5);
+   expect(b.minimumWorld.x).toBeGreaterThan(anchor.x-2.5);expect(Math.abs(b.maximumWorld.z-anchor.z)).toBeLessThan(2.5);
   }
   const parts=props.meshes.flatMap(m=>m.metadata.parts as string[]);
   for(const name of ['delivery-ledger','ledger-pen','paperweight','chime-bell','chime-cloth-knot','old-route-board','blue-route-line','view-marker'])expect(parts).toContain(name);

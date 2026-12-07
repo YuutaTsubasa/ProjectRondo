@@ -22,7 +22,7 @@ export function nearbyRegionPlace<T extends PlacePoint>(position:RegionPoint,pla
 }
 
 /** Where the 3D course entrance stood in the meadow before it moved to the tower square. */
-const LEGACY_COURSE_ENTRANCE={x:-64,z:-170} as const;
+const LEGACY_COURSE_ENTRANCE={x:64,z:-170} as const;
 /** Only unfinished relay visits used the old outdoor entrance as their destination.
  * Preserve later free exploration and every save elsewhere in the region. */
 export function restoreRegionCoursePosition(position:RegionPoint,chapter:RegionChapter):RegionPoint{

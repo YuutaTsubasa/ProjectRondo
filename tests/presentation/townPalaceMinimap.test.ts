@@ -5,7 +5,7 @@ import RegionMinimap from '../../src/presentation/region/RegionMinimap.svelte';
 import {PALACE_SURFACES} from '../../src/domain/town/townPalace';
 
 it('draws the public palace beyond the captured atlas and retains it when the atlas fails',async()=>{
- const app=mount(RegionMinimap,{target:document.body,props:{position:{x:-10,y:13.3,z:253},navigationId:null}});
+ const app=mount(RegionMinimap,{target:document.body,props:{position:{x:10,y:13.3,z:253},navigationId:null}});
  try{
   flushSync();
   for(const floor of PALACE_SURFACES){

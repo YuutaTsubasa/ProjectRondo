@@ -26,10 +26,10 @@ import { createCityWorld } from './cityWorld';
 export interface CityView { readonly label: string; readonly at: PlanPoint; readonly toward: PlanPoint }
 export const CITY_VIEWS: readonly CityView[] = [
   { label: '南門進城', at: [0, -47], toward: [0, 0] },
-  { label: '白塔廣場', at: [9, 37], toward: [-14, 78] },
-  { label: '前庭往下看', at: [-72, 93], toward: [20, 30] },
-  { label: '引水橋上', at: [-72, 300], toward: [-8, 318] },
-  { label: '北眺望台', at: [30, 308], toward: [7, 190] },
+  { label: '白塔廣場', at: [-9, 37], toward: [14, 78] },
+  { label: '前庭往下看', at: [72, 93], toward: [-20, 30] },
+  { label: '引水橋上', at: [72, 300], toward: [8, 318] },
+  { label: '北眺望台', at: [-30, 308], toward: [-7, 190] },
 ];
 export interface CityGreybox {
   readonly scene: Scene;
@@ -61,8 +61,8 @@ function keepCameraClear(scene: Scene, camera: TargetCamera): void {
 const OVERHEAD_HALF = 265;
 /** North-up orthographic camera over the whole plan. */
 function createOverheadCamera(scene: Scene): TargetCamera {
-  const camera = new TargetCamera('city-overhead', new Vector3(-10, 400, 140), scene);
-  camera.upVector = new Vector3(0, 0, 1); camera.setTarget(new Vector3(-10, 0, 140));
+  const camera = new TargetCamera('city-overhead', new Vector3(10, 400, 140), scene);
+  camera.upVector = new Vector3(0, 0, 1); camera.setTarget(new Vector3(10, 0, 140));
   camera.mode = Camera.ORTHOGRAPHIC_CAMERA; camera.maxZ = 600;
   return camera;
 }
@@ -72,12 +72,12 @@ export async function createCityGreybox(engine: Engine, canvas: HTMLCanvasElemen
   const scene = new Scene(engine), parts: LevelParts = {};
   try {
     scene.useRightHandedSystem = true;
-    const { sun } = createEnvironment(scene);
+    const { sun } = createEnvironment(scene, -1);
     // Untextured masses need a brighter shaded side than the finished town to read as shapes.
     sun.intensity = 1.9; scene.getLightByName('ambient')!.intensity = 1;
     scene.enablePhysics(Vector3.Zero(), new HavokPlugin(true, await loadHavok()));
     const world = createCityWorld(scene);
-    createTownSea(scene).position.set(830, SEA_Y, 0);
+    createTownSea(scene).position.set(-830, SEA_Y, 0);
     const standing = ([x, z]: PlanPoint) => new Vector3(x, spawnCentreY(citySurfaceHeight(x, z, 60) ?? 0), z);
     const spawn = standing([CITY_SPAWN.x, CITY_SPAWN.z]);
     let playerY = spawn.y;

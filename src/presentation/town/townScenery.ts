@@ -44,20 +44,20 @@ export function createTownScenery(scene:Scene,assets:readonly TownAssetPlacement
  // Walkable paving overlays are flush; collision remains one continuous flat support.
  box('street-bed',0,.009,-19,9,.018,84,road,false);
  for(let z=-60;z<15;z+=3)for(let x=-3;x<=3;x+=3)box('street-slab',x,.023,z,2.94,.025,2.94,paving,false);
- for(const x of [-4.8,4.8])box('street-border',x,.026,-19,.32,.05,84,blue,false);
+ for(const x of [4.8,-4.8])box('street-border',x,.026,-19,.32,.05,84,blue,false);
  box('square-field',0,.015,24,26,.028,25,light,false);
  for(let x=-12;x<=12;x+=3)for(let z=13;z<=35;z+=3)box('square-tile',x,.032,z,2.95,.025,2.95,(Math.round(x/3+z/3)%3===0?paving:light),false);
- box('sea-walk',33,.025,centerZ,8,.05,depth-8,light,false);box('cross-street',20,.026,24,30,.05,7,paving,false);
- for(const x of [-6.3,6.3])box('sidewalk',x,.02,-20,2.3,.04,84,light,false);
+ box('sea-walk',-33,.025,centerZ,8,.05,depth-8,light,false);box('cross-street',-20,.026,24,30,.05,7,paving,false);
+ for(const x of [6.3,-6.3])box('sidewalk',x,.02,-20,2.3,.04,84,light,false);
  // Low parapets make the water boundary visible; falling beyond it still resets safely.
- const parapets:number[][]=[[39,centerZ,1,depth],[-39,-27.5,1,71],[-39,36.5,1,41],[0,56,44,1],[-38.5,56,1,1],[38.5,56,1,1]];
+ const parapets:number[][]=[[-39,centerZ,1,depth],[39,-27.5,1,71],[39,36.5,1,41],[0,56,44,1],[-38.5,56,1,1],[38.5,56,1,1]];
  const opening=Math.max(0,Math.min(76,options.southExitWidth??0));
  if(opening){const width=(78-opening)/2;for(const sign of [-1,1])parapets.push([sign*(opening/2+width/2),TOWN_BOUNDS.minZ+1,width,1]);}
  else parapets.push([0,TOWN_BOUNDS.minZ+1,78,1]);
  for(const [x,z,w,d] of parapets){
   box('town-parapet',x,.62,z,w,1.24,d);box('parapet-coping',x,1.3,z,w+.18,.18,d+.18,light);solid('parapet-collider',x,.7,z,w,1.4,d);
  }
- for(let z=-61;z<=55;z+=8){box('sea-post',39,1,z,1.6,2,1.6,light);solid('sea-post-collider',39,1,z,1.6,2,1.6);}
+ for(let z=-61;z<=55;z+=8){box('sea-post',-39,1,z,1.6,2,1.6,light);solid('sea-post-collider',-39,1,z,1.6,2,1.6);}
  // Stable authored collision, independent of generated open seams and thin decorative parts.
  for(const asset of assets){
   const size=asset.bounds.max.subtract(asset.bounds.min),center=asset.bounds.min.add(asset.bounds.max).scale(.5);
@@ -90,14 +90,14 @@ export function createTownScenery(scene:Scene,assets:readonly TownAssetPlacement
  const tree=(x:number,z:number,index:number)=>{
   box('planter',x,.35,z,2.6,.7,2.6,light);box('planter-soil',x,.71,z,2.2,.025,2.2,grass);solid('planter-collider',x,.4,z,2.6,.8,2.6);
   cylinder('tree-trunk',x,2,z,.28,2.7,wood);
-  const leaves=createNaturalFoliage(scene,'town-tree-'+index,[{center:[x,4.1,z],radius:[1.5,1.65,1.5],sprays:360},{center:[x+.7,3.9,z+.2],radius:[1.1,1.1,1.1],sprays:160}],418+index);
+  const leaves=createNaturalFoliage(scene,'town-tree-'+index,[{center:[x,4.1,z],radius:[1.5,1.65,1.5],sprays:360},{center:[x-.7,3.9,z+.2],radius:[1.1,1.1,1.1],sprays:160}],418+index);
   pieces.push({mesh:leaves,cast:true});
  };
- [[-7.8,-32],[7.8,-32],[-7.8,-17],[7.8,-17],[-7.8,-2],[7.8,-2],[-10,15],[10,15],[-10,34],[10,34],[30,8],[30,39]].forEach(([x,z],i)=>tree(x,z,i));
- for(const [x,z] of [[-8,-24],[8,-9],[-8,6],[8,12],[-11,30],[27,19.5],[36,-16],[36,8],[36,35]]){
+ [[7.8,-32],[-7.8,-32],[7.8,-17],[-7.8,-17],[7.8,-2],[-7.8,-2],[10,15],[-10,15],[10,34],[-10,34],[-30,8],[-30,39]].forEach(([x,z],i)=>tree(x,z,i));
+ for(const [x,z] of [[8,-24],[-8,-9],[8,6],[-8,12],[11,30],[-27,19.5],[-36,-16],[-36,8],[-36,35]]){
   cylinder('lamp-foot',x,.15,z,.48,.3,stone);cylinder('lamp-pole',x,1.9,z,.12,3.5,gold);box('lamp-cage',x,3.7,z,.45,.6,.45,gold);box('lamp-glass',x,3.7,z,.36,.46,.36,light);
  }
- for(const [x,z] of [[-10,20],[10,30],[34,0],[34,32]]){
+ for(const [x,z] of [[10,20],[-10,30],[-34,0],[-34,32]]){
   box('bench-seat',x,.52,z,2.6,.15,.65,wood);box('bench-back',x,.96,z+.3,2.6,.8,.12,wood);for(const dx of [-1,1])box('bench-leg',x+dx,.25,z,.15,.5,.5,gold);solid('bench-collider',x,.6,z,2.6,1.2,.7);
  }
  if(options.backdrop!==false)createTownBackdrop(scene);

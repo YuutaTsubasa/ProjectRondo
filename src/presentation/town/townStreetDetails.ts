@@ -38,7 +38,7 @@ export function createTownStreetDetails(scene:Scene){
  };
  // A single counter under each inward-facing awning leaves the central door and promenade open.
  for(const b of CITY_BLOCKS.filter(b=>b.shop)){
-  const side=b.z<76?1:-1,x=b.x-3,z=b.z+side*(b.depth/2+1.05),y=solid('counter-'+b.id,x,z,3,1.5,1.15);
+  const side=b.z<76?1:-1,x=b.x+3,z=b.z+side*(b.depth/2+1.05),y=solid('counter-'+b.id,x,z,3,1.5,1.15);
   box('counter',x,y+.55,z,3,1.1,1.1,wood);
   box('counter-rim',x,y+1.12,z,3.1,.14,1.2,stone);
   for(const dx of [-.9,0,.9]){
@@ -53,26 +53,26 @@ export function createTownStreetDetails(scene:Scene){
   for(const dx of [-.45,0,.45])box('shop-emblem',b.x+dx,y+4.3,b.z+side*(b.depth/2+.17),.2,.3,.08,stone);
  }
  // Pocket seating is placed outside both the journey and the large city loop.
- for(const [x,z] of [[-10,140],[-62,66]]){
+ for(const [x,z] of [[10,140],[62,66]]){
   const y=solid('bench-'+x+'-'+z,x,z,3,1.25,1.05);
   box('bench-seat',x,y+.53,z,3,.16,1,wood);box('bench-back',x,y+.98,z+.44,3,.55,.12,wood);
   for(const dx of [-1.1,1.1])box('bench-leg',x+dx,y+.23,z,.18,.46,.75,iron);
  }
- for(const [x,z] of [[-10,118],[-10,143]]){
+ for(const [x,z] of [[10,118],[10,143]]){
   const y=solid('planter-'+z,x,z,2.4,1.25,1.6);
   box('planter',x,y+.42,z,2.4,.84,1.6,stone);box('planter-rim',x,y+.87,z,2.5,.16,1.7,stone);
   const plant=CreateSphere('street-shrub',{diameter:1,segments:6},scene);plant.scaling.set(2.1,.65,1.35);plant.position.set(x,y+1.03,z);add(plant,leaf);
  }
- for(const [x,z] of [[-80,76],[60,76],[-60,125],[40,135],[-56,184],[36,184]]){
+ for(const [x,z] of [[80,76],[-60,76],[60,125],[-40,135],[56,184],[-36,184]]){
   const y=solid('lantern-'+x+'-'+z,x,z,.48,4.3,.48);
   box('lamp-foot',x,y+.22,z,.48,.44,.48,stone);box('lamp-post',x,y+2,z,.12,3.5,.12,iron);
   box('lamp-glass',x,y+3.8,z,.4,.62,.4,glass);box('lamp-cap',x,y+4.18,z,.6,.14,.6,iron);
-  box('banner-arm',x+.62,y+3.4,z,1.4,.08,.08,iron);
-  box('blue-banner',x+.72,y+2.66,z,.82,1.32,.06,blue);
-  box('banner-hem',x+.72,y+2.06,z,.82,.1,.075,stone);
+  box('banner-arm',x-.62,y+3.4,z,1.4,.08,.08,iron);
+  box('blue-banner',x-.72,y+2.66,z,.82,1.32,.06,blue);
+  box('banner-hem',x-.72,y+2.06,z,.82,.1,.075,stone);
  }
  // Flush stone/drain trim frames the street, without adding collision seams or raised curbs.
- for(const [z,minX,maxX] of [[72.7,-80,60],[78.7,-80,60],[126.7,-80,60],[133.3,-80,60],[184.5,-64,42],[191.5,-64,42]]){
+ for(const [z,minX,maxX] of [[72.7,-60,80],[78.7,-60,80],[126.7,-60,80],[133.3,-60,80],[184.5,-42,64],[191.5,-42,64]]){
   const y=townSurfaceHeight((minX+maxX)/2,z)!;
   box('paving-border',(minX+maxX)/2,y+.012,z,maxX-minX,.018,.3,stone);
   box('drain-line',(minX+maxX)/2,y+.014,z+.22,maxX-minX,.018,.09,iron);

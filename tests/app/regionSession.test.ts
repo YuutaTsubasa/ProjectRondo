@@ -28,7 +28,7 @@ it.each(['course','palace','course-2','course-3','course-4','course-5','palace-1
  expect(document.querySelector('.overlay')).toBeNull();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
  const saved=JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!);expect(saved.progress.chapter).toBe('arrival');expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!)).toEqual(returnPosition);
  if(id==='course'||id==='palace')expect(saved.progress.completedExpeditions).toContain(id);
- if(id==='course')expect(saved.position).toEqual({x:-20,y:1.3,z:40});
+ if(id==='course')expect(saved.position).toEqual({x:20,y:1.3,z:40});
 });
 it.each(['relay-report','aqueduct-report'])('loads old %s progress without forcing a report',async(chapter)=>{
  const progress={version:1,chapter,discoveries:['ridge'],completedExpeditions:chapter==='relay-report'?['course']:['course','palace']};
@@ -100,14 +100,14 @@ it('uses the designed loading page after results until the returning world is re
 });
 
 it.each(['relay','relay-report'])('relocates a legacy %s save at the old course entrance to the city',async(chapter)=>{
- localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter,discoveries:[],completedExpeditions:chapter==='relay-report'?['course']:[]},position:{x:-64,y:regionHeight(-64,-170)+1.3,z:-170}}));
- await start();expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!)).toEqual({x:-20,y:1.3,z:40});
+ localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter,discoveries:[],completedExpeditions:chapter==='relay-report'?['course']:[]},position:{x:-64,y:regionHeight(64,-170)+1.3,z:-170}}));
+ await start();expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!)).toEqual({x:20,y:1.3,z:40});
 
  expect(button('交談 · 嵐恩 · 白宮天廊')).toBeTruthy();
 });
 
 it('preserves a later free-roam save near the former course entrance',async()=>{
- localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter:'complete',discoveries:[],completedExpeditions:['course','palace']},position:{x:-64,y:regionHeight(-64,-170)+1.3,z:-170}}));
+ localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter:'complete',discoveries:[],completedExpeditions:['course','palace']},position:{x:-64,y:regionHeight(64,-170)+1.3,z:-170}}));
  await start();expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!).z).toBe(-170);
 });
 
@@ -162,7 +162,7 @@ it('enters the mahjong parlor, talks to 一目元 without touching the chapter, 
  key('e');await settle();expect(document.querySelector('.chapter .titles p')?.textContent).toContain('花牌要分開收');await skip();
  await move('parlor exit');key('e');await settle();
  expect(document.querySelector('[data-world-paused]')).toBe(worldNode);
- expect(teleported()).toEqual({point:PARLOR_RETURN,facing:{x:-1,z:0}});
+ expect(teleported()).toEqual({point:PARLOR_RETURN,facing:{x:1,z:0}});
  expect(button('進入 · 白石台麻館')).toBeTruthy();
  expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position).toEqual(PARLOR_RETURN);
 });
@@ -187,7 +187,7 @@ it('never saves a position inside the parlor and resumes a door save facing the 
  const {PARLOR_RETURN}=await import('../../src/domain/town/mahjongParlor');
  expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position).toEqual(PARLOR_RETURN);
  await unmount(app!);app=undefined;document.body.innerHTML='';await start();
- expect(JSON.parse(document.querySelector('[data-spawn-facing]')!.getAttribute('data-spawn-facing')!)).toEqual({x:-1,z:0});
+ expect(JSON.parse(document.querySelector('[data-spawn-facing]')!.getAttribute('data-spawn-facing')!)).toEqual({x:1,z:0});
 });
 
 it('shows the parlor door, not the far room, on the map while indoors',async()=>{

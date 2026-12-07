@@ -35,3 +35,12 @@ it('backs up the optional city journey together with the chapter before NEW GAME
  expect(memory.get('rondo.city-journey.v1.backup')).toBe('city');
  expect(memory.get('rondo.city-journey.v1')).toBe('city');
 });
+
+it('turns positions saved while east was +X, once, and keeps their progress',()=>{
+ const progress=createRegionProgress(),east=JSON.stringify({version:1,progress,position:{x:33,y:1.3,z:-20}});
+ let stored:string|null=east;const storage={getItem:()=>stored,setItem:(_:string,value:string)=>{stored=value;}};
+ const loaded=readRegionSave(storage);
+ expect(loaded).toEqual({progress,position:{x:-33,y:1.3,z:-20}});
+ writeRegionSave(storage,loaded);
+ expect(readRegionSave(storage)).toEqual(loaded);
+});

@@ -1,8 +1,8 @@
 export const CITY_STOPS=[
- {id:'city-market',name:'潮光街的送貨簿',x:-30,z:76,title:'遲到的第一車麵包',detail:'調查商店街回聲管旁的送貨簿。'},
- {id:'city-residential',name:'白石巷的風鈴',x:-10,z:130,title:'留下來的聲音',detail:'沿東西兩側坡道上行，找到住宅區的風鈴。'},
- {id:'city-forecourt',name:'王宮前庭的舊路牌',x:-10,z:188,title:'把路重新連起來',detail:'登上王宮前庭，查看高塔維修路線。'},
- {id:'city-belvedere',name:'海風眺望廊',x:-74,z:52,title:'等船回來的地方',detail:'沿坡道返回舊城，再登上西側眺望廊。'},
+ {id:'city-market',name:'潮光街的送貨簿',x:30,z:76,title:'遲到的第一車麵包',detail:'調查商店街回聲管旁的送貨簿。'},
+ {id:'city-residential',name:'白石巷的風鈴',x:10,z:130,title:'留下來的聲音',detail:'沿東西兩側坡道上行，找到住宅區的風鈴。'},
+ {id:'city-forecourt',name:'王宮前庭的舊路牌',x:10,z:188,title:'把路重新連起來',detail:'登上王宮前庭，查看高塔維修路線。'},
+ {id:'city-belvedere',name:'海風眺望廊',x:74,z:52,title:'等船回來的地方',detail:'沿坡道返回舊城，再登上西側眺望廊。'},
 ] as const;
 export type CityStopId=typeof CITY_STOPS[number]['id'];
 export const CITY_JOURNEY_KEY='rondo.city-journey.v1';

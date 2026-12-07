@@ -4,7 +4,7 @@ import {TOWN_BOUNDS,townLocation,outsideTown} from '../../src/domain/town/townLa
 import {regionHeight,isRegionPositionSafe} from '../../src/domain/region/regionLayout';
 
 // Player-sized clearance is checked separately against the rendered static bodies.
-const route=[[-10,188],[-10,217],[-10,241],[-10,267],[-10,284],[29,284],[29,267],[29,217],[-10,217]];
+const route=[[10,188],[10,217],[10,241],[10,267],[10,284],[-29,284],[-29,267],[-29,217],[10,217]];
 describe('palace public floor',()=>{
  it('extends the city continuously into the hall and around the sea cloister',()=>{
   for(let i=1;i<route.length;i++){
@@ -20,11 +20,11 @@ describe('palace public floor',()=>{
   expect(TOWN_BOUNDS.maxZ).toBeGreaterThanOrEqual(291);
  });
  it('names the public spaces and rejects unsupported space beyond their edges',()=>{
-  expect(townLocation(-10,217)).toContain('王宮中庭');
-  expect(townLocation(-10,253)).toContain('白光大廳');
-  expect(townLocation(29,253)).toContain('海風迴廊');
-  expect(townLocation(10,284)).toContain('王宮觀海臺');
-  expect(townSurfaceHeight(-10,292)).toBeNull();
-  expect(townSurfaceHeight(41,253)).toBeNull();
+  expect(townLocation(10,217)).toContain('王宮中庭');
+  expect(townLocation(10,253)).toContain('白光大廳');
+  expect(townLocation(-29,253)).toContain('海風迴廊');
+  expect(townLocation(-10,284)).toContain('王宮觀海臺');
+  expect(townSurfaceHeight(10,292)).toBeNull();
+  expect(townSurfaceHeight(-41,253)).toBeNull();
  });
 });

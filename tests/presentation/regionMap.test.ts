@@ -28,7 +28,7 @@ it('supports zoom, current position and marker visibility without changing progr
  const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:16,y:1.3,z:-74},onTrack:vi.fn(),onClose:vi.fn()}});
  try{flushSync();const atlas=document.querySelector('[data-region-atlas]')!;const initial=atlas.getAttribute('viewBox');
  document.querySelector<HTMLButtonElement>('[aria-label="放大地圖"]')!.click();flushSync();expect(atlas.getAttribute('viewBox')).not.toBe(initial);
- document.querySelector<HTMLButtonElement>('[aria-label="回到目前位置"]')!.click();flushSync();const box=atlas.getAttribute('viewBox')!.split(' ').map(Number);expect(box[0]+box[2]/2).toBeCloseTo(16);expect(box[1]+box[3]/2).toBeCloseTo(74);
+ document.querySelector<HTMLButtonElement>('[aria-label="回到目前位置"]')!.click();flushSync();const box=atlas.getAttribute('viewBox')!.split(' ').map(Number);expect(box[0]+box[2]/2).toBeCloseTo(-16);expect(box[1]+box[3]/2).toBeCloseTo(74);
  document.querySelector<HTMLButtonElement>('[aria-label="顯示地圖標記"]')!.click();flushSync();expect(document.querySelector('[aria-label="選取潮音海灣"]')).toBeNull();expect(document.querySelector('[aria-label="悠太翼目前位置"]')).not.toBeNull();
  }finally{await unmount(app);document.body.innerHTML='';}
 });
@@ -55,7 +55,7 @@ it('fits the complete captured city in the initial overview and restores it afte
  const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:0,y:1.3,z:0},onTrack:vi.fn(),onClose:vi.fn()}});
  try{
   flushSync();const map=document.querySelector('[data-region-atlas]')!;
-  const coversBounds=()=>{const [x,y,w,h]=map.getAttribute('viewBox')!.split(' ').map(Number);expect(x).toBeLessThanOrEqual(metadata.bounds.minX);expect(x+w).toBeGreaterThanOrEqual(metadata.bounds.maxX);expect(y).toBeLessThanOrEqual(-metadata.bounds.maxZ);expect(y+h).toBeGreaterThanOrEqual(-metadata.bounds.minZ);};
+  const coversBounds=()=>{const [x,y,w,h]=map.getAttribute('viewBox')!.split(' ').map(Number);expect(x).toBeLessThanOrEqual(-metadata.bounds.maxX);expect(x+w).toBeGreaterThanOrEqual(-metadata.bounds.minX);expect(y).toBeLessThanOrEqual(-metadata.bounds.maxZ);expect(y+h).toBeGreaterThanOrEqual(-metadata.bounds.minZ);};
   coversBounds();const initial=map.getAttribute('viewBox');
   document.querySelector<HTMLButtonElement>('[aria-label="放大地圖"]')!.click();
   document.querySelector<HTMLButtonElement>('[data-place="course-4"]')!.click();flushSync();expect(map.getAttribute('viewBox')).not.toBe(initial);

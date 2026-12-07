@@ -161,7 +161,7 @@ function gate(into: Triangles): void {
   const lintel: readonly PlanPoint[] = [[-5.5, -44.5], [5.5, -44.5], [5.5, -41.5], [-5.5, -41.5]];
   prism(into, lintel, 7, 10, COLORS.white, COLORS.white);
   quad(into, [-5.5, 7, -44.5], [5.5, 7, -44.5], [5.5, 7, -41.5], [-5.5, 7, -41.5], [0, -1, 0], COLORS.white);
-  for (const [from, to] of [[-50, -10.5], [10.5, 62]]) prism(into, [[from, -44], [to, -44], [to, -42], [from, -42]], -1, 6, COLORS.white, COLORS.white);
+  for (const [from, to] of [[-62, -10.5], [10.5, 50]]) prism(into, [[from, -44], [to, -44], [to, -42], [from, -42]], -1, 6, COLORS.white, COLORS.white);
 }
 function joined(...parts: readonly Triangles[]): Triangles {
   return { positions: parts.flatMap(p => p.positions), normals: parts.flatMap(p => p.normals), colors: parts.flatMap(p => p.colors) };
@@ -204,6 +204,6 @@ export function buildCityGeometry(): CityGeometry {
   for (const square of CITY_SQUARES) cap(paint, square.outline, square.y + .02, COLORS.street);
   for (const street of CITY_STREETS) ribbon(paint, street.line.map(([x, z]) => [x, z, street.y + .02] as const), street.half, COLORS.street);
   for (const m of CITY_MARKERS) prism(markers, circle(m.x, m.z, .35, 8), m.y, m.y + 3.2, COLORS[m.kind], COLORS[m.kind]);
-  const city = terrain(CITY_BOUNDS.minX - 10, 112.5, FIELD_EDGE_Z, CITY_BOUNDS.maxZ + 10), field = terrain(CITY_BOUNDS.minX - 10, REGION_BOUNDS.maxX, -200, FIELD_EDGE_Z);
+  const city = terrain(-112.5, CITY_BOUNDS.maxX + 10, FIELD_EDGE_Z, CITY_BOUNDS.maxZ + 10), field = terrain(REGION_BOUNDS.minX, CITY_BOUNDS.maxX + 10, -200, FIELD_EDGE_Z);
   return { solid: joined(shared, steps), collision: joined(shared, slopes), terrain: joined(city, field), paint, markers };
 }

@@ -3,11 +3,26 @@
 Last updated: 2026-12-07. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## East is -X (2026-12-07)
+
+The region (field, town, palace, greybox) is turned so that facing north (+Z) puts east and the sea on
+the screen's right, like the city plan, the atlas and the title art. Scenes are right-handed, so
+**east is -X**. The world data holds the turned coordinates; nothing is rendered mirrored. Coordinates in
+older sections of this file still use east = +X: negate their x.
+
+- `compassHeading(x, z)` in `hudNavigation.ts` is the one place that turns a direction into a bearing.
+  The old compass and minimap put east on the opposite side from the screen; they now agree with it.
+- Maps draw at SVG x = -world x. The atlas PNG is unchanged; only its bounds in `regionAtlas.json` moved,
+  and the bake no longer flips the canvas.
+- Saves stay `version: 1` and gain `eastX: -1`. A save without it has its position x negated on load.
+- `createEnvironment(scene, sunFrom)`: region, town and greybox pass -1 so the sun stays on the sea side.
+- The parlor room is at x -240. Side names inside it are the room's own, not the world's compass.
+
 ## White City greybox (2026-12-07)
 
 A walkable greybox of the replanned city, for judging size, slopes, sightlines and running feel before
 any buildings are made. Dev-only: open `/tools/greybox/city.html` on the dev server. Nothing in the
-game imports it, so the current town, saves, stage entrances and atlas are untouched; it is silent.
+game imports it; it is silent.
 
 - `domain/city/cityPlan.ts` holds every coordinate. `citySurfaceHeight(x, z, ceiling)` answers for
   stacked surfaces (the aqueduct and the valley under it), which `townSurfaceHeight` cannot, and
@@ -20,9 +35,8 @@ game imports it, so the current town, saves, stage entrances and atlas are untou
   0 m to the 2 m quay; lots trimmed off the roads; the lot west of the gate street is 6 m tall so the
   main tower shows from the gate; piers slope down to -1 m because the sea stays at -3.5 m, where the
   field's shoreline needs it.
-- Open: right-handed scenes put +X (east) on the left when facing +Z (north), so the world is the mirror
-  image of the plan, the atlas and the title art. From the overlook the harbour is on the right, and at
-  30 m most of it is hidden behind the parapet and the town.
+- Open: at 30 m the overlook sees little of the harbour; most of it is hidden behind the parapet and the
+  town.
 
 ## Review follow-up (2026-10-11)
 
@@ -122,7 +136,7 @@ Final automated verification: 1,000 tests across 162 files pass; production buil
 
 User refinement: remove the lower-right keyboard hints and repeated location captions; compact the task block to a bold actionable heading, secondary instruction and distance. `regionHudCopy.ts` supplies short objective instructions and selected landmarks get their own tracking copy. `HudIdentity` places the existing Rondo logo and real local HH:mm time at lower left, updating at minute boundaries and cleaning its timer/listener. No simulated in-game time is claimed.
 
-`tools/maps/bake-region.html` loads the actual region, freezes simulation, hides the avatar/sky/clouds/fog, and captures a 1024px orthographic atlas. North/east orientation is tested, including the right-handed camera's horizontal export mirror. Download PNG + JSON and run `tools/maps/install-region-map.py`; it validates size/bounds, installs public/maps/white-tide-atlas.png plus src/content/regionAtlas.json and computes a cache-busting SHA-256. See tools/maps/README.md. A real capture is installed. RegionMinimap uses it at neighborhood scale with live markers and a vector fallback on load failure; no second render camera runs during gameplay.
+`tools/maps/bake-region.html` loads the actual region, freezes simulation, hides the avatar/sky/clouds/fog, and captures a 1024px orthographic atlas. North/east orientation is tested. Download PNG + JSON and run `tools/maps/install-region-map.py`; it validates size/bounds, installs public/maps/white-tide-atlas.png plus src/content/regionAtlas.json and computes a cache-busting SHA-256. See tools/maps/README.md. A real capture is installed. RegionMinimap uses it at neighborhood scale with live markers and a vector fallback on load failure; no second render camera runs during gameplay.
 
 Waves now have translucent midnight-blue bodies, blue-white filaments, and softer side masks beneath the white edge glyphs. The lower-right HUD remains hidden for now. Validation: projection/receipt, clock midnight/disposal, region HUD and session tests pass; typecheck and production build pass. No commit/push requested.
 

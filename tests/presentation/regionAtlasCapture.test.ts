@@ -11,13 +11,13 @@ it('frames the entire playable region with square world-space pixels',()=>{
  expect(b.minX).toBeLessThan(REGION_BOUNDS.minX);expect(b.maxX).toBeGreaterThan(REGION_BOUNDS.maxX);
  expect(b.minZ).toBeLessThan(REGION_BOUNDS.minZ);expect(b.maxZ).toBeGreaterThan(REGION_BOUNDS.maxZ);
 });
-it('exports +X to the right and +Z upward after the required horizontal canvas mirror',()=>{
+it('shows east (-X) to the right and +Z upward',()=>{
  const engine=new NullEngine();const scene=new Scene(engine);scene.useRightHandedSystem=true;
  try{
   const b=atlasCaptureBounds(),camera=createAtlasCamera(scene,b),cx=(b.minX+b.maxX)/2,cz=(b.minZ+b.maxZ)/2;
   const transform=camera.getViewMatrix().multiply(camera.getProjectionMatrix(true));
-  const project=(x:number,z:number)=>{const p=Vector3.Project(new Vector3(x,0,z),Matrix.Identity(),transform,new Viewport(0,0,1024,1024));return {x:1024-p.x,y:p.y};};
-  const center=project(cx,cz),east=project(cx+10,cz),north=project(cx,cz+10);
+  const project=(x:number,z:number)=>{const p=Vector3.Project(new Vector3(x,0,z),Matrix.Identity(),transform,new Viewport(0,0,1024,1024));return {x:p.x,y:p.y};};
+  const center=project(cx,cz),east=project(cx-10,cz),north=project(cx,cz+10);
   expect(center.x).toBeCloseTo(512);expect(center.y).toBeCloseTo(512);
   expect(east.x).toBeGreaterThan(center.x);expect(north.y).toBeLessThan(center.y);
   expect(east.x-center.x).toBeCloseTo(center.y-north.y,3);

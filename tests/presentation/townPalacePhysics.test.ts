@@ -24,7 +24,7 @@ it('walks the real Havok capsule through both palace doors and the whole sea loo
   createTownTerraces(scene);createTownPalace(scene);
   const physics=scene.getPhysicsEngine()!,dt=1/60,down=new Vector3(0,-1,0);
   physics._step(dt);
-  player=new PhysicsCharacterController(new Vector3(-10,spawnCentreY(12),188),{capsuleHeight:CAPSULE_HEIGHT,capsuleRadius:CAPSULE_RADIUS},scene);
+  player=new PhysicsCharacterController(new Vector3(10,spawnCentreY(12),188),{capsuleHeight:CAPSULE_HEIGHT,capsuleRadius:CAPSULE_RADIUS},scene);
   const tick=(vx:number,vz:number)=>{
    const support=player!.checkSupport(dt,down);
    player!.setVelocity(new Vector3(vx,-1,vz));
@@ -42,11 +42,11 @@ it('walks the real Havok capsule through both palace doors and the whole sea loo
    expect(Math.hypot(x-player!.getPosition().x,z-player!.getPosition().z),`blocked approaching ${x},${z}`).toBeLessThan(.08);
   };
   for(const [x,z] of PALACE_WALK_ROUTE.slice(1))walk(x,z);
-  walk(-10,267);walk(29,267);walk(29,235);walk(-10,235);walk(-10,217);
+  walk(10,267);walk(-29,267);walk(-29,235);walk(10,235);walk(10,217);
   // The adjacent window sill remains solid even though its visual arch is open above it.
-  player.setPosition(new Vector3(14,spawnCentreY(12),259));
-  for(let frame=0;frame<120;frame++)tick(6,0);
-  expect(player.getPosition().x).toBeLessThan(17);
+  player.setPosition(new Vector3(-14,spawnCentreY(12),259));
+  for(let frame=0;frame<120;frame++)tick(-6,0);
+  expect(player.getPosition().x).toBeGreaterThan(-17);
   expect(player.getPosition().y).toBeGreaterThan(12.8);
  }finally{player?.dispose();scene.dispose();engine.dispose();}
 },30000);

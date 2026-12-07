@@ -1,13 +1,13 @@
 {
   "size": 1024,
   "bounds": {
-    "minX": -325,
-    "maxX": 280,
+    "minX": -280,
+    "maxX": 325,
     "minZ": -302,
     "maxZ": 303
   },
   "generatedAt": "2026-10-21T02:52:51.879Z",
-  "orientation": "north:+Z,east:+X",
+  "orientation": "north:+Z,east:-X",
   "source": "createRegionScene",
   "image": "/maps/white-tide-atlas.png",
   "sha256": "300c46b2372b46aa4934ff4c9a3e3312dbf54c88ccd84bdbcddacd14513040e5"

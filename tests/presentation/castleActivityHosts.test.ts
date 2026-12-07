@@ -10,7 +10,7 @@ it('keeps castle host approaches clear of real columns, door piers and benches w
  try{const {cameraSolids}=createTownScenery(scene,[],{backdrop:false,sea:false});
  for(const id of ['course-5','palace-1-5']){
   const host=REGION_INTERACTION_PLACES.find(p=>p.id===id)!;
-  const route=[[-10,257],[-10,host.z],[host.x,host.z]];
+  const route=[[10,257],[10,host.z],[host.x,host.z]];
   for(let i=1;i<route.length;i++){const [ax,az]=route[i-1],[bx,bz]=route[i];const steps=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)*2));
    for(let n=0;n<=steps;n++){const x=ax+(bx-ax)*n/steps,z=az+(bz-az)*n/steps;
     expect(regionHeight(x,z)).toBe(12);

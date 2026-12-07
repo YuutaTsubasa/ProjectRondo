@@ -39,8 +39,8 @@ describe('first region traversal', () => {
     }
   });
   it('recovers sea falls, invalid positions and escape around the town platform', () => {
-    expect(isRegionPositionSafe({ x: 60, y: 1, z: 0 })).toBe(false);
-    expect(isRegionPositionSafe({ x: 90, y: 1, z: -180 })).toBe(false);
+    expect(isRegionPositionSafe({ x: -60, y: 1, z: 0 })).toBe(false);
+    expect(isRegionPositionSafe({ x: -90, y: 1, z: -180 })).toBe(false);
     expect(isRegionPositionSafe({ x: 0, y: -13, z: -118 })).toBe(false);
     expect(isRegionPositionSafe({ x: NaN, y: 1, z: 0 })).toBe(false);
   });
@@ -48,7 +48,7 @@ describe('first region traversal', () => {
 
 it('places the palace tower course west of the white tower with distinct nearby interactions', () => {
  const course=REGION_PLACES.find(p=>p.id==='course')!;
- expect(course.name).toBe('白宮天廊');expect(course.x).toBe(-20);expect(course.z).toBe(43);
+ expect(course.name).toBe('白宮天廊');expect(course.x).toBe(20);expect(course.z).toBe(43);
  expect(regionHeight(course.x,course.z)).toBe(0);
  for(const other of REGION_PLACES.filter(p=>p.id!=='course'))expect(Math.hypot(course.x-other.x,course.z-other.z)).toBeGreaterThan(8);
 });
@@ -60,14 +60,14 @@ it('keeps the northwest entry and its approach clear of actual scaled town asset
  }));
  const bounds=new Map(footprints);
  // The southern approach skirts the square's tree planters; the arch is 11.7 units wide.
- const route=[[-6,38],[-20,38],[-20,43]];
+ const route=[[6,38],[20,38],[20,43]];
  for(const building of TOWN_BUILDINGS){
   const raw=bounds.get(building.kind)!,scale=building.height/(raw.max[1]-raw.min[1]);
   const width=(raw.max[0]-raw.min[0])*scale,depth=(raw.max[2]-raw.min[2])*scale;
   const halfX=(Math.abs(Math.cos(building.yaw))*width+Math.abs(Math.sin(building.yaw))*depth)/2;
   const halfZ=(Math.abs(Math.sin(building.yaw))*width+Math.abs(Math.cos(building.yaw))*depth)/2;
   const overlaps=(x:number,z:number,r:number)=>Math.abs(x-building.x)<halfX+r&&Math.abs(z-building.z)<halfZ+r;
-  expect(overlaps(-20,43,6),building.id+' overlaps course arch').toBe(false);
+  expect(overlaps(20,43,6),building.id+' overlaps course arch').toBe(false);
   for(let i=1;i<route.length;i++)for(let t=0;t<=1;t+=.05){
    const [ax,az]=route[i-1],[bx,bz]=route[i];
    expect(overlaps(ax+(bx-ax)*t,az+(bz-az)*t,.7),building.id+' blocks approach').toBe(false);
@@ -77,6 +77,6 @@ it('keeps the northwest entry and its approach clear of actual scaled town asset
 
 it.each([['course-5',263,265],['palace-1-5',283,285]] as const)('places %s in the walkable public palace at floor 12', (id,placeZ,hostZ)=>{
  const place=REGION_PLACES.find(p=>p.id===id)!,host=REGION_INTERACTION_PLACES.find(p=>p.id===id)!;
- expect([place.x,place.z]).toEqual([-10,placeZ]);expect([host.x,host.z]).toEqual([-8.6,hostZ]);
+ expect([place.x,place.z]).toEqual([10,placeZ]);expect([host.x,host.z]).toEqual([8.6,hostZ]);
  for(const point of [place,host]){expect(regionHeight(point.x,point.z)).toBe(12);expect(isRegionPositionSafe({...point,y:13.3})).toBe(true);}
 });
