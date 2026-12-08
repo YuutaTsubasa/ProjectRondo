@@ -1,0 +1,169 @@
+import type { Scene } from '@babylonjs/core/scene';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
+import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
+import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
+import { CITY_LOTS, CITY_TOWERS, SEA_Y, circle, citySurfaceHeight, type PlanPoint } from '../../domain/city/cityPlan';
+import { createNaturalFoliage } from '../babylon/naturalFoliage';
+import { applyWind } from '../babylon/wind';
+import { MAIN_SHAFT_TOP, MODELLED_LOTS, createFinish, linear } from './cityBuildings';
+import { createFinishMeshes } from './cityWorld';
+import { face, prism, quad, signedArea, triangles, walls, type P3, type Rgb } from './cityGeometry';
+import { loadTownModel, type TownModel } from './townModels';
+
+const C = Object.fromEntries(Object.entries({ stone: '#d9cfbd', iron: '#39434c', glass: '#ffe9b8', wood: '#7d5f42', plank: '#9a7a56', blue: '#2f5f9e', white: '#ece5d7', gold: '#c39c4e', soil: '#4b3c2c', citrus: '#e59a2f', apple: '#b8402f', leaf: '#5f7d3c', sail: '#f4efe2', hull: '#5b4330' }).map(([name, hex]) => [name, linear(hex)])) as Record<'stone' | 'iron' | 'glass' | 'wood' | 'plank' | 'blue' | 'white' | 'gold' | 'soil' | 'citrus' | 'apple' | 'leaf' | 'sail' | 'hull', Rgb>;
+
+/** Places in X/Z. Everything stands clear of the walking routes. */
+const LAMPS: readonly PlanPoint[] = [[6.5, -50], [-6.5, -50], [4.6, -31], [-7, -31], [3, -8], [-8.2, -12], [-3.2, 27], [-14.2, 28], [1.6, 41], [-24.5, 43], [-2, 66], [-17, 69]];
+const CYPRESSES: readonly PlanPoint[] = [[12, -47], [-12, -47], [18, -47], [-18, -47], [26, -47], [-26, -47], [5.8, -24], [-8, -24], [-.5, 31], [-15.5, 33]];
+const TREES: readonly PlanPoint[] = [[.8, 61], [-17.5, 63.5], [-21, 38.5], [2, 37.5]];
+const STALLS: readonly (readonly [x: number, z: number, yaw: number, awning: Rgb])[] = [[5.6, -16, -Math.PI / 2, C.blue], [5.2, -11.5, -Math.PI / 2, C.gold], [-10.6, -20, Math.PI / 2, C.blue], [-19.5, 44, 2.2, C.blue]];
+const BENCHES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-3.2, 64.2, Math.PI], [-25, 55.5, Math.PI / 2], [-14.5, 22.5, Math.PI / 2]];
+/** Strings of pennants over South Street: from, to and height. */
+const BUNTING: readonly (readonly [PlanPoint, PlanPoint, number])[] = [[[8.2, -29], [-10.4, -29], 6.4], [[7.4, -20], [-11.6, -20], 6.4], [[6.8, -11], [-13, -11], 6.4], [[2.4, 12], [-17, 12], 11.5], [[2, 22], [-16, 22], 11.8]];
+const BOATS: readonly (readonly [x: number, z: number, yaw: number, size: number])[] = [[-70, 60, 1.5, 1], [-68, 99, 1.7, .9], [-74, 112, 1.4, 1.1], [-96, 70, .6, 1.4], [-112, 118, 2.4, 1.3], [-185, 40, .9, 1.7], [-230, 150, 2, 1.8], [-170, -90, .3, 1.5]];
+
+/** Modelled buildings, street furniture and life for the gate, South Street and Tower Square. Needs the city's Havok world. */
+export async function createCityDressing(scene: Scene): Promise<{ casters: AbstractMesh[]; receivers: AbstractMesh[] }> {
+  const [house, shop, tower, gate] = await Promise.all((['house', 'shop', 'tower', 'gate'] as const).map(kind => loadTownModel(scene, kind)));
+  const models: AbstractMesh[] = [];
+  for (const index of MODELLED_LOTS) frontLot(models, CITY_LOTS[index], house, shop);
+  models.push(gate.place(0, 0, -43, 15, Math.PI));
+  for (const t of CITY_TOWERS) {
+    if (t.id === 'main-tower') models.push(tower.place(t.x, MAIN_SHAFT_TOP, t.z, t.top - MAIN_SHAFT_TOP, Math.PI));
+    else if (!t.id.startsWith('gate')) models.push(tower.place(t.x, t.base, t.z, t.top - t.base, Math.PI));
+  }
+
+  const finish = createFinish(), out = finish.plain, foliage: Mesh[] = [];
+  const ground = (x: number, z: number) => citySurfaceHeight(x, z, 60) ?? 0;
+  const body = (x: number, z: number, width: number, height: number, depth: number, yaw = 0) => {
+    const mesh = CreateBox('city-prop-body', { width, height, depth }, scene);
+    mesh.position.set(x, ground(x, z) + height / 2, z); mesh.rotation.y = yaw; mesh.isVisible = mesh.isPickable = false;
+    new PhysicsAggregate(mesh, PhysicsShapeType.BOX, { mass: 0, friction: .8 }, scene);
+  };
+  const post = (x: number, z: number, radius: number, from: number, to: number, color: Rgb, sides = 8) => prism(out, circle(x, z, radius, sides), from, to, color, color);
+  for (const [x, z] of LAMPS) {
+    const y = ground(x, z);
+    post(x, z, .28, y, y + .35, C.stone); post(x, z, .07, y, y + 3.5, C.iron); post(x, z, .12, y + 1, y + 1.12, C.gold);
+    post(x, z, .2, y + 3.5, y + 4.05, C.glass, 6); post(x, z, .27, y + 3.42, y + 3.5, C.iron, 6); walls(out, circle(x, z, .02, 6), y + 4.45, circle(x, z, .3, 6), y + 4.05, C.iron);
+    body(x, z, .4, 3.5, .4);
+  }
+  const planter = (x: number, z: number, radius: number) => { const y = ground(x, z); post(x, z, radius, y, y + .55, C.stone); post(x, z, radius + .08, y + .5, y + .62, C.white); post(x, z, radius - .12, y + .5, y + .64, C.soil); body(x, z, radius * 1.8, .65, radius * 1.8); return y + .6; };
+  CYPRESSES.forEach(([x, z], i) => {
+    const y = planter(x, z, .7);
+    post(x, z, .1, y, y + 1, C.wood);
+    foliage.push(createNaturalFoliage(scene, `city-cypress-${i}`, [{ center: [x, y + 1.7, z], radius: [.62, 1.5, .62], sprays: 150 }, { center: [x, y + 3.3, z], radius: [.4, 1.4, .4], sprays: 90 }], 60 + i));
+  });
+  TREES.forEach(([x, z], i) => {
+    const y = planter(x, z, 1.2);
+    post(x, z, .17, y, y + 2.6, C.wood); body(x, z, .4, 3, .4);
+    foliage.push(createNaturalFoliage(scene, `city-tree-${i}`, [{ center: [x, y + 3.9, z], radius: [1.9, 1.6, 1.9], sprays: 300 }, { center: [x + .9, y + 3.2, z - .6], radius: [1.2, 1, 1.2], sprays: 120 }], 90 + i));
+  });
+  for (const mesh of foliage) { (mesh.material as StandardMaterial).diffuseColor.set(.62, .68, .6); mesh.isPickable = false; applyWind(mesh.material!, 12, .06); }
+
+  /** A prop's own frame: `u` to its side, `v` out in front. */
+  const frame = (x: number, y: number, z: number, yaw: number) => {
+    const at = (u: number, h: number, v: number): P3 => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, y + h, z - Math.sin(yaw) * u + Math.cos(yaw) * v];
+    return { at, block: (u: number, h: number, v: number, w: number, tall: number, d: number, color: Rgb) => {
+      const outline = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]): PlanPoint => { const p = at(u + a * w / 2, 0, v + b * d / 2); return [p[0], p[2]]; });
+      prism(out, outline, y + h, y + h + tall, color, color);
+    } };
+  };
+  for (const [x, z, yaw, awning] of STALLS) {
+    const { at, block } = frame(x, ground(x, z), z, yaw);
+    block(0, 0, 0, 2.8, .85, 1.1, C.plank); block(0, .85, 0, 3, .08, 1.3, C.wood);
+    for (const u of [-1.4, 1.4]) { block(u, 0, .6, .09, 2.2, .09, C.wood); block(u, 0, -.6, .09, 2.7, .09, C.wood); }
+    for (let i = 0; i < 8; i++) {
+      const a = -1.6 + i * .4, color = i % 2 ? C.white : awning;
+      quad(out, at(a, 2.75, -.75), at(a + .4, 2.75, -.75), at(a + .4, 2.2, .95), at(a, 2.2, .95), [0, 1, 0], color);
+      quad(out, at(a, 2.2, .95), at(a + .4, 2.2, .95), at(a + .4, 1.95, .97), at(a, 1.95, .97), [Math.sin(yaw), 0, Math.cos(yaw)], color);
+    }
+    [C.citrus, C.apple, C.leaf].forEach((fruit, i) => {
+      const u = -.95 + i * .95;
+      block(u, .93, 0, .8, .14, .95, C.plank);
+      for (let k = 0; k < 12; k++) { const p = at(u - .24 + k % 3 * .24, 0, -.33 + Math.floor(k / 3) * .22); walls(out, circle(p[0], p[2], .05, 6), p[1] + 1.25, circle(p[0], p[2], .12, 6), p[1] + 1.1, fruit); }
+    });
+    body(x, z, 2.9, 1.9, 1.3, yaw);
+  }
+  for (const [x, z, yaw] of BENCHES) {
+    const { block } = frame(x, ground(x, z), z, yaw);
+    for (const u of [-.8, .8]) block(u, 0, 0, .18, .42, .5, C.stone);
+    block(0, .42, 0, 2.1, .08, .55, C.plank); block(0, .62, -.25, 2.1, .34, .06, C.plank);
+    body(x, z, 2.1, .6, .6, yaw);
+  }
+  for (const [[ax, az], [bx, bz], y] of BUNTING) {
+    const count = 26, p = (t: number): P3 => [ax + (bx - ax) * t, y - Math.sin(t * Math.PI) * 1.1, az + (bz - az) * t];
+    for (let i = 0; i < count; i++) {
+      const a = p((i + .12) / count), b = p((i + .88) / count), tip = p((i + .5) / count), color = [C.blue, C.white, C.gold][i % 3];
+      face(out, a, b, [tip[0], tip[1] - .55, tip[2] + Math.sin(i * 2.4) * .1], [0, 0, -1], color);
+      const from = p(i / count), to = p((i + 1) / count);
+      quad(out, from, to, [to[0], to[1] + .03, to[2]], [from[0], from[1] + .03, from[2]], [0, 0, -1], C.iron);
+    }
+  }
+  // Long pennants on the city wall, either side of the gate.
+  for (const x of [13, 20, 27, -13, -20, -27]) for (const [side, z] of [[-1, -44.06], [1, -41.94]] as const) {
+    for (const [w, top, low, off, color] of [[.75, 5.4, 2.1, 0, C.gold], [.66, 5.34, 2.25, .02, C.blue], [.12, 4.6, 3, .04, C.gold]] as const) {
+      const d = z + side * off;
+      quad(out, [x - w, top, d], [x + w, top, d], [x + w, low, d], [x - w, low, d], [0, 0, side], color); face(out, [x - w, low, d], [x + w, low, d], [x, low - w * .8, d], [0, 0, side], color);
+    }
+  }
+  const props = createFinishMeshes(scene, 'city-props', finish);
+  createBoats(scene); createGulls(scene);
+  return { casters: [...models, ...props, ...foliage], receivers: [house.mesh, shop.mesh, tower.mesh, gate.mesh, ...props] };
+}
+
+/** Rows of houses with their fronts on the lot's edge, where its collision stands. */
+function frontLot(into: AbstractMesh[], lot: (typeof CITY_LOTS)[number], house: TownModel, shop: TownModel): void {
+  const { outline } = lot, turn = Math.sign(signedArea(outline)), height = lot.height < 8 ? 6.8 : 8.6;
+  outline.forEach(([ax, az], i) => {
+    const [bx, bz] = outline[(i + 1) % outline.length], length = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / length, dz = (bz - az) / length, nx = dz * turn, nz = -dx * turn;
+    // Two sides run corner to corner and the others fit between them.
+    const inset = i % 2 ? 0 : house.depth * height * .86, room = length - inset * 2, count = Math.max(1, Math.round(room / (house.width * height))), each = room / count;
+    for (let k = 0; k < count; k++) {
+      const model = (i + k) % 3 === 1 ? shop : house, s = inset + (k + .5) * each, back = model.depth * height / 2 - .3;
+      into.push(model.place(ax + dx * s - nx * back, lot.y, az + dz * s - nz * back, height, Math.atan2(nx, nz), each / (model.width * height)));
+    }
+  });
+}
+
+/** Sailing boats rocking at the piers and out at sea. */
+function createBoats(scene: Scene): void {
+  const finish = createFinish(), into = finish.plain;
+  const hull = (y: number, w: number, l: number): PlanPoint[] => [[0, l], [w * .7, l * .5], [w, -l * .2], [w * .75, -l], [-w * .75, -l], [-w, -l * .2], [-w * .7, l * .5]];
+  walls(into, hull(1, 1.35, 4), 1, hull(0, .7, 3.1), -.5, C.hull); walls(into, hull(1, 1.42, 4.1), 1.12, hull(1, 1.4, 4.05), .92, C.white);
+  for (const [a, b, c] of [[0, 1, 2], [0, 2, 5], [0, 5, 6], [2, 3, 4], [2, 4, 5]]) { const o = hull(1, 1.3, 3.9); face(into, [o[a][0], .85, o[a][1]], [o[b][0], .85, o[b][1]], [o[c][0], .85, o[c][1]], [0, 1, 0], C.plank); }
+  prism(into, circle(0, .4, .09, 6), .8, 8.6, C.wood, C.wood);
+  for (const side of [-1, 1]) { face(into, [side * .02, 8.2, .3], [side * .02, 1.9, .3], [side * .6, 1.9, -3.5], [side, 0, 0], C.sail); face(into, [side * .02, 7.6, .55], [side * .02, 1.6, .7], [side * .25, 1.5, 3.9], [side, 0, 0], C.sail); }
+  face(into, [0, 8.6, .4], [0, 8.2, .4], [0, 8.4, -.6], [1, 0, 0], C.blue);
+  const [template] = createFinishMeshes(scene, 'city-boat', finish);
+  template.unfreezeWorldMatrix(); template.isVisible = false;
+  const boats = BOATS.map(([x, z, yaw, size], i) => { const boat = template.createInstance(`city-boat-${i}`); boat.position.set(x, SEA_Y, z); boat.rotation.y = yaw; boat.scaling.setAll(size); boat.isPickable = false; return boat; });
+  let time = 0;
+  scene.onBeforeRenderObservable.add(() => {
+    time += Math.min(.05, scene.getEngine().getDeltaTime() / 1000);
+    boats.forEach((boat, i) => { boat.position.y = SEA_Y + .1 + Math.sin(time * .9 + i * 2) * .12; boat.rotation.x = Math.sin(time * .7 + i) * .025; boat.rotation.z = Math.sin(time * .8 + i * 1.7) * .05; });
+  });
+}
+
+/** Gulls circling the gate, the square and the harbour. A wingbeat is the V of the wings turning over. */
+function createGulls(scene: Scene): void {
+  const finish = createFinish(), into = finish.plain, grey = linear('#c9d2d8'), tip = linear('#3c444b');
+  for (const side of [-1, 1]) { quad(into, [0, 0, .16], [0, 0, -.16], [side * .5, .16, -.14], [side * .5, .16, .14], [0, 1, 0], grey); face(into, [side * .5, .16, .14], [side * .5, .16, -.14], [side * 1, .1, -.16], [0, 1, 0], tip); }
+  quad(into, [0, .02, .42], [.09, 0, 0], [0, .02, -.45], [-.09, 0, 0], [0, 1, 0], C.white);
+  const [template] = createFinishMeshes(scene, 'city-gull', finish);
+  template.unfreezeWorldMatrix(); template.isVisible = false;
+  const flocks = [[-20, -30, 22, 15], [-16, 45, 30, 20], [-75, 80, 12, 28]] as const;
+  const gulls = Array.from({ length: 15 }, (_, i) => { const gull = template.createInstance(`city-gull-${i}`); gull.isPickable = false; return { gull, flock: flocks[i % 3], i }; });
+  let time = 0;
+  scene.onBeforeRenderObservable.add(() => {
+    time += Math.min(.05, scene.getEngine().getDeltaTime() / 1000);
+    for (const { gull, flock: [x, z, y, radius], i } of gulls) {
+      const r = radius + i % 5 * 2.6, way = i % 2 ? 1 : -1, a = i * 1.9 + way * time * 7 / r, glide = Math.sin(time * .5 + i * 2.3) > .1;
+      gull.position.set(x + Math.cos(a) * r, y + i % 4 * 1.7 + Math.sin(time * .6 + i) * .8, z + Math.sin(a) * r);
+      // Facing along the circle, banked into it.
+      gull.rotation.set(0, Math.atan2(-Math.sin(a) * way, Math.cos(a) * way), way * .3); gull.scaling.y = glide ? 1 : .3 + Math.sin(time * 9 + i) * 1.5;
+    }
+  });
+}

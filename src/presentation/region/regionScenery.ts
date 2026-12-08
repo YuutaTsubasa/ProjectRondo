@@ -95,7 +95,7 @@ export function createRegionScenery(scene: Scene) {
 
 function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: AbstractMesh[], cameraSolids: TownBounds[], wood: StandardMaterial, stone: StandardMaterial): void {
   const random = rng(81723);
-  const clear = (x: number, z: number, road = 4) => z < -72 && x > -70 && x < 119 && z > -275
+  const clear = (x: number, z: number, road = 4) => z < -64.5 && x > -70 && x < 119 && z > -275
     && regionPathDistance(x, z) > road && REGION_PLACES.every(p => Math.hypot(x - p.x, z - p.z) > 11);
   const canopy = createNaturalFoliage(scene, 'region-tree-template', [
     { center: [0, 4.5, 0], radius: [2.1, 2.2, 2], sprays: 180 },
@@ -137,7 +137,7 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
   const size = new Vector3(), place = new Vector3(), turn = new Quaternion(), blade = new Matrix();
   let count = 0;
   for (let i = 0; i < ATTEMPTS; i++) {
-    const x = 118 - random() * 190, z = -69 - random() * 212;
+    const x = 118 - random() * 190, z = -64.5 - random() * 216.5;
     if (!clear(x, z, 3.3)) continue;
     const patch=(Math.sin(-x*.10+Math.cos(z*.04)*2)*Math.cos(z*.065)+1)/2;
     if(random()>.28+patch*.72)continue;

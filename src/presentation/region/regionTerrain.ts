@@ -49,7 +49,7 @@ export function createRegionTerrain(scene: Scene) {
   new PhysicsAggregate(ground, PhysicsShapeType.MESH, { mass: 0, friction: .8 }, scene);
   // The sea continues beneath the raised coastline. From 76 to 85 m east the terrain descends through it,
   // producing a shoreline around the cove while the city's harbour shares the same sea level.
-  const sea = createTownSea(scene); sea.name = 'region-sea'; sea.position.x = -830;
+  const sea = createTownSea(scene); sea.name = 'region-sea'; sea.scaling.set(2, 1, 3); sea.position.x = -1630;
   createRegionalBackdrop(scene);
   return { ground, sea };
 }

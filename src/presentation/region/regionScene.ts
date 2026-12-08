@@ -23,6 +23,9 @@ import { exposeDevHandle } from '../babylon/devHandles';
 import { createHubAudio, type HubAudio } from '../audio/hubAudio';
 import { keepCameraClear } from '../city/cityCamera';
 import { createCityWorld } from '../city/cityWorld';
+import { createCityDressing } from '../city/cityDressing';
+import { createNearCasters } from '../babylon/nearCasters';
+import { applyClearDay } from '../babylon/clearDay';
 import { createParlorFrontage } from '../town/parlorFrontage';
 import { createParlorInterior } from '../parlor/parlorInterior';
 import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongParlor';
@@ -55,10 +58,9 @@ export async function createRegionScene(
   try {
     scene.useRightHandedSystem = true;
     const { sun } = createEnvironment(scene, -1);
-    sun.intensity = 2.5;
-    scene.getLightByName('ambient')!.intensity = .38;
     scene.enablePhysics(Vector3.Zero(), new HavokPlugin(true, await loadHavok()));
     const city = createCityWorld(scene, false);
+    const dressing = await createCityDressing(scene);
     const parlorFrontage = await createParlorFrontage(scene);
     const parlor = await createParlorInterior(scene);
     const terrain = createRegionTerrain(scene);
@@ -82,11 +84,13 @@ export async function createRegionScene(
     parts.rig = rig;
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
-    rig.shadows.cast(...city.casters, ...scenery.casters, ...parlorFrontage.casters, ...parlor.casters);
-    rig.shadows.receive(terrain.ground, ...city.receivers, ...scenery.receivers, ...parlor.receivers);
+    rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters);
+    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters], 70);
+    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...parlor.receivers);
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
-    scene.fogDensity = .0016;
+    applyClearDay(scene, sun);
+    scene.fogDensity = .0013;
     const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:['music.town','music.meadow']});
     parts.audio = audio;
     let musicScene = regionMusicScene(initial.z);
@@ -118,6 +122,7 @@ export async function createRegionScene(
           if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
         }
       }
+      castNear(position);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       const nextMusicScene = regionMusicScene(rig.player.root.position.z, musicScene);
       if (nextMusicScene !== musicScene) {

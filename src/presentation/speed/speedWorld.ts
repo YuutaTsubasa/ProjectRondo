@@ -7,11 +7,14 @@ import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { obstacleOffset, type Obstacle, type SpeedStage } from '../../domain/speed/speedStage';
 import type { SpeedRun } from '../../domain/speed/speedRun';
+import { MASONRY_METRES, createMasonry } from '../babylon/masonry';
+import type { TownModel } from '../city/townModels';
 import { createCrystals } from '../babylon/crystals';
 import { createArch, createArchSpandrel, createBeveledBox, createColumn, createDome } from '../palace/palaceArchitecture';
 import { createPalaceMaterials, type PalaceMaterials } from '../palace/palaceMaterials';
@@ -19,12 +22,15 @@ import { applyStoneUV } from '../palace/palaceStoneSurface';
 import { createSpeedCoins } from './speedCoins';
 
 const THICKNESS = 1.6, CHUNK = 80, BAY = 40, FOOTING = -20;
+/** Its slabs are laid along the route, so its meshes keep their own UVs. */
+const ROAD = 'masonry-paving';
 
 /** Quads that follow the route: each joins two edges given as (offset, height above the route). */
 class Strip {
   private readonly positions: number[] = [];
   private readonly normals: number[] = [];
   private readonly indices: number[] = [];
+  private readonly uvs: number[] = [];
   constructor(private readonly stage: SpeedStage) {}
   /** `side` and `up` are the outward normal in the route's own frame. */
   add(from: number, to: number, a: readonly [number, number], b: readonly [number, number], side: number, up: number): void {
@@ -33,7 +39,7 @@ class Strip {
       const at = this.stage.at(s), p = this.stage.position(s, d, at.y + h);
       corners.push(new Vector3(p.x, p.y, p.z));
       outward.set(-Math.cos(at.heading) * side, up, Math.sin(at.heading) * side);
-      this.positions.push(p.x, p.y, p.z); this.normals.push(outward.x, outward.y, outward.z);
+      this.uvs.push(d / MASONRY_METRES, s / MASONRY_METRES); this.positions.push(p.x, p.y, p.z); this.normals.push(outward.x, outward.y, outward.z);
     }
     // The same winding as palaceArchitecture's solids: front faces use the reverse cross product.
     const front = Vector3.Dot(Vector3.Cross(corners[2].subtract(corners[0]), corners[1].subtract(corners[0])), outward) > 0;
@@ -41,7 +47,7 @@ class Strip {
   }
   build(scene: Scene, name: string): Mesh {
     const mesh = new Mesh(name, scene);
-    Object.assign(new VertexData(), { positions: this.positions, normals: this.normals, indices: this.indices }).applyToMesh(mesh);
+    Object.assign(new VertexData(), { positions: this.positions, normals: this.normals, indices: this.indices, uvs: this.uvs }).applyToMesh(mesh);
     return mesh;
   }
 }
@@ -50,14 +56,14 @@ class Strip {
 function merge(name: string, parts: readonly Mesh[]): Mesh[] {
   const groups = new Map<PBRMaterial, Mesh[]>();
   for (const part of parts) {
-    part.removeVerticesData(VertexBuffer.UVKind);
     const material = part.material as PBRMaterial;
+    if (material.name !== ROAD) part.removeVerticesData(VertexBuffer.UVKind);
     groups.set(material, [...groups.get(material) ?? [], part]);
   }
   return [...groups].map(([material, meshes]) => {
     const mesh = Mesh.MergeMeshes(meshes, true, true)!;
     mesh.name = `${name}:${material.name}`; mesh.material = material; mesh.isPickable = false;
-    if (material.bumpTexture) applyStoneUV(mesh);
+    if (material.bumpTexture && material.name !== ROAD) applyStoneUV(mesh);
     return mesh;
   });
 }
@@ -72,13 +78,17 @@ export interface SpeedWorld {
 }
 
 /** The white palace as a race: red marble is hit, blue is slid under, bright gold launches. */
-export function createSpeedWorld(scene: Scene, stage: SpeedStage): SpeedWorld {
-  const palace = createPalaceMaterials(scene), receivers: Mesh[] = [], casters: { s: number; mesh: Mesh }[] = [];
+export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownModel): SpeedWorld {
+  const palace = createPalaceMaterials(scene), slabs = createMasonry(scene, 'paving'), blocks = createMasonry(scene, 'wall'), receivers: Mesh[] = [], casters: { s: number; mesh: Mesh }[] = [];
   const paint = (name: string, hex: string, glow: number) => {
     const material = new PBRMaterial(`speed-${name}`, scene), color = Color3.FromHexString(hex).toLinearSpace();
     material.albedoColor = color; material.emissiveColor = color.scale(glow); material.roughness = .5; material.metallic = 0; material.environmentIntensity = .3;
     return material;
   };
+  slabs.albedoColor = Color3.FromHexString('#d9d0be').toLinearSpace();
+  // Piers are seen from afar, so their blocks are large.
+  blocks.albedoColor = Color3.FromHexString('#d2c7b3').toLinearSpace();
+  for (const texture of [blocks.albedoTexture, blocks.bumpTexture] as Texture[]) texture.uScale = texture.vScale = .25;
   const red = paint('red', '#c8321f', .35), blue = paint('blue', '#2258d8', .45), bright = paint('bright', '#ffb81c', .8), seam = paint('seam', '#8f8a80', 0);
   /** Places a mesh on the route, turned to face along it. */
   const place = <T extends Mesh | InstancedMesh>(mesh: T, s: number, d: number, height: number): T => {
@@ -98,14 +108,14 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage): SpeedWorld {
     for (let from = road.from; from < road.to; from += CHUNK) {
       const end = Math.min(road.to, from + CHUNK), parts: Mesh[] = [], steps: [number, number][] = [];
       for (let s = from; s < end; s += 4) steps.push([s, Math.min(end, s + 4)]);
+      parts.push(strip(slabs, t => steps.forEach(([a, b]) => t.add(a, b, [-half, 0], [half, 0], 0, 1))));
       parts.push(strip(palace.light, t => steps.forEach(([a, b]) => {
-        t.add(a, b, [-half, 0], [half, 0], 0, 1);
         for (const side of [-1, 1]) {
           t.add(a, b, [side * half, .42], [side * (half - .45), .42], 0, 1);
           t.add(a, b, [side * (half - .45), 0], [side * (half - .45), .42], -side, 0);
         }
       })));
-      parts.push(strip(palace.stone, t => {
+      parts.push(strip(blocks, t => {
         steps.forEach(([a, b]) => {
           t.add(a, b, [-half, -THICKNESS], [half, -THICKNESS], 0, -1);
           for (const side of [-1, 1]) t.add(a, b, [side * half, .42], [side * half, -THICKNESS], side, 0);
@@ -130,12 +140,12 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage): SpeedWorld {
         const at = stage.at(s), top = at.y - THICKNESS;
         if (!clearBelow(s, at.y - 5)) continue;
         if (s >= road.from + 2 && s <= road.to - 2) {
-          parts.push(place(box(half * 2 - 2, top - FOOTING, 3, palace.stone), s, 0, (FOOTING - top) / 2 - THICKNESS));
+          parts.push(place(box(half * 2 - 2, top - FOOTING, 3, blocks), s, 0, (FOOTING - top) / 2 - THICKNESS));
           parts.push(place(box(half * 2 - 1.2, .5, 3.8, palace.light), s, 0, -THICKNESS - 13));
         }
         if (s < road.from || s + BAY > road.to || !clearBelow(s + BAY / 2, at.y - 5)) continue;
         const next = stage.at(s + BAY), wall = createArchSpandrel('speed-viaduct', { width: BAY - 4, rise: 11, thickness: .9, depth: half * 2 - 2.6, segments: 20 }, scene);
-        wall.material = palace.stone;
+        wall.material = blocks;
         place(wall, s + BAY / 2, 0, 0);
         wall.position.set((at.x + next.x) / 2, (at.y + next.y) / 2 - THICKNESS - 12, (at.z + next.z) / 2);
         // The arch spans along its own x axis.
@@ -158,7 +168,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage): SpeedWorld {
     })];
     for (let s = from + 25; s < to; s += 30) {
       parts.push(place(box(10, .4, .7, palace.light), s, 0, -.55));
-      if (clearBelow(s, stage.at(s).y - 5)) { const top = stage.at(s).y - .7; parts.push(place(box(1.4, top - FOOTING, 1.4, palace.stone), s, 0, (FOOTING - top) / 2 - .7)); }
+      if (clearBelow(s, stage.at(s).y - 5)) { const top = stage.at(s).y - .7; parts.push(place(box(1.4, top - FOOTING, 1.4, blocks), s, 0, (FOOTING - top) / 2 - .7)); }
     }
     for (const mesh of merge(`speed-rails-${from}`, parts)) mesh.freezeWorldMatrix();
   }
@@ -171,19 +181,25 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage): SpeedWorld {
     for (const mesh of merge(`speed-gate-${s}`, parts)) { mesh.freezeWorldMatrix(); casters.push({ s, mesh }); }
   }
 
-  createTowers(scene, stage, palace, centre);
+  createTowers(scene, stage, palace, blocks, centre, tower);
 
   const obstacles = stage.obstacles.map(o => { const mesh = createObstacle(o); place(mesh, o.s, o.d, 0); casters.push({ s: o.s, mesh }); return mesh; });
   function createObstacle(o: Obstacle): Mesh {
     let mesh: Mesh;
-    if (o.kind === 'pillar') mesh = column(o.hi, o.half / 1.45, red);
+    const trim: Mesh[] = [], gild = (part: Mesh, x: number, y: number, z = 0) => { part.material = palace.gold; part.position.set(x, y, z); trim.push(part); };
+    if (o.kind === 'pillar') { mesh = column(o.hi, o.half / 1.45, red); for (const y of [.3, .62]) gild(CreateCylinder('speed-band', { height: .12, diameter: o.half * 1.5, tessellation: 24 }, scene), 0, o.hi * y); }
     else if (o.kind === 'spike') { mesh = CreateCylinder('speed-spike', { height: o.hi, diameterTop: 0, diameterBottom: 1.8, tessellation: 6 }, scene); mesh.position.y = o.hi / 2; mesh.bakeCurrentTransformIntoVertices(); }
     else {
-      const bar = box(o.half * 2 - .9, o.hi - o.lo, 1.1, red); bar.position.y = (o.lo + o.hi) / 2;
+      const width = o.half * 2 - .9, middle = (o.lo + o.hi) / 2, bar = box(width, o.hi - o.lo, 1.1, red); bar.position.y = middle;
+      // Gold rails above and below, and lozenges on both faces.
+      for (const y of [o.lo + .1, o.hi - .1]) gild(box(width, .12, 1.2, palace.gold), 0, y);
+      const size = (o.hi - o.lo) * .38, count = Math.max(1, Math.round(width / 2.4));
+      for (let i = 0; i < count; i++) { const gem = box(size, size, 1.2, palace.gold); gem.rotation.z = Math.PI / 4; gild(gem, (i - (count - 1) / 2) * width / count, middle); }
       const posts = o.kind === 'high' ? [-1, 1].map(side => { const post = box(.5, o.hi + .4, 1.4, red); post.position.set(side * (o.half - .7), (o.hi + .4) / 2, 0); return post; }) : [];
       mesh = Mesh.MergeMeshes([bar, ...posts], true, true)!;
     }
     mesh.name = `speed-${o.kind}`; mesh.material = o.kind === 'high' ? blue : red; mesh.isPickable = false;
+    if (trim.length) for (const part of merge(`speed-${o.kind}-trim`, trim)) part.parent = mesh;
     return mesh;
   }
   for (const p of stage.pads) launcher(p.s, p.half, 5, .1);
@@ -212,7 +228,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage): SpeedWorld {
     receivers, casters,
     strike(target) { crystals.flash(hung.indexOf(target)); },
     update(run) {
-      spot.setEnabled(run.mode !== 'rail' && !!stage.roadAt(run.s)); place(spot, run.s, run.d, .05); spot.rotation.x = -Math.atan(stage.at(run.s).slope);
+      shade.alpha = run.mode === 'ground' ? .12 : .42; spot.setEnabled(run.mode !== 'rail' && !!stage.roadAt(run.s)); place(spot, run.s, run.d, .05); spot.rotation.x = -Math.atan(stage.at(run.s).slope);
       stage.obstacles.forEach((o, i) => { if (o.sweep) place(obstacles[i], o.s, obstacleOffset(o, run.time), 0); });
       for (const { target, meshes } of jewels) for (const mesh of meshes) mesh.setEnabled(!run.downTargets.has(target));
       coins.update(run);
@@ -221,22 +237,20 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage): SpeedWorld {
 }
 
 /** Palace towers standing in the sea off both sides of the route, one to run towards at the end, and any the route circles. */
-function createTowers(scene: Scene, stage: SpeedStage, palace: PalaceMaterials, centre: readonly { x: number; y: number; z: number }[]): void {
-  const width = 10, depth = 110, parts: Mesh[] = [];
+function createTowers(scene: Scene, stage: SpeedStage, palace: PalaceMaterials, blocks: PBRMaterial, centre: readonly { x: number; y: number; z: number }[], model: TownModel): void {
+  const width = 10, depth = 110, crown = 27, parts: Mesh[] = [];
   const add = (mesh: Mesh, x: number, y: number, z: number, material: PBRMaterial) => { mesh.position.set(x, y, z); mesh.material = material; parts.push(mesh); return mesh; };
   const box = (w: number, h: number, d: number) => createBeveledBox('speed-tower', { width: w, height: h, depth: d }, scene);
-  add(box(width, depth, width), 0, -depth / 2, 0, palace.stone);
-  for (const y of [-24, -12, -1, 0]) add(box(width + .8, .5, width + .8), 0, y, 0, palace.light);
-  for (const face of [-1, 1]) for (const offset of [-2.5, 2.5]) for (const y of [-6, -18]) {
+  add(box(width, depth, width), 0, -depth / 2, 0, blocks);
+  for (const y of [-34, -22, -10, 0]) add(box(width + 1.4, .7, width + 1.4), 0, y, 0, palace.light);
+  for (const face of [-1, 1]) for (const offset of [-2.5, 2.5]) for (const y of [-5, -16, -28]) {
     add(box(1.4, 4, .12), offset, y, face * (width / 2 + .03), palace.recess); add(box(.12, 4, 1.4), face * (width / 2 + .03), y, offset, palace.recess);
   }
-  for (const x of [-3, 3]) for (const z of [-3, 3]) add(createColumn('speed-tower', { height: 4, radius: .35 }, scene), x, .2, z, palace.light);
-  add(box(8.6, .5, 8.6), 0, 4.4, 0, palace.light);
-  add(createDome('speed-tower', { radius: 4.2, height: 5, segments: 24 }, scene), 0, 4.6, 0, palace.roof);
-  add(createColumn('speed-tower', { height: 4, radius: .16 }, scene), 0, 9.4, 0, palace.gold);
   const templates = merge('speed-tower', parts);
   for (const mesh of templates) mesh.isVisible = false;
+  /** `top` is the height its dome reaches; the modelled crown stands on a plain pier. */
   const raise = (x: number, top: number, z: number, turn: number, scale = 1) => {
+    top -= (crown - 10) * scale; model.place(x, top + .3 * scale, z, crown * scale, turn + Math.PI);
     for (const template of templates) {
       const mesh = template.createInstance(template.name);
       mesh.position.set(x, top, z); mesh.rotation.y = turn; mesh.scaling.setAll(scale); mesh.isPickable = false; mesh.freezeWorldMatrix();

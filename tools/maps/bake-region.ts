@@ -1,6 +1,7 @@
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {Scene} from '@babylonjs/core/scene';
-import {Color4} from '@babylonjs/core/Maths/math.color';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
+import {Color3,Color4} from '@babylonjs/core/Maths/math.color';
 import {createRegionScene,type RegionScene} from '../../src/presentation/region/regionScene';
 import {atlasCaptureBounds,createAtlasCamera} from '../../src/presentation/region/regionAtlasCapture';
 const canvas=document.querySelector('canvas')!,status=document.querySelector('#status')!,metadata=document.querySelector('#metadata')!;
@@ -18,6 +19,8 @@ generate.onclick=async()=>{
   const bounds=atlasCaptureBounds();scene.activeCamera=createAtlasCamera(scene,bounds);scene.clearColor=Color4.FromHexString('#253c53ff');
   scene.imageProcessingConfiguration.applyByPostProcess=false;
   scene.imageProcessingConfiguration.exposure=1;scene.imageProcessingConfiguration.contrast=1;
+  // Seen straight down, the sun's glare would bleach the sea.
+  const sea=scene.getMaterialByName('town-sea-material');if(sea instanceof StandardMaterial)sea.specularColor=Color3.Black();
   await scene.whenReadyAsync();if(!live)return;
   // Build shader variants for the capture camera without running a permanent second render loop.
   engine.setSize(1024,1024);

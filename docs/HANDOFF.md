@@ -3,6 +3,27 @@
 Last updated: 2026-12-08. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## Quality slice: south gate to stage 1 (2026-12-08)
+
+The standard for the rest of the game, and the start of the G-EIGHT demo: south gate, South Street, white tower square,
+the host of 白宮天廊, the stage.
+
+- `babylon/clearDay.ts`: one weather for the region and the high-speed stages, after the title painting. It enlarges the
+  sky domes to 1.4 km, so keep a camera's `maxZ` above that.
+- `babylon/masonry.ts`: generated wall, paving and slate stonework. UVs are metres / `MASONRY_METRES`.
+- City: `cityGeometry` still supplies collision. `cityBuildings` draws the houses and palace, `cityDressing` places the
+  owner's Tripo buildings (`public/town`) on `MODELLED_LOTS`, the gate and the towers, and adds lamps, trees, stalls,
+  benches, bunting, boats and gulls. `/tools/greybox` still shows the plain plan.
+- The parlor marker moved 1.8 m so its sign hangs over a modelled door.
+- `nearCasters` limits shadow casting to scenery near the player.
+- Stages: `speedEffects` (wind, dust, sparks, hit-stop, camera shake, pad rumble; no shake under reduced motion) and
+  `speedStance` (slide and rail poses laid over the playing clip).
+
+Checked in the real game with the dev server: new game, walked from the gate to the host with key input, the stage's
+autopilot to the results (44.38 s, no hits or falls). The atlas and the stage picture were recaptured. Not checked: a real
+gamepad's rumble, weaker GPUs, stages 2-5 by eye. Still placeholder: the stage hosts, the guards' single pose, the
+harbour and upper-city houses, the cliffs.
+
 ## The five 3D stages are high-speed stages (2026-12-08)
 
 The user approved the feel of a greybox test stage, so `course` to `course-5` were rebuilt that way. The old

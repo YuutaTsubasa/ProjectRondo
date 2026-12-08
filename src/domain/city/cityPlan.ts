@@ -105,17 +105,17 @@ export const CITY_LOTS: readonly { readonly y: number; readonly height: number; 
 /** Landmark silhouettes: a shaft, and a spire ending at `top`. */
 export const CITY_TOWERS = [
   { id: 'main-tower', x: 82, z: 190, half: 5, base: 36, shaft: 84, top: 98 },
-  { id: 'white-tower', x: -10, z: 50, half: 2.6, base: 6, shaft: 24, top: 29 },
-  { id: 'south-light', x: -134, z: 48, half: 3, base: 2, shaft: 22, top: 27 },
-  { id: 'north-light', x: -140, z: 150, half: 3, base: 2, shaft: 22, top: 27 },
-  { id: 'gate-west', x: 8, z: -43, half: 2.5, base: 0, shaft: 11, top: 15 },
-  { id: 'gate-east', x: -8, z: -43, half: 2.5, base: 0, shaft: 11, top: 15 },
+  { id: 'white-tower', x: -10, z: 50, half: 3.7, base: 6, shaft: 21, top: 26 },
+  { id: 'south-light', x: -134, z: 48, half: 3.6, base: 2, shaft: 17, top: 22 },
+  { id: 'north-light', x: -140, z: 150, half: 3.6, base: 2, shaft: 17, top: 22 },
+  { id: 'gate-west', x: 5.7, z: -43, half: 2.6, base: 0, shaft: 11, top: 15 },
+  { id: 'gate-east', x: -5.7, z: -43, half: 2.6, base: 0, shaft: 11, top: 15 },
 ] as const;
 
 const markers = (kind: CityMarker['kind'], rows: readonly (readonly [CityMarker['id'], string, number, number, number])[]): CityMarker[] => rows.map(([id, name, x, z, y]) => ({ id, kind, name, x, z, y }));
 export const CITY_MARKERS: readonly CityMarker[] = [
   ...markers('stage', [['palace', '白宮引水道', -45, 8, 2], ['course', '白宮天廊', -23, 60, 6], ['palace-1-2', '蒼藍中庭', -15, 79, 6], ['course-2', '白柱迴廊', -58.5, 180, 2], ['course-3', '晨光階庭', 58, 50, 15], ['palace-1-3', '天空露台', 19, 77, 21], ['palace-1-4', '拱橋', 137, 190, 30], ['course-4', '水晶星廊', 40, 307, 41.4], ['course-5', '王冠巡禮', 82, 166, 36], ['palace-1-5', '空中花園', 82, 221, 36]]),
-  ...markers('parlor', [['parlor', '白石台麻館', -14.12, 4.2, 2]]),
+  ...markers('parlor', [['parlor', '白石台麻館', -13.75, 2.44, 2]]),
 ];
 
 const ASCENT: readonly PlanPoint[] = [[7, 55.6], [44, 51.2], [50, 52.5], [27, 72], [22, 76], [28, 78.8], [62, 94.3], [68, 97], [76, 110], [82, 120]];

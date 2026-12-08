@@ -1,21 +1,21 @@
 import { CITY_BOUNDS, CITY_CLIFFS, CITY_DECKS, CITY_LOTS, CITY_MARKERS, CITY_SQUARES, CITY_STREETS, CITY_TERRACES, CITY_TOWERS, FOUNDATION_Y, circle, cityTerrainHeight, deckHeight, insideOutline, type CityDeck, type DeckPoint, type PlanPoint } from '../../domain/city/cityPlan';
 import { FIELD_EDGE_Z, MEADOW_BOUNDS } from '../../domain/region/meadow';
 
-type P3 = readonly [x: number, y: number, z: number];
-type Rgb = readonly [number, number, number];
+export type P3 = readonly [x: number, y: number, z: number];
+export type Rgb = readonly [number, number, number];
 /** Flat-shaded triangles, wound so each face's geometric normal points out of the solid. */
 export interface Triangles { readonly positions: number[]; readonly normals: number[]; readonly colors: number[] }
-const triangles = (): Triangles => ({ positions: [], normals: [], colors: [] });
+export const triangles = (): Triangles => ({ positions: [], normals: [], colors: [] });
 
-const PAVING: Record<number, Rgb> = { 0: [.80, .77, .69], 2: [.83, .79, .70], 6: [.79, .73, .60], 12: [.73, .66, .51], 15: [.86, .76, .53], 21: [.86, .76, .53], 30: [.86, .85, .91], 36: [.75, .73, .87], 46: [.86, .85, .91] };
-const COLORS = {
+export const PAVING: Record<number, Rgb> = { 0: [.80, .77, .69], 2: [.83, .79, .70], 6: [.79, .73, .60], 12: [.73, .66, .51], 15: [.86, .76, .53], 21: [.86, .76, .53], 30: [.86, .85, .91], 36: [.75, .73, .87], 46: [.86, .85, .91] };
+export const COLORS = {
   wall: [.62, .60, .56], rock: [.43, .42, .39], street: [.93, .91, .85], steps: [.91, .81, .57], lot: [.76, .67, .52], palace: [.50, .56, .77], spire: [.22, .29, .52],
   white: [.90, .90, .91], parapet: [.70, .70, .72], wood: [.55, .42, .28], grass: [.36, .47, .27], steep: [.46, .45, .38], sand: [.66, .61, .47],
   stage: [.86, .36, .08], parlor: [.60, .16, .46],
 } as const;
 
 /** Adds one triangle facing `out`; the caller need not care about vertex order. */
-function face(into: Triangles, a: P3, b: P3, c: P3, out: P3, color: Rgb): void {
+export function face(into: Triangles, a: P3, b: P3, c: P3, out: P3, color: Rgb): void {
   const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
   const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], length = Math.hypot(...n);
   if (length < 1e-9) return;
@@ -23,8 +23,8 @@ function face(into: Triangles, a: P3, b: P3, c: P3, out: P3, color: Rgb): void {
   into.positions.push(...a, ...(sign < 0 ? [...c, ...b] : [...b, ...c]));
   for (let i = 0; i < 3; i++) { into.normals.push(...n.map(value => value / length * sign)); into.colors.push(...color, 1); }
 }
-const quad = (into: Triangles, a: P3, b: P3, c: P3, d: P3, out: P3, color: Rgb) => { face(into, a, b, c, out, color); face(into, a, c, d, out, color); };
-const signedArea = (o: readonly PlanPoint[]) => o.reduce((sum, [x, z], i) => { const [nx, nz] = o[(i + 1) % o.length]; return sum + x * nz - nx * z; }, 0) / 2;
+export const quad = (into: Triangles, a: P3, b: P3, c: P3, d: P3, out: P3, color: Rgb) => { face(into, a, b, c, out, color); face(into, a, c, d, out, color); };
+export const signedArea = (o: readonly PlanPoint[]) => o.reduce((sum, [x, z], i) => { const [nx, nz] = o[(i + 1) % o.length]; return sum + x * nz - nx * z; }, 0) / 2;
 
 /** Ear clipping for the plan's small simple outlines. */
 export function triangulate(outline: readonly PlanPoint[]): [PlanPoint, PlanPoint, PlanPoint][] {
@@ -41,17 +41,18 @@ export function triangulate(outline: readonly PlanPoint[]): [PlanPoint, PlanPoin
   }
   return [...result, [rest[0], rest[1], rest[2]]];
 }
-const cap = (into: Triangles, outline: readonly PlanPoint[], y: number, color: Rgb) => {
+export const cap = (into: Triangles, outline: readonly PlanPoint[], y: number, color: Rgb) => {
   for (const [a, b, c] of triangulate(outline)) face(into, [a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [0, 1, 0], color);
 };
-function walls(into: Triangles, top: readonly PlanPoint[], topY: number, foot: readonly PlanPoint[], footY: number, color: Rgb): void {
-  const turn = Math.sign(signedArea(top));
+export function walls(into: Triangles, top: readonly PlanPoint[], topY: number, foot: readonly PlanPoint[], footY: number, color: Rgb): void {
+  // A roof narrows to a ridge or a point, so either outline may have no area, or an edge no length.
+  const turn = Math.sign(signedArea(top)) || Math.sign(signedArea(foot));
   top.forEach((a, i) => {
-    const j = (i + 1) % top.length, b = top[j], c = foot[j], d = foot[i];
-    quad(into, [a[0], topY, a[1]], [b[0], topY, b[1]], [c[0], footY, c[1]], [d[0], footY, d[1]], [(b[1] - a[1]) * turn, 0, (a[0] - b[0]) * turn], color);
+    const j = (i + 1) % top.length, b = top[j], c = foot[j], d = foot[i], [p, q] = a[0] === b[0] && a[1] === b[1] ? [d, c] : [a, b];
+    quad(into, [a[0], topY, a[1]], [b[0], topY, b[1]], [c[0], footY, c[1]], [d[0], footY, d[1]], [(q[1] - p[1]) * turn, 0, (p[0] - q[0]) * turn], color);
   });
 }
-function prism(into: Triangles, outline: readonly PlanPoint[], from: number, to: number, top: Rgb, side: Rgb): void {
+export function prism(into: Triangles, outline: readonly PlanPoint[], from: number, to: number, top: Rgb, side: Rgb): void {
   cap(into, outline, to, top); walls(into, outline, to, outline, from, side);
 }
 
@@ -86,7 +87,7 @@ function skirts(into: Triangles, line: readonly DeckPoint[], half: number, botto
   }
 }
 const RISER = .17;
-const shade = ([r, g, b]: Rgb, by: number): Rgb => [r * by, g * by, b * by];
+export const shade = ([r, g, b]: Rgb, by: number): Rgb => [r * by, g * by, b * by];
 /** Visible treads straddle the smooth collision slope by half a riser. */
 function treads(into: Triangles, line: readonly DeckPoint[], half: number): void {
   const edges = deckEdges(line, half);
@@ -169,11 +170,11 @@ function terrain(minX: number, maxX: number, minZ: number, maxZ: number): Triang
   }
   return into;
 }
-function gate(into: Triangles): void {
+function gate(into: Triangles, arch: Triangles): void {
   const lintel: readonly PlanPoint[] = [[-5.5, -44.5], [5.5, -44.5], [5.5, -41.5], [-5.5, -41.5]];
-  prism(into, lintel, 7, 10, COLORS.white, COLORS.white);
-  quad(into, [-5.5, 7, -44.5], [5.5, 7, -44.5], [5.5, 7, -41.5], [-5.5, 7, -41.5], [0, -1, 0], COLORS.white);
-  for (const [from, to] of [[-62, -10.5], [10.5, 50]]) prism(into, [[from, -44], [to, -44], [to, -42], [from, -42]], -1, 6, COLORS.white, COLORS.white);
+  prism(arch, lintel, 7, 10, COLORS.white, COLORS.white);
+  quad(arch, [-5.5, 7, -44.5], [5.5, 7, -44.5], [5.5, 7, -41.5], [-5.5, 7, -41.5], [0, -1, 0], COLORS.white);
+  for (const [from, to] of [[-62, -8], [8, 50]]) prism(into, [[from, -44], [to, -44], [to, -42], [from, -42]], -1, 6, COLORS.white, COLORS.white);
 }
 function joined(...parts: readonly Triangles[]): Triangles {
   return { positions: parts.flatMap(p => p.positions), normals: parts.flatMap(p => p.normals), colors: parts.flatMap(p => p.colors) };
@@ -181,9 +182,10 @@ function joined(...parts: readonly Triangles[]): Triangles {
 
 export interface CityGeometry { readonly solid: Triangles; readonly collision: Triangles; readonly terrain: Triangles; readonly paint: Triangles; readonly markers: Triangles }
 /** `solid` is drawn, `collision` has smooth slopes under its stairs; terrain serves both purposes.
+ * `dressed` leaves the plain building masses out of `solid`: cityBuildings and cityDressing draw real ones there.
  * Only the preview needs its own stand-in field: the region has the real meadow. */
-export function buildCityGeometry(withField = true): CityGeometry {
-  const shared = triangles(), steps = triangles(), slopes = triangles(), paint = triangles(), markers = triangles();
+export function buildCityGeometry(withField = true, dressed = false): CityGeometry {
+  const shared = triangles(), steps = triangles(), slopes = triangles(), paint = triangles(), markers = triangles(), masses = dressed ? slopes : shared;
   for (const cliff of CITY_CLIFFS) {
     walls(shared, cliff.top, cliff.topY, cliff.foot, cliff.footY, COLORS.rock);
     walls(shared, cliff.foot, cliff.footY, cliff.foot, FOUNDATION_Y, COLORS.rock);
@@ -208,13 +210,13 @@ export function buildCityGeometry(withField = true): CityGeometry {
         parapet(shared, [...edges[i - 1][side], deck.line[i - 1][2]], [...edges[i][side], deck.line[i][2]], crossed(deck.id));
     }
   }
-  for (const lot of CITY_LOTS) { const color = lot.y === 36 ? COLORS.palace : COLORS.lot; prism(shared, lot.outline, FOUNDATION_Y, lot.y + lot.height, color, color); }
+  for (const lot of CITY_LOTS) { const color = lot.y === 36 ? COLORS.palace : COLORS.lot; prism(masses, lot.outline, FOUNDATION_Y, lot.y + lot.height, color, color); }
   for (const t of CITY_TOWERS) {
     const square: readonly PlanPoint[] = [[t.x - t.half, t.z - t.half], [t.x + t.half, t.z - t.half], [t.x + t.half, t.z + t.half], [t.x - t.half, t.z + t.half]];
-    prism(shared, square, t.base - 1, t.shaft, COLORS.white, COLORS.white);
-    walls(shared, square, t.shaft, square.map(() => [t.x, t.z] as const), t.top, COLORS.spire);
+    prism(masses, square, t.base - 1, t.shaft, COLORS.white, COLORS.white);
+    walls(masses, square, t.shaft, square.map(() => [t.x, t.z] as const), t.top, COLORS.spire);
   }
-  gate(shared);
+  gate(shared, masses);
   for (const square of CITY_SQUARES) cap(paint, square.outline, square.y + .02, COLORS.street);
   for (const street of CITY_STREETS) ribbon(paint, street.line.map(([x, z]) => [x, z, street.y + .02] as const), street.half, COLORS.street);
   for (const m of CITY_MARKERS) prism(markers, circle(m.x, m.z, .35, 8), m.y, m.y + 3.2, COLORS[m.kind], COLORS[m.kind]);
