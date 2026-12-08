@@ -27,6 +27,8 @@ pick this up cold. The repo is the source of truth; this file is the map.
 - Pier decks are laid with boards and stand on piles. Stage hosts turn towards a player within 6 m.
 - The 3D stages' piers and towers meet the sea in foam: `createFootingMap` in `shoreMap.ts`, from the `footings` of `speedWorld.ts`.
 - The 3D stages' guards breathe, and flail when hit (`speedGuards.ts` poses them from the run's own clock).
+- The distant ridges are unlit silhouettes without fog, and run down into the sea at both ends. The sea runs on behind them; the map
+  baker cuts it back.
 - 白石台麻館 is on the maps and can be tracked (`REGION_MAP_PLACES`, `REGION_TARGETS`). It counts for no record.
 - The atlas was re-baked. The parlor's signs use a subset of Noto Serif TC Black (`public/fonts/rondo-sign-serif-900.woff2`).
 

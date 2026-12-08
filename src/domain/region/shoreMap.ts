@@ -1,4 +1,5 @@
-import { isLand } from '../city/cityPlan';
+import { CITY_BOUNDS, isLand } from '../city/cityPlan';
+import { MEADOW_BOUNDS } from './meadow';
 
 /** Metres from land at which a shore map reads 255. */
 export const SHORE_REACH = 32;
@@ -32,7 +33,9 @@ export function createFootingMap(footings: readonly Footing[]): ShoreMap {
 /** Distance from the region's coast, one cell per metre: field, quays and breakwaters. */
 export function createShoreMap(): ShoreMap {
   const minX = -200, minZ = -300, width = 170, height = 720, distance = new Float32Array(width * height);
-  for (let z = 0; z < height; z++) for (let x = 0; x < width; x++) distance[z * width + x] = isLand(minX + x + .5, minZ + z + .5) ? 0 : SHORE_REACH;
+  // The ground is drawn no further than these.
+  const drawn = (x: number, z: number) => z > MEADOW_BOUNDS.minZ && z < CITY_BOUNDS.maxZ && isLand(x, z);
+  for (let z = 0; z < height; z++) for (let x = 0; x < width; x++) distance[z * width + x] = drawn(minX + x + .5, minZ + z + .5) ? 0 : SHORE_REACH;
   // Two sweeps of a chamfer transform.
   const relax = (x: number, z: number, dx: number, dz: number) => {
     if (x + dx < 0 || x + dx >= width || z + dz < 0 || z + dz >= height) return;
@@ -40,5 +43,8 @@ export function createShoreMap(): ShoreMap {
   };
   for (let z = 0; z < height; z++) for (let x = 0; x < width; x++) { relax(x, z, -1, 0); relax(x, z, -1, -1); relax(x, z, 0, -1); relax(x, z, 1, -1); }
   for (let z = height - 1; z >= 0; z--) for (let x = width - 1; x >= 0; x--) { relax(x, z, 1, 0); relax(x, z, 1, 1); relax(x, z, 0, 1); relax(x, z, -1, 1); }
+  // The sea beyond the map repeats its edge, so the edge is open water.
+  for (let x = 0; x < width; x++) distance[x] = distance[(height - 1) * width + x] = SHORE_REACH;
+  for (let z = 0; z < height; z++) distance[z * width] = distance[z * width + width - 1] = SHORE_REACH;
   return { data: Uint8Array.from(distance, value => value / SHORE_REACH * 255), width, height, area: [minX, minZ, width, height] };
 }

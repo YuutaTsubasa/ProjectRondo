@@ -10,6 +10,8 @@ it('measures the distance to quays, breakwaters and the field coast', () => {
   // The quay wall stands at x = -46, so this is ten metres out.
   expect(at(-56, 90)).toBeGreaterThan(8.5); expect(at(-56, 90)).toBeLessThan(11);
   expect(at(-195, -150)).toBe(SHORE_REACH);
+  // The sea repeats the map's edge beyond it.
+  expect(at(-30.5, 100)).toBe(SHORE_REACH); expect(at(-60, -299.5)).toBe(SHORE_REACH); expect(at(-60, 419.5)).toBe(SHORE_REACH);
 });
 
 it('measures the distance to turned piers, and is open water at its edge', () => {
