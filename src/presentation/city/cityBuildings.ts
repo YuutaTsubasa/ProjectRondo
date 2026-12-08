@@ -18,7 +18,7 @@ export function offsetOutline(outline: readonly PlanPoint[], by: number): PlanPo
 }
 
 /** An arched window (or a door, from the ground) standing just proud of a wall. `n` is the wall's outward normal. */
-function opening(into: CityFinish, x: number, y: number, z: number, n: PlanPoint, width: number, height: number, glass: Rgb = GLASS): void {
+export function opening(into: CityFinish, x: number, y: number, z: number, n: PlanPoint, width: number, height: number, glass: Rgb = GLASS): void {
   const at = (u: number, v: number, out: number): P3 => [x - n[1] * u + n[0] * out, y + v, z + n[0] * u + n[1] * out], facing: P3 = [n[0], 0, n[1]];
   const outline = (w: number, h: number) => { const r = w / 2; return [[-r, 0], [r, 0], ...Array.from({ length: 7 }, (_, i) => [Math.cos(i / 6 * Math.PI) * r, h - r + Math.sin(i / 6 * Math.PI) * r])] as const; };
   const fill = (shape: ReturnType<typeof outline>, out: number, lift: number, color: Rgb) => { for (let i = 1; i < shape.length - 1; i++) { const [a, b, c] = [shape[0], shape[i], shape[i + 1]].map(p => at(p[0], p[1] + lift, out)); quad(into.plain, a, b, c, c, facing, color); } };

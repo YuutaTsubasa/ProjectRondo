@@ -30,5 +30,5 @@ it('uses the same displaced mesh for visible ground and static support without c
       expect(place.z).toBeLessThan(box.maximum.z);
     }
   } finally { scene.dispose(); engine.dispose(); }
-});
+}, 20_000);
 

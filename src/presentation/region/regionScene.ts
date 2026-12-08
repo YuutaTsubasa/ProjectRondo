@@ -98,7 +98,8 @@ export async function createRegionScene(
       crystals: createCrystals(scene, []),
       initialYaw: arrivalYaw,
       interact: true,
-      cameraFraming: { distance: 7.5, height: 1.8, initialPitch: -.035 },
+      // Depth precision falls with the near plane: any closer and distant streets flicker. The camera keeps .3 m off walls.
+      cameraFraming: { distance: 7.5, height: 1.8, initialPitch: -.035, nearPlane: .15 },
       descentFollow: false,
     });
     parts.rig = rig;

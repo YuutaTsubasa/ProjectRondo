@@ -223,7 +223,7 @@ export function createFollowCamera(
   groundHeight: GroundHeight,
   descentFollow: boolean,
   initialYaw = 0,
-  framing: Partial<Pick<FollowCameraConfig, 'distance' | 'height' | 'aimHeight' | 'initialPitch'>> = {},
+  framing: Partial<Pick<FollowCameraConfig, 'distance' | 'height' | 'aimHeight' | 'initialPitch' | 'nearPlane'>> = {},
 ): FollowCamera {
   const config: FollowCameraConfig = { ...DEFAULT_CAMERA_CONFIG, ...framing, descentFollow };
   // Tune live from the console, e.g. `cameraConfig.aimHeight = 0.1`. Changes apply next frame.

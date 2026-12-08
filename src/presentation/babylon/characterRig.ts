@@ -32,7 +32,7 @@ export interface CharacterRigOptions {
   /** Initial heading around the player; existing levels retain zero. */
   readonly initialYaw?: number;
     readonly interact?: boolean;
-  readonly cameraFraming?: Partial<Pick<FollowCameraConfig, 'distance' | 'height' | 'aimHeight' | 'initialPitch'>>;
+  readonly cameraFraming?: Partial<Pick<FollowCameraConfig, 'distance' | 'height' | 'aimHeight' | 'initialPitch' | 'nearPlane'>>;
 }
 
 export interface CharacterRig {

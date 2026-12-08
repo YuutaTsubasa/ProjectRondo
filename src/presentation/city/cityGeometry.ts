@@ -65,10 +65,11 @@ function deckEdges(line: readonly (DeckPoint | PlanPoint)[], half: number): { le
     return { left: [x + nx * mitre, z + nz * mitre], right: [x - nx * mitre, z - nz * mitre] };
   });
 }
-function ribbon(into: Triangles, line: readonly DeckPoint[], half: number, color: Rgb): void {
+/** `from` and `to` pick points of the line, so a part keeps the whole line's mitres. */
+function ribbon(into: Triangles, line: readonly DeckPoint[], half: number, color: Rgb, lift = 0, from = 0, to = line.length - 1): void {
   const edges = deckEdges(line, half);
-  for (let i = 1; i < line.length; i++) {
-    const a = edges[i - 1], b = edges[i], ay = line[i - 1][2], by = line[i][2];
+  for (let i = from + 1; i <= to; i++) {
+    const a = edges[i - 1], b = edges[i], ay = line[i - 1][2] + lift, by = line[i][2] + lift;
     quad(into, [a.left[0], ay, a.left[1]], [b.left[0], by, b.left[1]], [b.right[0], by, b.right[1]], [a.right[0], ay, a.right[1]], [0, 1, 0], color);
   }
 }
@@ -89,9 +90,9 @@ function skirts(into: Triangles, line: readonly DeckPoint[], half: number, botto
 const RISER = .17;
 export const shade = ([r, g, b]: Rgb, by: number): Rgb => [r * by, g * by, b * by];
 /** Visible treads straddle the smooth collision slope by half a riser. */
-function treads(into: Triangles, line: readonly DeckPoint[], half: number): void {
+function treads(into: Triangles, line: readonly DeckPoint[], half: number, from: number, to: number): void {
   const edges = deckEdges(line, half);
-  for (let i = 1; i < line.length; i++) {
+  for (let i = from + 1; i <= to; i++) {
     const a = edges[i - 1], b = edges[i], ay = line[i - 1][2], by = line[i][2], count = Math.max(1, Math.round(Math.abs(by - ay) / RISER)), rise = (by - ay) / count;
     const at = (side: 'left' | 'right', t: number, y: number): P3 => [a[side][0] + (b[side][0] - a[side][0]) * t, y, a[side][1] + (b[side][1] - a[side][1]) * t];
     for (let step = 0; step < count; step++) {
@@ -102,36 +103,44 @@ function treads(into: Triangles, line: readonly DeckPoint[], half: number): void
   }
 }
 
-const PARAPET_HEIGHT = 1, PARAPET_HALF = .2, PARAPET_PIECE = 1.5;
-const RAIL_HALF = .05;
+const PARAPET_HEIGHT = 1, PARAPET_HALF = .2, PARAPET_PIECE = .25;
+const RAIL_HALF = .05, RAIL_POSTS = 1.5;
 /** A see-through railing: a thin top bar on posts. */
 function railing(into: Triangles, [from, to]: readonly DeckPoint[]): void {
   ribbon(into, [from, to], RAIL_HALF, COLORS.parapet); skirts(into, [from, to], RAIL_HALF, y => y - .1, COLORS.parapet);
-  const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / PARAPET_PIECE));
+  const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / RAIL_POSTS));
   for (let i = 0; i <= count; i++) {
     const at = (k: 0 | 1 | 2) => from[k] + (to[k] - from[k]) * i / count;
     prism(into, circle(at(0), at(1), .07, 4), at(2) - PARAPET_HEIGHT, at(2), COLORS.parapet, COLORS.parapet);
   }
 }
 type Crossing = (x: number, z: number, y: number) => boolean;
-/** A low wall along a line, left open wherever another walkable surface continues across it. With `rail`, that is what is drawn. */
-function parapet(into: Triangles, from: DeckPoint, to: DeckPoint, open: Crossing, rail?: Triangles): void {
-  const count = Math.max(1, Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / PARAPET_PIECE));
+/** How far two walls must run past the corner at `b` for their outer edges to meet. */
+function cornerReach(a: PlanPoint | DeckPoint | undefined, b: PlanPoint | DeckPoint, c: PlanPoint | DeckPoint | undefined): number {
+  if (!a || !c) return 0;
+  const turn = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return Math.min(PARAPET_HALF * 2, PARAPET_HALF * Math.abs(Math.tan(turn / 2)));
+}
+/** A low wall along a line, left open wherever another walkable surface continues across it. `reach` runs it past the ends of the line. With `rail`, that is what is drawn. */
+function parapet(into: Triangles, from: DeckPoint, to: DeckPoint, open: Crossing, reach: readonly [number, number], rail?: Triangles): void {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]), count = Math.max(1, Math.round(length / PARAPET_PIECE));
   const at = (t: number): DeckPoint => [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
   const closed = Array.from({ length: count }, (_, i) => ![0, .5, 1].some(part => open(...at((i + part) / count))));
   for (let start = 0; start < count; start++) {
     if (!closed[start]) continue;
     let end = start;
     while (closed[end]) end++;
-    const line = [at(start / count), at(end / count)].map(([x, z, y]): DeckPoint => [x, z, y + PARAPET_HEIGHT]);
+    // A stub between two openings is no wall.
+    if (start > 0 && end < count && end - start < 4) { start = end; continue; }
+    const line = [at(start ? start / count : -reach[0] / length), at(end < count ? end / count : 1 + reach[1] / length)].map(([x, z, y]): DeckPoint => [x, z, y + PARAPET_HEIGHT]);
     if (rail) railing(rail, line);
     ribbon(into, line, PARAPET_HALF, COLORS.parapet); skirts(into, line, PARAPET_HALF, y => y - PARAPET_HEIGHT - .3, COLORS.parapet);
     start = end;
   }
 }
-/** Crossings for the parapet of surface `self`: level decks, and terraces that rise past it. */
+/** Crossings for the parapet of surface `self`: level decks, and terraces that rise past it. It runs on into the parapet of a deck that has one. */
 const crossed = (self: string): Crossing => (x, z, y) =>
-  CITY_DECKS.some(d => { const deck = d.id === self ? null : deckHeight(d, x, z, .4); return deck !== null && Math.abs(deck - y) < 1.2; })
+  CITY_DECKS.some(d => { const deck = d.id === self ? null : deckHeight(d, x, z, d.parapet ? -PARAPET_HALF : .05); return deck !== null && Math.abs(deck - y) < 1.2; })
   || CITY_TERRACES.some(t => t.id !== self && t.y >= y - 1.2 && insideOutline(x, z, t.outline));
 
 const ARCH = { depth: 1.6, span: 15, pier: 3.4, segments: 10 } as const;
@@ -157,6 +166,8 @@ function arches(into: Triangles, deck: CityDeck): void {
   }
 }
 
+/** Streets lie this far above their terrace. */
+const PAINT_LIFT = .02;
 const TERRAIN_CELL = 2.5;
 function terrain(minX: number, maxX: number, minZ: number, maxZ: number): Triangles {
   const into = triangles(), columns = Math.ceil((maxX - minX) / TERRAIN_CELL), rows = Math.ceil((maxZ - minZ) / TERRAIN_CELL);
@@ -173,6 +184,8 @@ function terrain(minX: number, maxX: number, minZ: number, maxZ: number): Triang
 function gate(into: Triangles, arch: Triangles): void {
   const lintel: readonly PlanPoint[] = [[-5.5, -44.5], [5.5, -44.5], [5.5, -41.5], [-5.5, -41.5]];
   prism(arch, lintel, 7, 10, COLORS.white, COLORS.white);
+  // Stone inside the gate model's piers, which are not closed all round.
+  for (const x of [-6.05, 6.05]) prism(into, [[x - 1.45, -45.3], [x + 1.45, -45.3], [x + 1.45, -40.7], [x - 1.45, -40.7]], -1, 9, COLORS.wall, COLORS.wall);
   quad(arch, [-5.5, 7, -44.5], [5.5, 7, -44.5], [5.5, 7, -41.5], [-5.5, 7, -41.5], [0, -1, 0], COLORS.white);
   for (const [from, to] of [[-62, -8], [8, 50]]) prism(into, [[from, -44], [to, -44], [to, -42], [from, -42]], -1, 6, COLORS.white, COLORS.white);
 }
@@ -193,21 +206,29 @@ export function buildCityGeometry(withField = true, dressed = false): CityGeomet
   for (const terrace of CITY_TERRACES) {
     prism(shared, terrace.outline, FOUNDATION_Y, terrace.y, PAVING[terrace.y], COLORS.wall);
     if (terrace.parapet) terrace.outline.forEach(([x, z], i) => {
-      const [nx, nz] = terrace.outline[(i + 1) % terrace.outline.length];
+      const o = terrace.outline, at = (k: number) => o[(i + k + o.length) % o.length], [nx, nz] = at(1);
       const rail = terrace.parapet === 'rail';
-      parapet(rail ? slopes : shared, [x, z, terrace.y], [nx, nz, terrace.y], crossed(terrace.id), rail ? steps : undefined);
+      parapet(rail ? slopes : shared, [x, z, terrace.y], [nx, nz, terrace.y], crossed(terrace.id), [cornerReach(at(-1), at(0), at(1)), cornerReach(at(0), at(1), at(2))], rail ? steps : undefined);
     });
   }
   for (const deck of CITY_DECKS) {
     const pier = deck.id.startsWith('pier');
-    if (deck.steps) { treads(steps, deck.line, deck.half); ribbon(slopes, deck.line, deck.half, COLORS.steps); }
-    else ribbon(shared, deck.line, deck.half, pier ? COLORS.wood : COLORS.street);
-    skirts(shared, deck.line, deck.half, deck.kind === 'solid' ? () => FOUNDATION_Y : y => y - (pier ? .6 : ARCH.depth), pier ? COLORS.wood : COLORS.wall);
+    // A deck's level ends lie on the terraces they meet. Drawn in that plane they would flicker, so the whole deck is drawn a little higher and its ends are laid on top like a street.
+    const last = deck.line.length - 1;
+    let head = 0, tail = last;
+    while (head < last && deck.line[head + 1][2] === deck.line[0][2]) head++;
+    while (tail > head && deck.line[tail - 1][2] === deck.line[last][2]) tail--;
+    const color = pier ? COLORS.wood : COLORS.street, side = pier ? COLORS.wood : COLORS.wall, lift = pier ? .04 : PAINT_LIFT;
+    const drawn = deck.line.map(([x, z, y]): DeckPoint => [x, z, y + lift]), bottom = deck.kind === 'solid' ? () => FOUNDATION_Y : (y: number) => y - (pier ? .6 : ARCH.depth);
+    ribbon(slopes, deck.line, deck.half, color);
+    if (deck.steps) treads(steps, drawn, deck.half, head, tail); else ribbon(steps, drawn, deck.half, color, 0, head, tail);
+    for (const [from, to] of [[0, head], [tail, last]]) ribbon(pier ? steps : paint, drawn, deck.half, color, 0, from, to);
+    skirts(slopes, deck.line, deck.half, bottom, side); skirts(steps, drawn, deck.half, bottom, side);
     if (deck.id === 'aqueduct') arches(shared, deck);
     if (deck.parapet) {
       const edges = deckEdges(deck.line, deck.half - PARAPET_HALF);
       for (const side of ['left', 'right'] as const) for (let i = 1; i < edges.length; i++)
-        parapet(shared, [...edges[i - 1][side], deck.line[i - 1][2]], [...edges[i][side], deck.line[i][2]], crossed(deck.id));
+        parapet(shared, [...edges[i - 1][side], deck.line[i - 1][2]], [...edges[i][side], deck.line[i][2]], crossed(deck.id), [cornerReach(edges[i - 2]?.[side], edges[i - 1][side], edges[i][side]), cornerReach(edges[i - 1][side], edges[i][side], edges[i + 1]?.[side])]);
     }
   }
   for (const lot of CITY_LOTS) { const color = lot.y === 36 ? COLORS.palace : COLORS.lot; prism(masses, lot.outline, FOUNDATION_Y, lot.y + lot.height, color, color); }
@@ -217,8 +238,8 @@ export function buildCityGeometry(withField = true, dressed = false): CityGeomet
     walls(masses, square, t.shaft, square.map(() => [t.x, t.z] as const), t.top, COLORS.spire);
   }
   gate(shared, masses);
-  for (const square of CITY_SQUARES) cap(paint, square.outline, square.y + .02, COLORS.street);
-  for (const street of CITY_STREETS) ribbon(paint, street.line.map(([x, z]) => [x, z, street.y + .02] as const), street.half, COLORS.street);
+  for (const square of CITY_SQUARES) cap(paint, square.outline, square.y + PAINT_LIFT, COLORS.street);
+  for (const street of CITY_STREETS) ribbon(paint, street.line.map(([x, z]) => [x, z, street.y] as const), street.half, COLORS.street, PAINT_LIFT);
   for (const m of CITY_MARKERS) prism(markers, circle(m.x, m.z, .35, 8), m.y, m.y + 3.2, COLORS[m.kind], COLORS[m.kind]);
   const city = terrain(-112.5, CITY_BOUNDS.maxX + 10, FIELD_EDGE_Z, CITY_BOUNDS.maxZ + 10);
   const field = withField ? [terrain(MEADOW_BOUNDS.minX, CITY_BOUNDS.maxX + 10, -200, FIELD_EDGE_Z)] : [];
