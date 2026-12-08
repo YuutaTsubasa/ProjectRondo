@@ -1,0 +1,41 @@
+import { CITY_DECKS, CITY_LOTS, CITY_MARKERS, CITY_STREETS, CITY_TERRACES, circle, deckHeight, insideOutline, type PlanPoint } from '../../domain/city/cityPlan';
+
+const terraceAt = (x: number, z: number) => Math.max(-Infinity, ...CITY_TERRACES.filter(t => insideOutline(x, z, t.outline)).map(t => t.y));
+/** Whether something `room` metres in radius can stand here: level ground, no building, slope or stage host. */
+export function isClear(x: number, z: number, room: number): boolean {
+  const y = terraceAt(x, z);
+  return y > -Infinity && [[x, z] as const, ...circle(x, z, room, 8)].every(([px, pz]) => terraceAt(px, pz) === y && !CITY_LOTS.some(lot => insideOutline(px, pz, lot.outline)) && !CITY_DECKS.some(deck => deckHeight(deck, px, pz) !== null))
+    && CITY_MARKERS.every(m => Math.hypot(m.x - x, m.z - z) > room + 2.5);
+}
+const onStreet = (x: number, z: number) => CITY_STREETS.some(({ line, half }) => line.some(([bx, bz], i) => {
+  if (!i) return false;
+  const [ax, az] = line[i - 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(x - ax - dx * t, z - az - dz * t) < half;
+}));
+/** Places every `every` metres along both sides of a street, `out` metres from its edge, wherever there is room. */
+export function streetside({ line, half }: (typeof CITY_STREETS)[number], first: number, every: number, out: number, room: number): PlanPoint[] {
+  const places: PlanPoint[] = [];
+  let next = first, side = 1;
+  for (let i = 1, start = 0; i < line.length; i++) {
+    const [ax, az] = line[i - 1], [bx, bz] = line[i], length = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / length, dz = (bz - az) / length;
+    for (; next < start + length; next += every, side = -side) for (const way of [side, -side]) {
+      const s = next - start, x = ax + dx * s - dz * way * (half + out), z = az + dz * s + dx * way * (half + out);
+      if (isClear(x, z, room) && !onStreet(x, z)) { places.push([x, z]); break; }
+    }
+    start += length;
+  }
+  return places;
+}
+/** The streets beyond South Street and Tower Square, whose furniture is placed by hand. */
+const OUTER = [CITY_STREETS[2], ...CITY_STREETS.slice(4)];
+export const STREET_LAMPS: readonly PlanPoint[] = OUTER.flatMap(street => streetside(street, 8, 18, .5, .35));
+export const STREET_TREES: readonly PlanPoint[] = CITY_STREETS.slice(4).flatMap(street => streetside(street, 17, 18, 2, 1.35));
+/** Café tables with a parasol. */
+export const CAFES: readonly PlanPoint[] = [[-19.5, 25.5], [-22.3, 28.6], [-18.6, 29.6], [7.5, 33], [10.8, 35.6], [94, 107], [97.5, 110.5], [69, 131], [66, 128]];
+export const FOUNTAIN: PlanPoint = [82, 120];
+/** Crates and barrels on the quay, between the road and the water. */
+export const CARGO: readonly PlanPoint[] = [[-44.9, 57], [-44.9, 78], [-44.9, 95], [-44.9, 116]];
+/** Mooring posts along the quay's edge. */
+export const BOLLARDS: readonly PlanPoint[] = Array.from({ length: 13 }, (_, i): PlanPoint => [-45.5, 54 + i * 5.6]).filter(([x, z]) => isClear(x, z, .3) && CARGO.every(c => Math.abs(c[1] - z) > 2.2));
+/** Where pigeons gather. */
+export const PIGEONS: readonly PlanPoint[] = [[-5, 42], [-19, 51], [82, 111], [-45, 28]];

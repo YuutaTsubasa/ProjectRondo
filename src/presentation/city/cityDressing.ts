@@ -12,13 +12,14 @@ import { MAIN_SHAFT_TOP, createFinish, linear, opening, type CityFinish } from '
 import { createFinishMeshes } from './cityWorld';
 import { face, prism, quad, signedArea, triangles, walls, type P3, type Rgb } from './cityGeometry';
 import { loadTownModel, type TownModel } from './townModels';
+import { BOLLARDS, CAFES, CARGO, FOUNTAIN, STREET_LAMPS, STREET_TREES } from './cityPlaces';
 
-const C = Object.fromEntries(Object.entries({ stone: '#d9cfbd', iron: '#39434c', glass: '#ffe9b8', wood: '#7d5f42', plank: '#9a7a56', blue: '#2f5f9e', white: '#ece5d7', gold: '#c39c4e', soil: '#4b3c2c', citrus: '#e59a2f', apple: '#b8402f', leaf: '#5f7d3c', sail: '#f4efe2', hull: '#5b4330' }).map(([name, hex]) => [name, linear(hex)])) as Record<'stone' | 'iron' | 'glass' | 'wood' | 'plank' | 'blue' | 'white' | 'gold' | 'soil' | 'citrus' | 'apple' | 'leaf' | 'sail' | 'hull', Rgb>;
+const C = Object.fromEntries(Object.entries({ stone: '#d9cfbd', iron: '#39434c', glass: '#ffe9b8', wood: '#7d5f42', plank: '#9a7a56', blue: '#2f5f9e', white: '#ece5d7', gold: '#c39c4e', soil: '#4b3c2c', citrus: '#e59a2f', apple: '#b8402f', leaf: '#5f7d3c', sail: '#f4efe2', hull: '#5b4330', water: '#8fc3d6' }).map(([name, hex]) => [name, linear(hex)])) as Record<'stone' | 'iron' | 'glass' | 'wood' | 'plank' | 'blue' | 'white' | 'gold' | 'soil' | 'citrus' | 'apple' | 'leaf' | 'sail' | 'hull' | 'water', Rgb>;
 
 /** Places in X/Z. Everything stands clear of the walking routes. */
-const LAMPS: readonly PlanPoint[] = [[6.5, -50], [-6.5, -50], [4.6, -31], [-7, -31], [3, -8], [-8.2, -12], [-3.2, 27], [-14.2, 28], [1.6, 41], [-24.5, 43], [-2, 66], [-17, 69]];
+const LAMPS: readonly PlanPoint[] = [[6.5, -50], [-6.5, -50], [4.6, -31], [-7, -31], [3, -8], [-8.2, -12], [-3.2, 27], [-14.2, 28], [1.6, 41], [-24.5, 43], [-2, 66], [-17, 69], ...STREET_LAMPS];
 const CYPRESSES: readonly PlanPoint[] = [[12, -47], [-12, -47], [18, -47], [-18, -47], [26, -47], [-26, -47], [5.8, -24], [-8, -24], [-.5, 31], [-15.5, 33]];
-const TREES: readonly PlanPoint[] = [[.8, 61], [-17.5, 63.5], [-21, 38.5], [2, 37.5]];
+const TREES: readonly PlanPoint[] = [[.8, 61], [-17.5, 63.5], [-21, 38.5], [2, 37.5], ...STREET_TREES];
 const STALLS: readonly (readonly [x: number, z: number, yaw: number, awning: Rgb])[] = [[5.6, -16, -Math.PI / 2, C.blue], [5.2, -11.5, -Math.PI / 2, C.gold], [-10.6, -20, Math.PI / 2, C.blue], [-19.5, 44, 2.2, C.blue]];
 const BENCHES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-3.2, 64.2, Math.PI], [-25, 55.5, Math.PI / 2], [-14.5, 22.5, Math.PI / 2]];
 /** Strings of pennants over South Street: from, to and height. */
@@ -102,6 +103,26 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     block(0, .42, 0, 2.1, .08, .55, C.plank); block(0, .62, -.25, 2.1, .34, .06, C.plank);
     body(x, z, 2.1, .6, .6, yaw);
   }
+  CAFES.forEach(([x, z], i) => {
+    const y = ground(x, z), cloth = [C.blue, C.gold][i % 2], top = circle(x, z, .05, 8), rim = circle(x, z, 1.45, 8);
+    post(x, z, .3, y, y + .06, C.iron); post(x, z, .04, y, y + 2.75, C.wood); post(x, z, .48, y + .7, y + .75, C.white, 12);
+    rim.forEach((p, k) => { const q = rim[(k + 1) % 8], color = k % 2 ? C.white : cloth, out3: P3 = [p[0] + q[0] - 2 * x, 1, p[1] + q[1] - 2 * z]; quad(out, [p[0], y + 2.25, p[1]], [q[0], y + 2.25, q[1]], [top[(k + 1) % 8][0], y + 2.7, top[(k + 1) % 8][1]], [top[k][0], y + 2.7, top[k][1]], out3, color); quad(out, [p[0], y + 2.25, p[1]], [q[0], y + 2.25, q[1]], [q[0], y + 2.07, q[1]], [p[0], y + 2.07, p[1]], out3, color); });
+    for (let k = 0; k < 3; k++) {
+      const a = i * .8 + k * Math.PI * 2 / 3, { block } = frame(x + Math.sin(a) * .95, y, z + Math.cos(a) * .95, a + Math.PI);
+      for (const [u, v] of [[-.17, -.17], [.17, -.17], [-.17, .17], [.17, .17]]) block(u, 0, v, .04, .44, .04, C.iron);
+      block(0, .44, 0, .42, .05, .42, C.plank); block(0, .49, -.19, .42, .42, .04, C.plank);
+    }
+    body(x, z, 1, .8, 1);
+  });
+  CARGO.forEach(([x, z], i) => {
+    const y = ground(x, z), barrel = (bx: number, bz: number) => { post(bx, bz, .3, y, y + .85, C.wood, 10); for (const h of [.12, .4, .68]) post(bx, bz, .33, y + h, y + h + .07, C.iron, 10); };
+    const crate = (u: number, h: number, v: number, size: number, yaw: number) => { const { block } = frame(x + u, y + h, z + v, yaw); block(0, 0, 0, size, size, size, C.plank); for (const e of [0, size - .08]) block(0, e, 0, size + .05, .08, size + .05, C.wood); };
+    crate(0, 0, -.6, .9, .1 + i); crate(-.05, 0, .45, .8, .5 * i); crate(0, .9, -.55, .6, .4 + i);
+    barrel(x + .05, z + 1.35); barrel(x - .4, z - 1.5);
+    body(x, z, 1.1, 1.4, 3.2);
+  });
+  for (const [x, z] of BOLLARDS) { const y = ground(x, z); post(x, z, .16, y, y + .5, C.iron); post(x, z, .23, y + .5, y + .62, C.iron); body(x, z, .4, .6, .4); }
+  const water = createFountain(scene, post, body, ground(...FOUNTAIN));
   for (const [[ax, az], [bx, bz], y] of BUNTING) {
     const count = 26, p = (t: number): P3 => [ax + (bx - ax) * t, y - Math.sin(t * Math.PI) * 1.1, az + (bz - az) * t];
     for (let i = 0; i < count; i++) {
@@ -118,9 +139,26 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
       quad(out, [x - w, top, d], [x + w, top, d], [x + w, low, d], [x - w, low, d], [0, 0, side], color); face(out, [x - w, low, d], [x + w, low, d], [x, low - w * .8, d], [0, 0, side], color);
     }
   }
-  const props = [...createFinishMeshes(scene, 'city-props', finish), ...createFinishMeshes(scene, 'city-cores', cores, 100)];
+  const props = [...createFinishMeshes(scene, 'city-props', finish, 100), ...water, ...createFinishMeshes(scene, 'city-cores', cores, 100)];
   createBoats(scene); createGulls(scene);
   return { casters: [...models, ...props, ...foliage], receivers: [...all.flatMap(model => model.drawn), ...props] };
+}
+
+/** The fountain of the upper square. Its falling water is a ring of uneven threads, turned slowly. */
+function createFountain(scene: Scene, post: (x: number, z: number, radius: number, from: number, to: number, color: Rgb, sides?: number) => void, body: (x: number, z: number, width: number, height: number, depth: number, yaw?: number) => void, y: number): Mesh[] {
+  const [x, z] = FOUNTAIN, finish = createFinish();
+  post(x, z, 3.3, y, y + .18, C.stone, 24); post(x, z, 2.9, y, y + .62, C.white, 24); post(x, z, 2.55, y, y + .64, C.water, 24);
+  post(x, z, .55, y, y + .95, C.stone, 8); post(x, z, .28, y, y + 2.1, C.white, 12); post(x, z, 1.15, y + 1.95, y + 2.15, C.white, 20); post(x, z, 1, y + 1.95, y + 2.17, C.water, 20);
+  post(x, z, .16, y, y + 3, C.white, 10); post(x, z, .5, y + 2.9, y + 3.02, C.gold, 16);
+  for (const [count, from, to, inner, outer] of [[16, 3.02, 2.17, .5, .72], [30, 2.15, .64, 1.14, 1.5]] as const) for (let i = 0; i < count; i++) {
+    const a = i / count * Math.PI * 2, wide = .05 + i * 7 % 5 * .012, at = (t: number, side: number): P3 => { const r = inner + (outer - inner) * Math.sqrt(t), b = a + side * wide / r; return [Math.cos(b) * r, from + (to - from) * t, Math.sin(b) * r]; };
+    for (let k = 0; k < 4; k++) quad(finish.plain, at(k / 4, -1), at(k / 4, 1), at((k + 1) / 4, 1), at((k + 1) / 4, -1), [Math.cos(a), .2, Math.sin(a)], k % 2 ? C.water : C.sail);
+  }
+  const falls = createFinishMeshes(scene, 'city-fountain', finish);
+  for (const mesh of falls) { mesh.unfreezeWorldMatrix(); mesh.position.set(x, y, z); }
+  scene.onBeforeRenderObservable.add(() => { for (const mesh of falls) mesh.rotation.y += Math.min(.05, scene.getEngine().getDeltaTime() / 1000) * .9; });
+  body(x, z, 5.4, 1.2, 2.4); body(x, z, 2.4, 1.2, 5.4); body(x, z, 5.4, 1.2, 2.4, Math.PI / 4); body(x, z, 5.4, 1.2, 2.4, -Math.PI / 4);
+  return falls;
 }
 
 const CORE_STONE = linear('#ddd3c2'), END_GLASS = linear('#4d6478');

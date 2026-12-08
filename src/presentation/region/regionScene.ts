@@ -28,6 +28,7 @@ import { createHubAudio, type HubAudio } from '../audio/hubAudio';
 import { keepCameraClear } from '../city/cityCamera';
 import { createCityWorld } from '../city/cityWorld';
 import { createCityDressing } from '../city/cityDressing';
+import { createPigeons } from '../city/cityPigeons';
 import { createNearCasters } from '../babylon/nearCasters';
 import { applyClearDay } from '../babylon/clearDay';
 import { createParlorFrontage } from '../town/parlorFrontage';
@@ -110,6 +111,7 @@ export async function createRegionScene(
     rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters);
     const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes], 70);
     rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers);
+    createPigeons(scene, () => rig.player.capsulePosition());
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
     applyClearDay(scene, sun);

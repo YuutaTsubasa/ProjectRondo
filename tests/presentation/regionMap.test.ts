@@ -64,3 +64,12 @@ it('fits the complete captured city in the initial overview and restores it afte
 });
 
 it('shows exploration without a default quest',async()=>{const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:0,y:1.3,z:-35},onTrack:vi.fn(),onClose:vi.fn()}});try{flushSync();expect(document.querySelector('.chapter')?.textContent).toContain('自由探索白色王城');expect(document.querySelector('.quest')).toBeNull();expect(document.querySelector('[data-location-detail]')?.textContent).toContain('白塔廣場');}finally{await unmount(app);document.body.innerHTML='';}});
+
+it('lists the parlor as a place to track that counts for no record',async()=>{
+ const track=vi.fn();const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:0,y:1.3,z:-35},onTrack:track,onClose:vi.fn()}});
+ try{flushSync();document.querySelector<HTMLButtonElement>('[data-place="parlor"]')!.click();flushSync();
+ expect(document.querySelector('[data-location-detail]')?.textContent).toContain('店家');
+ expect(document.querySelector('[role=progressbar]')?.getAttribute('aria-valuemax')).toBe('15');
+ document.querySelector<HTMLButtonElement>('[aria-label="追蹤白石台麻館"]')!.click();expect(track).toHaveBeenCalledWith('parlor');
+ }finally{await unmount(app);document.body.innerHTML='';}
+});
