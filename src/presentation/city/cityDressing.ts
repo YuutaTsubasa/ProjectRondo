@@ -179,23 +179,33 @@ function createFountain(scene: Scene, post: (x: number, z: number, radius: numbe
   body(x, z, 5.4, 1.2, 2.4); body(x, z, 2.4, 1.2, 5.4); body(x, z, 5.4, 1.2, 2.4, Math.PI / 4); body(x, z, 5.4, 1.2, 2.4, -Math.PI / 4);
 }
 
+interface Placed { readonly model: TownModel; readonly house: AbstractMesh; readonly neighbours: [boolean, boolean] }
+/** Whether a house's plot, widened by `margin`, holds a point. */
+const covers = ({ model, house: { position, rotation, scaling } }: Placed, x: number, z: number, margin: number): boolean => {
+  const dx = x - position.x, dz = z - position.z, sin = Math.sin(rotation.y), cos = Math.cos(rotation.y);
+  return Math.abs(dx * cos - dz * sin) < model.width * scaling.x / 2 + margin && Math.abs(dx * sin + dz * cos) < model.depth * scaling.z / 2 + margin;
+};
 const CORE_STONE = linear('#ddd3c2'), END_GLASS = linear('#4d6478');
-/** How far a model's masonry core reaches: to its front in half depths, and up in heights. Open arcades stay clear. */
-const CORES: Record<string, readonly [front: number, top: number]> = { house: [.6, .66], shop: [.6, .66], townhouse: [.6, .72], 'harbour-house': [.42, .7], villa: [.4, .7], 'palace-wing': [.4, .6] };
+/**
+ * How far a model's masonry core reaches: to its front in half depths, and up in heights; then where the model's own foot ends, in half widths and half depths.
+ * Open arcades stay clear. The townhouse's reaches to just behind its door, over the slits in its front.
+ */
+const CORES: Record<string, readonly [front: number, top: number, footSide: number, footFront: number]> = { house: [.6, .66, .97, .95], shop: [.6, .66, 1, .98], townhouse: [.76, .72, .9, .94], 'harbour-house': [.42, .7, .97, .67], villa: [.4, .7, .97, .98], 'palace-wing': [.4, .6, .97, .96] };
 /**
  * Stone inside a house. The models' side walls stand back from their eaves, so a row of them would have slits between the houses:
  * on a side with a neighbour the core fills the whole plot. The townhouse's own side wall is broken, so its core covers that too, with windows.
  */
-function core(into: CityFinish, model: TownModel, house: AbstractMesh, neighbours: readonly [left: boolean, right: boolean]): void {
-  const kind = model.mesh.name.replace('town-model-', ''), [front, top] = CORES[kind], { x, y, z } = house.position, yaw = house.rotation.y, tall = house.scaling.y;
+function core(into: CityFinish, model: TownModel, house: AbstractMesh, neighbours: readonly [left: boolean, right: boolean], around: readonly Placed[] = []): void {
+  const kind = model.mesh.name.replace('town-model-', ''), [front, top, footSide, footFront] = CORES[kind], { x, y, z } = house.position, yaw = house.rotation.y, tall = house.scaling.y;
   const w = model.width * house.scaling.x / 2, d = model.depth * house.scaling.z / 2, broken = kind === 'townhouse';
   const at = (u: number, v: number): PlanPoint => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, z - Math.sin(yaw) * u + Math.cos(yaw) * v];
   const [l, r] = neighbours.map(next => w * (next ? 1 : broken ? .98 : .8));
   prism(into.wall, [at(-l, -d * .86), at(r, -d * .86), at(r, d * front), at(-l, d * front)], y - .5, y + tall * top, CORE_STONE, CORE_STONE);
+  // The models have no underside, and some stand out over a terrace wall.
+  prism(into.wall, [at(-w * footSide, -d * .86), at(w * footSide, -d * .86), at(w * footSide, d * footFront), at(-w * footSide, d * footFront)], y - .6, y - .01, CORE_STONE, CORE_STONE);
   if (broken) ([[-1, l, neighbours[0]], [1, r, neighbours[1]]] as const).forEach(([side, reach, next]) => {
-    // A strip beside the front, over the slit behind the corner pilaster.
-    prism(into.wall, [at(side * w * .8, d * front), at(side * reach, d * front), at(side * reach, d * .75), at(side * w * .8, d * .75)], y - .5, y + tall * top, CORE_STONE, CORE_STONE);
-    if (!next) for (const floor of [.13, .44]) { const [px, pz] = at(side * reach, d * .12); opening(into, px, y + tall * floor, pz, [Math.cos(yaw) * side, -Math.sin(yaw) * side], .85, 1.75, END_GLASS); }
+    const [px, pz] = at(side * reach, d * .12);
+    if (!next && !around.some(other => other.house !== house && covers(other, px, pz, .7))) for (const floor of [.13, .44]) { opening(into, px, y + tall * floor, pz, [Math.cos(yaw) * side, -Math.sin(yaw) * side], .85, 1.75, END_GLASS); }
   });
 }
 
@@ -228,19 +238,28 @@ function rowOfHouses(into: AbstractMesh[], cores: CityFinish, { outline, y }: Lo
     }
   }
 }
-/** Houses along every long side of a lot, run into each other at its corners. `inset` keeps a corner house's side wall behind its neighbour's windows. */
+/**
+ * Houses along every long side of a lot, run into each other at its corners. `inset` keeps a corner house's side wall behind its neighbour's windows;
+ * at a sharp corner that takes more room, as the neighbour's front cuts across behind it.
+ */
 function surround(into: AbstractMesh[], cores: CityFinish, { outline, y }: Lot, models: readonly TownModel[], height: number, inset = height * .18): void {
-  const turn = Math.sign(signedArea(outline));
+  const turn = Math.sign(signedArea(outline)), row: Placed[] = [];
   outline.forEach(([ax, az], i) => {
     const [bx, bz] = outline[(i + 1) % outline.length], length = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / length, dz = (bz - az) / length, nx = dz * turn, nz = -dx * turn;
-    const room = length - inset * 2, count = Math.round(room / (models[0].width * height));
+    const sharp = (other: PlanPoint, [x, z]: PlanPoint, way: 1 | -1) => {
+      const ox = other[0] - x, oz = other[1] - z, along = (ox * dx + oz * dz) * way, across = Math.abs(ox * dz - oz * dx);
+      return Math.max(inset, (models[0].depth * height - .5) * along / across + .8);
+    };
+    const fit = (ends: readonly [number, number]) => ({ start: ends[0], room: length - ends[0] - ends[1], count: Math.round((length - ends[0] - ends[1]) / (models[0].width * height)) });
+    const n = outline.length, wanted = fit([sharp(outline[(i + n - 1) % n], outline[i], 1), sharp(outline[(i + 2) % n], outline[(i + 1) % n], -1)]), { start, room, count } = wanted.count < 1 ? fit([inset, inset]) : wanted;
     if (count < 1) return;
     for (let k = 0; k < count; k++) {
-      const corner = k === 0 || k === count - 1, model = models[corner ? 0 : (i + k) % models.length], tall = height * (models.length > 1 && !corner ? .94 + (i + k * 3) % 4 * .03 : 1), s = inset + (k + .5) * room / count, back = model.depth * tall / 2 - .3;
+      const corner = k === 0 || k === count - 1, model = models[corner ? 0 : (i + k) % models.length], tall = height * (models.length > 1 && !corner ? .94 + (i + k * 3) % 4 * .03 : 1), s = start + (k + .5) * room / count, back = model.depth * tall / 2 - .3;
       const placed = model.place(ax + dx * s - nx * back, y, az + dz * s - nz * back, tall, Math.atan2(nx, nz), room / count / (model.width * tall));
-      into.push(placed); core(cores, model, placed, beside(k, count, turn));
+      into.push(placed); row.push({ model, house: placed, neighbours: beside(k, count, turn) });
     }
   });
+  for (const { model, house, neighbours } of row) core(cores, model, house, neighbours, row);
 }
 
 /** Sailing boats rocking at the piers and out at sea. */

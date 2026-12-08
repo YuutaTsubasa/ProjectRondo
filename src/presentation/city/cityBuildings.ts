@@ -72,7 +72,7 @@ export function buildCityBuildings(into: CityFinish): void {
   for (const lot of CITY_LOTS) {
     if (lot.y === 36) palace(into, lot);
     // The houses of a narrow lot stand back to back.
-    else if (Math.min(...lot.outline.map((p, i) => Math.hypot(p[0] - lot.outline[(i + 1) % lot.outline.length][0], p[1] - lot.outline[(i + 1) % lot.outline.length][1]))) > 8.5) roofOver(into.slate, offsetOutline(lot.outline, -4), lot.y + lot.height * .62, linear('#8db2d4'));
+    else if (Math.min(...lot.outline.map((p, i) => Math.hypot(p[0] - lot.outline[(i + 1) % lot.outline.length][0], p[1] - lot.outline[(i + 1) % lot.outline.length][1]))) > 8.5) roofOver(into.slate, offsetOutline(lot.outline, lot.y === 30 ? -6 : -4), lot.y + lot.height * .62, linear('#8db2d4'));
   }
   mainShaft(into);
 }
