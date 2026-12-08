@@ -30,10 +30,7 @@ export function applyClearDay(scene: Scene, sun: DirectionalLight): void {
   paint.fillStyle = fill; paint.fillRect(0, 0, 16, 512); gradient.update();
   sky.emissiveTexture?.dispose(); sky.emissiveTexture = gradient; sky.emissiveColor = Color3.Black(); gradient.level = 1.15;
 
-  // The sea under that sky: deep blue, with the sun on its ripples.
-  for (const material of scene.materials) if (material.name === 'town-sea-material') { const sea = material as StandardMaterial; sea.diffuseColor = new Color3(.03, .20, .36); sea.emissiveColor = new Color3(.01, .07, .14); sea.specularColor = new Color3(.9, .85, .7); sea.specularPower = 90; if (sea.bumpTexture) sea.bumpTexture.level = .8; }
-
-  const clouds = scene.getMaterialByName('cloudMat') as StandardMaterial, old = clouds.emissiveTexture, drawn = cloudTexture(scene);
+const clouds = scene.getMaterialByName('cloudMat') as StandardMaterial, old = clouds.emissiveTexture, drawn = cloudTexture(scene);
   clouds.emissiveTexture = clouds.opacityTexture = drawn;
   // createClouds drifts its own texture; follow it.
   scene.onBeforeRenderObservable.add(() => { drawn.uOffset = (old as Texture).uOffset; });

@@ -58,8 +58,8 @@ export function createFinishMeshes(scene: Scene, name: string, finish: CityFinis
 
 /** What each greybox colour becomes in the finished city. */
 const FINISH = new Map<string, readonly [keyof CityFinish, Rgb]>([
-  [COLORS.wall, 'wall', '#c9bda6'], [COLORS.rock, 'plain', '#8b8474'], [COLORS.street, 'paving', '#d2c6b0'], [COLORS.steps, 'paving', '#ddd2bd'], [shade(COLORS.steps, .9), 'paving', '#cfc3ad'],
-  [COLORS.white, 'wall', '#dad0bd'], [COLORS.parapet, 'wall', '#e2d9c8'], [COLORS.wood, 'plain', '#86684a'], ...Object.values(PAVING).map(color => [color, 'paving', '#b9ad98'] as const),
+  [COLORS.wall, 'wall', '#c9bda6'], [COLORS.rock, 'plain', '#8b8474'], [COLORS.street, 'paving', '#c2b6a0'], [COLORS.steps, 'paving', '#cec3ae'], [shade(COLORS.steps, .9), 'paving', '#c0b49e'],
+  [COLORS.white, 'wall', '#dad0bd'], [COLORS.parapet, 'wall', '#e2d9c8'], [COLORS.wood, 'plain', '#86684a'], ...Object.values(PAVING).map(color => [color, 'paving', '#a89c86'] as const),
 ].map(([color, kind, hex]) => [String(color), [kind, linear(hex as string)]] as const) as never);
 function dress(source: Triangles, into: CityFinish): void {
   for (let i = 0; i < source.positions.length / 9; i++) {

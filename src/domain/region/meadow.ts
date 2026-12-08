@@ -13,7 +13,9 @@ function relief(x: number, z: number): number {
   const roll = .6 * Math.sin(east * .045 + z * .022) * Math.sin(z * .05);
   const shore = 2 * smooth((east - 38) / 40) + 5 * smooth((east - 76) / 9);
   const rim = 12 * smooth((x - 116) / 14) + 13 * smooth((-z - 274) / 16);
-  return (inland + roll - shore + rim) * smooth((FIELD_EDGE_Z - z) / 24);
+  // At the city edge the ground is level, and its coast falls away exactly as the city's does.
+  const inside = smooth((FIELD_EDGE_Z - z) / 24);
+  return (inland + roll - shore + rim) * inside - 8 * smooth((east - 66) / 16) * (1 - inside);
 }
 /** Ground height, level at the city edge and flattened around each site. */
 export function meadowHeight(x: number, z: number): number {

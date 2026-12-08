@@ -69,6 +69,8 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     const sound = createSpeedAudio(), music = sound.prepare();
     // A failed download is reported at the readiness wait below.
     owned.push(sound); music.catch(() => {});
+    // As in the region: clears the stripes the shared bias leaves on stone.
+    shadows.generator.bias = .002; shadows.generator.normalBias = .01;
     shadows.receive(...world.receivers);
     const middle = stage.at(stage.length / 2), sea = createTownSea(scene);
     sea.position.set(middle.x, -8, middle.z); sea.scaling.set(3, 1, 3);

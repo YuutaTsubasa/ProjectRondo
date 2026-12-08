@@ -4,6 +4,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { createRegionTerrain } from '../../src/presentation/region/regionTerrain';
+import { FOUNDATION_Y } from '../../src/domain/city/cityPlan';
 import { REGION_PLACES, regionHeight } from '../../src/domain/region/regionLayout';
 const aggregates = vi.hoisted(() => [] as { mesh: { name: string } }[]);
 vi.mock('@babylonjs/core/Physics/v2/physicsAggregate', () => ({ PhysicsAggregate: class { constructor(mesh: { name: string }) { aggregates.push({ mesh }); } } }));
@@ -17,7 +18,7 @@ it('uses the same displaced mesh for visible ground and static support without c
       const [x, y, z] = positions.slice(i, i + 3);
       expect(z).toBeLessThanOrEqual(-63);
       expect(y).toBeCloseTo(regionHeight(x, z), 4);
-      if (z === -63) { seam++; expect(y).toBeCloseTo(0, 6); }
+      if (z === -63) { seam++; if (x > -66) expect(y).toBeCloseTo(0, 6); if (x < -82) expect(y).toBeCloseTo(FOUNDATION_Y, 6); }
     }
     expect(seam).toBeGreaterThan(50);
     expect(aggregates.some(a => a.mesh === ground)).toBe(true);

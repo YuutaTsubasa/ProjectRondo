@@ -3,6 +3,15 @@
 Last updated: 2026-12-08. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## Sea, sunlight and shadows (2026-12-08)
+
+- `townSea.ts` draws the sea in one opaque pass: rippled sky and sun reflections, pale shallows and foam. The region passes it
+  `createShoreMap()` (distance to the coast, one cell per metre, from `isLand` in `cityPlan.ts`); the 3D stages have open water.
+- Stone used to take most of its light from the environment map, which also fills shade, so shadows barely showed.
+  `balanceLight` in `regionScene.ts` moves that share to the sun. Paving is a little darker for the same reason.
+- The region and the 3D stages use shadow bias .002 and normal bias .01; the shared values striped the paving and lost leg shadows.
+- The meadow's coast now falls away with the city's at z = -63. Before, its edge hung over the sea and showed a black underside.
+
 ## Modelled stage hosts (2026-12-08)
 
 All ten stage hosts are rigged characters with an idle animation, placed by `createStageHosts` in `stageHost.ts`; the block figures

@@ -10,6 +10,7 @@ import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { MEADOW_BOUNDS, meadowHeight } from '../../domain/region/meadow';
 import { regionPathDistance } from '../../domain/region/regionLayout';
+import { createShoreMap } from '../../domain/region/shoreMap';
 import { createTownSea } from '../town/townSea';
 
 /** ~55k triangles at 1.5m spacing: physical relief without a huge region-wide physics mesh. */
@@ -18,7 +19,7 @@ export function createRegionTerrain(scene: Scene) {
   const ground = CreateGround('region-ground', { width, height: depth, subdivisionsX: 190, subdivisionsY: 150 }, scene);
   const positions = ground.getVerticesData(VertexBuffer.PositionKind)!;
   const colors: number[] = [];
-  const grass = new Color3(.31, .44, .25), fresh = new Color3(.45, .53, .30), earth = new Color3(.55, .47, .34), sand = new Color3(.66, .61, .47);
+  const grass = new Color3(.31, .44, .25), fresh = new Color3(.45, .53, .30), earth = new Color3(.55, .47, .34), sand = new Color3(.98, .88, .68);
   for (let i = 0; i < positions.length; i += 3) {
     const x = positions[i] += (MEADOW_BOUNDS.minX + MEADOW_BOUNDS.maxX) / 2;
     const z = positions[i + 2] += (MEADOW_BOUNDS.minZ + MEADOW_BOUNDS.maxZ) / 2;
@@ -49,7 +50,7 @@ export function createRegionTerrain(scene: Scene) {
   new PhysicsAggregate(ground, PhysicsShapeType.MESH, { mass: 0, friction: .8 }, scene);
   // The sea continues beneath the raised coastline. From 76 to 85 m east the terrain descends through it,
   // producing a shoreline around the cove while the city's harbour shares the same sea level.
-  const sea = createTownSea(scene); sea.name = 'region-sea'; sea.scaling.set(2, 1, 3); sea.position.x = -1630;
+  const sea = createTownSea(scene, createShoreMap()); sea.name = 'region-sea'; sea.scaling.set(2, 1, 3); sea.position.x = -1630;
   createRegionalBackdrop(scene);
   return { ground, sea };
 }

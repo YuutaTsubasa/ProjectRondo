@@ -180,6 +180,11 @@ export function cityTerrainHeight(x: number, z: number): number {
   const supports = CLEARANCE_OFFSETS.map(([dx, dz]) => highest([...terraceHeights(x + dx, z + dz), ...SOLID_DECKS.map(d => deckHeight(d, x + dx, z + dz))]));
   return Math.min(hillside(x, z), ...supports.filter(y => y !== null).map(y => y - .5));
 }
+/** Whether solid ground, a terrace or a breakwater stands out of the sea here. Piers do not count. */
+export function isLand(x: number, z: number): boolean {
+  if (CITY_TERRACES.some(t => insideOutline(x, z, t.outline)) || SOLID_DECKS.some(deck => deckHeight(deck, x, z) !== null)) return true;
+  return z <= FIELD_EDGE_Z ? x >= MEADOW_BOUNDS.minX && meadowHeight(x, z) > SEA_Y : hillside(x, z) > SEA_Y;
+}
 /**
  * The highest walkable surface at or below `ceiling`. Unlike the current town's one-height query this
  * answers for both the aqueduct and the valley under it.

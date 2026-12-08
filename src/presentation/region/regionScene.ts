@@ -1,3 +1,7 @@
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {waitForAudioReadiness} from '../audio/audioReadiness';
 import {createRegionObjectiveMarker} from './regionObjectiveMarker';
 import type { Engine } from '@babylonjs/core/Engines/engine';
@@ -47,6 +51,20 @@ export interface RegionScene {
   dispose(): void;
 }
 
+/**
+ * Balances sun and shade. The environment map reaches shade as much as sunlight, so stone lit mostly by it shows no
+ * shadows: its share goes to the sun, and the ambient light drops. Standard materials get no environment light, so
+ * a flat fill keeps their shade from turning black. Call after applyClearDay.
+ */
+function balanceLight(scene: Scene, meshes: readonly AbstractMesh[]): void {
+  scene.getLightByName('ambient')!.intensity = .36;
+  scene.ambientColor = new Color3(.34, .38, .44);
+  for (const material of new Set(meshes.map(mesh => mesh.material))) {
+    if (material instanceof PBRMaterial) { material.directIntensity = 2; material.environmentIntensity *= .2; }
+    else if (material instanceof StandardMaterial) material.ambientColor = material.diffuseColor;
+  }
+}
+
 /** A single physics world connects city, meadow, ridgeline and coast. The session owns expeditions. */
 export async function createRegionScene(
   engine: Engine,
@@ -84,6 +102,8 @@ export async function createRegionScene(
       descentFollow: false,
     });
     parts.rig = rig;
+    // Measured on the city's paving and walls: free of acne, and legs keep their shadow, which the shared normal bias thins away.
+    rig.shadows.generator.bias = .002; rig.shadows.generator.normalBias = .01;
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
     rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters);
@@ -92,6 +112,7 @@ export async function createRegionScene(
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
     applyClearDay(scene, sun);
+    balanceLight(scene, [terrain.ground, ...city.receivers, ...dressing.casters, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes]);
     scene.fogDensity = .0013;
     const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:['music.town','music.meadow']});
     parts.audio = audio;
