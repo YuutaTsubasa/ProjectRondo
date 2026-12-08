@@ -8,7 +8,7 @@ import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugi
 import { CITY_LOTS, CITY_TOWERS, SEA_Y, circle, citySurfaceHeight, type PlanPoint } from '../../domain/city/cityPlan';
 import { createNaturalFoliage } from '../babylon/naturalFoliage';
 import { applyWind } from '../babylon/wind';
-import { MAIN_SHAFT_TOP, MODELLED_LOTS, createFinish, linear } from './cityBuildings';
+import { MAIN_SHAFT_TOP, createFinish, linear } from './cityBuildings';
 import { createFinishMeshes } from './cityWorld';
 import { face, prism, quad, signedArea, triangles, walls, type P3, type Rgb } from './cityGeometry';
 import { loadTownModel, type TownModel } from './townModels';
@@ -27,9 +27,18 @@ const BOATS: readonly (readonly [x: number, z: number, yaw: number, size: number
 
 /** Modelled buildings, street furniture and life for the gate, South Street and Tower Square. Needs the city's Havok world. */
 export async function createCityDressing(scene: Scene): Promise<{ casters: AbstractMesh[]; receivers: AbstractMesh[] }> {
-  const [house, shop, tower, gate] = await Promise.all((['house', 'shop', 'tower', 'gate'] as const).map(kind => loadTownModel(scene, kind)));
+  const all = await Promise.all((['house', 'shop', 'tower', 'gate', 'harbour-house', 'townhouse', 'villa', 'palace-wing'] as const).map(kind => loadTownModel(scene, kind)));
+  const [house, shop, tower, gate, harbour, townhouse, villa, wing] = all;
   const models: AbstractMesh[] = [];
-  for (const index of MODELLED_LOTS) frontLot(models, CITY_LOTS[index], house, shop);
+  CITY_LOTS.forEach((lot, i) => {
+    if (i < 4) frontLot(models, lot, house, shop);
+    else if (i === 4) rowOfHouses(models, lot, harbour, 10);
+    else if (i === 5) rowOfHouses(models, lot, townhouse, 11);
+    else if (lot.y === 36) surround(models, lot, [wing], 20, 2);
+    else if (lot.y === 30) surround(models, lot, [villa], 10);
+    else if (lot.y === 12) surround(models, lot, [townhouse, townhouse, villa], 10.5);
+    else surround(models, lot, lot.y === 2 ? [harbour] : [townhouse, harbour, townhouse], 11);
+  });
   models.push(gate.place(0, 0, -43, 15, Math.PI));
   for (const t of CITY_TOWERS) {
     if (t.id === 'main-tower') models.push(tower.place(t.x, MAIN_SHAFT_TOP, t.z, t.top - MAIN_SHAFT_TOP, Math.PI));
@@ -111,11 +120,11 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   }
   const props = createFinishMeshes(scene, 'city-props', finish);
   createBoats(scene); createGulls(scene);
-  return { casters: [...models, ...props, ...foliage], receivers: [house.mesh, shop.mesh, tower.mesh, gate.mesh, ...props] };
+  return { casters: [...models, ...props, ...foliage], receivers: [...all.flatMap(model => model.drawn), ...props] };
 }
 
 /** Rows of houses with their fronts on the lot's edge, where its collision stands. */
-function frontLot(into: AbstractMesh[], lot: (typeof CITY_LOTS)[number], house: TownModel, shop: TownModel): void {
+function frontLot(into: AbstractMesh[], lot: Lot, house: TownModel, shop: TownModel): void {
   const { outline } = lot, turn = Math.sign(signedArea(outline)), height = lot.height < 8 ? 6.8 : 8.6;
   outline.forEach(([ax, az], i) => {
     const [bx, bz] = outline[(i + 1) % outline.length], length = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / length, dz = (bz - az) / length, nx = dz * turn, nz = -dx * turn;
@@ -124,6 +133,29 @@ function frontLot(into: AbstractMesh[], lot: (typeof CITY_LOTS)[number], house: 
     for (let k = 0; k < count; k++) {
       const model = (i + k) % 3 === 1 ? shop : house, s = inset + (k + .5) * each, back = model.depth * height / 2 - .3;
       into.push(model.place(ax + dx * s - nx * back, lot.y, az + dz * s - nz * back, height, Math.atan2(nx, nz), each / (model.width * height)));
+    }
+  });
+}
+
+type Lot = (typeof CITY_LOTS)[number];
+/** Two shallow rows back to back on a narrow lot, so that both of its streets have fronts. */
+function rowOfHouses(into: AbstractMesh[], { outline, y }: Lot, model: TownModel, height: number): void {
+  const turn = Math.sign(signedArea(outline)), across = Math.hypot(outline[0][0] - outline[1][0], outline[0][1] - outline[1][1]), depth = across * .6 / (model.depth * height);
+  for (const i of [1, 3]) {
+    const [ax, az] = outline[i], [bx, bz] = outline[(i + 1) % 4], length = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / length, dz = (bz - az) / length, nx = dz * turn, nz = -dx * turn, count = Math.round(length / (model.width * height)), back = across * .3 - .3;
+    for (let k = 0; k < count; k++) { const t = (k + .5) / count; into.push(model.place(ax + (bx - ax) * t - nx * back, y, az + (bz - az) * t - nz * back, height * (.96 + k * 5 % 4 * .025), Math.atan2(nx, nz), length / count / (model.width * height), depth)); }
+  }
+}
+/** Houses along every long side of a lot, run into each other at its corners. `inset` keeps a corner house's side wall behind its neighbour's windows. */
+function surround(into: AbstractMesh[], { outline, y }: Lot, models: readonly TownModel[], height: number, inset = height * .18): void {
+  const turn = Math.sign(signedArea(outline));
+  outline.forEach(([ax, az], i) => {
+    const [bx, bz] = outline[(i + 1) % outline.length], length = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / length, dz = (bz - az) / length, nx = dz * turn, nz = -dx * turn;
+    const room = length - inset * 2, count = Math.round(room / (models[0].width * height));
+    if (count < 1) return;
+    for (let k = 0; k < count; k++) {
+      const corner = k === 0 || k === count - 1, model = models[corner ? 0 : (i + k) % models.length], tall = height * (models.length > 1 && !corner ? .94 + (i + k * 3) % 4 * .03 : 1), s = inset + (k + .5) * room / count, back = model.depth * tall / 2 - .3;
+      into.push(model.place(ax + dx * s - nx * back, y, az + dz * s - nz * back, tall, Math.atan2(nx, nz), room / count / (model.width * tall)));
     }
   });
 }

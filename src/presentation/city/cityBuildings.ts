@@ -1,5 +1,4 @@
 import { CITY_LOTS, CITY_TOWERS, circle, type PlanPoint } from '../../domain/city/cityPlan';
-import { rng } from '../../domain/math/rng';
 import { cap, prism, quad, signedArea, triangles, walls, type P3, type Rgb, type Triangles } from './cityGeometry';
 
 /** Triangles by the stonework they are drawn with; vertex colours are linear tints. */
@@ -9,8 +8,6 @@ export const linear = (hex: string): Rgb => [1, 3, 5].map(i => (parseInt(hex.sli
 
 const WALLS = ['#ddd3c2', '#d6cab4', '#e2dacb', '#cfc4b1'].map(linear), TRIM = linear('#e8e0d1'), GLASS = linear('#2c4f74'), GOLD = linear('#b8985a');
 const ROOFS = ['#4f7fb4', '#456fa3', '#5c8cbd', '#3c6496'].map(linear);
-/** The lots whose streets are fronted with modelled houses (cityDressing); only a low inner block is generated there. */
-export const MODELLED_LOTS: readonly number[] = [0, 1, 2, 3];
 
 const centre = (outline: readonly PlanPoint[]): PlanPoint => [outline.reduce((s, p) => s + p[0], 0) / outline.length, outline.reduce((s, p) => s + p[1], 0) / outline.length];
 /** Moves every edge of a convex outline outward by `by` metres (inward when negative). */
@@ -38,29 +35,6 @@ function box(into: Triangles, p: P3, n: PlanPoint, width: number, height: number
   prism(into, outline, p[1] - height / 2, p[1] + height / 2, color, color);
 }
 
-const STOREY = 3.3, BAY = 2.7;
-/** One building on a convex plot: plinth, storeys of windows, cornice and a hipped slate roof. `blind` edges adjoin a neighbour. */
-function house(into: CityFinish, outline: readonly PlanPoint[], base: number, height: number, pick: number, blind: readonly number[] = []): void {
-  const wall = WALLS[pick % WALLS.length], roof = ROOFS[(pick >> 2) % ROOFS.length], top = base + height, turn = Math.sign(signedArea(outline));
-  prism(into.wall, outline, base - 1, top, wall, wall);
-  prism(into.plain, offsetOutline(outline, .12), base - 1, base + .7, TRIM, TRIM);
-  prism(into.plain, offsetOutline(outline, .08), base + STOREY + .05, base + STOREY + .25, TRIM, TRIM);
-  prism(into.plain, offsetOutline(outline, .22), top - .45, top - .15, TRIM, TRIM);
-  prism(into.plain, offsetOutline(outline, .42), top - .15, top + .1, TRIM, TRIM);
-  roofOver(into.slate, offsetOutline(outline, .36), top + .1, roof);
-  const floors = Math.max(1, Math.floor((height - .6) / STOREY));
-  outline.forEach(([ax, az], i) => {
-    if (blind.includes(i)) return;
-    const [bx, bz] = outline[(i + 1) % outline.length], length = Math.hypot(bx - ax, bz - az), n: PlanPoint = [(bz - az) / length * turn, (ax - bx) / length * turn], bays = Math.floor((length - .6) / BAY);
-    for (let bay = 0; bay < bays; bay++) {
-      const t = (bay + .5) / bays, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-      for (let floor = 0; floor < floors; floor++) {
-        const door = floor === 0 && bay === pick % bays && bays > 1;
-        if (door) opening(into, x, base + .05, z, n, 1.25, 2.5, linear('#4f3a29')); else opening(into, x, base + floor * STOREY + (floor ? .95 : 1.05), z, n, 1.05, floor ? 1.85 : 1.7);
-      }
-    }
-  });
-}
 /** A hipped roof on a four-sided plot, a flat-topped mansard on anything else. */
 function roofOver(into: Triangles, outline: readonly PlanPoint[], y: number, color: Rgb): void {
   const span = (i: number) => Math.hypot(outline[i][0] - outline[(i + 1) % outline.length][0], outline[i][1] - outline[(i + 1) % outline.length][1]);
@@ -76,34 +50,11 @@ function roofOver(into: Triangles, outline: readonly PlanPoint[], y: number, col
   walls(into, ridge, y + Math.min(4.2, width * .36), o, y, color);
 }
 
-/** Splits a four-sided lot into terraced houses along its longer axis. */
-function terrace(into: CityFinish, lot: (typeof CITY_LOTS)[number], random: () => number): void {
-  const o = lot.outline, length = (a: PlanPoint, b: PlanPoint) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const p = length(o[0], o[1]) + length(o[2], o[3]) >= length(o[1], o[2]) + length(o[3], o[0]) ? o : [...o.slice(1), o[0]];
-  const along = (a: PlanPoint, b: PlanPoint, t: number): PlanPoint => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], count = Math.max(2, Math.round((length(p[0], p[1]) + length(p[2], p[3])) / 2 / 8.5));
-  for (let i = 0; i < count; i++) {
-    const a = i / count, b = (i + 1) / count, plot = [along(p[0], p[1], a), along(p[0], p[1], b), along(p[3], p[2], b), along(p[3], p[2], a)];
-    house(into, plot, lot.y, lot.height * (.78 + random() * .3), Math.floor(random() * 64), [...(i < count - 1 ? [1] : []), ...(i > 0 ? [3] : [])]);
-  }
-}
-
-/** The palace: tall arched windows between buttresses, with the main tower rising out of it. */
+/** The palace's core behind its modelled wings (cityDressing), with the main tower rising out of it. */
 function palace(into: CityFinish, lot: (typeof CITY_LOTS)[number]): void {
-  const { outline, y, height } = lot, top = y + height, turn = Math.sign(signedArea(outline));
-  prism(into.wall, outline, y - 1, top, WALLS[2], WALLS[2]);
-  for (const [by, from, to] of [[.3, y - 1, y + 1.2], [.15, y + 8, y + 8.4], [.35, top - .6, top]] as const) prism(into.plain, offsetOutline(outline, by), from, to, TRIM, TRIM);
-  const middle = centre(outline), upper = outline.map(([x, z]): PlanPoint => [middle[0] + (x - middle[0]) * .74, middle[1] + (z - middle[1]) * .74]);
-  walls(into.slate, upper, top + 7, outline, top, ROOFS[3]); cap(into.slate, upper, top + 7, ROOFS[3]);
-  outline.forEach(([ax, az], i) => {
-    const [bx, bz] = outline[(i + 1) % outline.length], length = Math.hypot(bx - ax, bz - az), n: PlanPoint = [(bz - az) / length * turn, (ax - bx) / length * turn], bays = Math.max(1, Math.round(length / 4.4));
-    for (let bay = 0; bay <= bays; bay++) {
-      const at = (t: number): PlanPoint => [ax + (bx - ax) * t, az + (bz - az) * t], [px, pz] = at(bay / bays);
-      if (bay > 0 && bay < bays) { box(into.plain, [px + n[0] * .3, y + height / 2, pz + n[1] * .3], n, .8, height, .7, TRIM); box(into.plain, [px + n[0] * .3, top + .7, pz + n[1] * .3], n, .5, 1.6, .5, GOLD); }
-      if (bay === bays) continue;
-      const [x, z] = at((bay + .5) / bays);
-      opening(into, x, y + 1.8, z, n, 1.9, 5.4); opening(into, x, y + 9.4, z, n, 1.7, 4.6);
-    }
-  });
+  const outline = offsetOutline(lot.outline, -4.5), top = lot.y + lot.height, middle = centre(outline), upper = outline.map(([x, z]): PlanPoint => [middle[0] + (x - middle[0]) * .74, middle[1] + (z - middle[1]) * .74]);
+  prism(into.wall, outline, lot.y - 1, top, WALLS[2], WALLS[2]);
+  walls(into.slate, upper, top + 5, outline, top, ROOFS[3]); cap(into.slate, upper, top + 5, ROOFS[3]);
 }
 const square = (x: number, z: number, half: number): PlanPoint[] => [[x - half, z - half], [x + half, z - half], [x + half, z + half], [x - half, z + half]];
 /** Height of the main tower's generated shaft; the modelled lantern stands on it. */
@@ -116,14 +67,12 @@ function mainShaft(into: CityFinish): void {
   for (const n of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) for (const u of [-1.9, 1.9]) for (const y of [54.2, 61.2]) opening(into, t.x + n[0] * t.half - n[1] * u, y, t.z + n[1] * t.half + n[0] * u, n, 1.6, 4.8);
 }
 
-/** Every generated building of the white city. */
+/** What is generated of the white city's buildings: the modelled ones (cityDressing) front every lot and leave its middle open. */
 export function buildCityBuildings(into: CityFinish): void {
-  const random = rng(4127);
-  CITY_LOTS.forEach((lot, i) => {
+  for (const lot of CITY_LOTS) {
     if (lot.y === 36) palace(into, lot);
-    else if (MODELLED_LOTS.includes(i)) roofOver(into.slate, offsetOutline(lot.outline, -4), lot.y + lot.height * .62, linear('#8db2d4'));
-    else if (lot.outline.length === 4) terrace(into, lot, random);
-    else house(into, lot.outline, lot.y, lot.height, Math.floor(random() * 64));
-  });
+    // The houses of a narrow lot stand back to back.
+    else if (Math.min(...lot.outline.map((p, i) => Math.hypot(p[0] - lot.outline[(i + 1) % lot.outline.length][0], p[1] - lot.outline[(i + 1) % lot.outline.length][1]))) > 8.5) roofOver(into.slate, offsetOutline(lot.outline, -4), lot.y + lot.height * .62, linear('#8db2d4'));
+  }
   mainShaft(into);
 }

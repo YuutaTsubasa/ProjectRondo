@@ -15,7 +15,7 @@ generate.onclick=async()=>{
  try{
   const built=await createRegionScene(engine,canvas);if(!live){built.dispose();return;}region=built;built.suspendInput(true);built.audio.dispose();
   const scene=built.scene;scene.physicsEnabled=false;scene.animationsEnabled=false;scene.particlesEnabled=false;scene.fogMode=Scene.FOGMODE_NONE;
-  built.player.root.setEnabled(false);for(const mesh of scene.meshes)if(mesh.infiniteDistance)mesh.setEnabled(false);
+  built.player.root.setEnabled(false);for(const mesh of scene.meshes)if(mesh.infiniteDistance||mesh.name.startsWith('region-distant-ridge'))mesh.setEnabled(false);
   const bounds=atlasCaptureBounds();scene.activeCamera=createAtlasCamera(scene,bounds);scene.clearColor=Color4.FromHexString('#253c53ff');
   scene.imageProcessingConfiguration.applyByPostProcess=false;
   scene.imageProcessingConfiguration.exposure=1;scene.imageProcessingConfiguration.contrast=1;

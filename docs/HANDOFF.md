@@ -3,6 +3,14 @@
 Last updated: 2026-12-08. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## The whole city is modelled (2026-12-08)
+
+Four more buildings, made through the Magnific connector (reference image, then Tripo P1): `harbour-house`, `townhouse`,
+`villa`, `palace-wing`. `tools/town/import-glb.py` packs them; their notes are in `public/town/README.md`. `cityDressing`
+places them on every lot past South Street: `rowOfHouses` on the two narrow lots, `surround` on the rest and the palace.
+`cityBuildings` now only generates the lots' inner roofs, the palace core and the main tower's shaft. Collision and routes are
+unchanged. Buildings switch to a light copy 75 m from the camera. Not checked: weaker GPUs and phones.
+
 ## Quality slice: south gate to stage 1 (2026-12-08)
 
 The standard for the rest of the game, and the start of the G-EIGHT demo: south gate, South Street, white tower square,
@@ -22,7 +30,7 @@ the host of 白宮天廊, the stage.
 Checked in the real game with the dev server: new game, walked from the gate to the host with key input, the stage's
 autopilot to the results (44.38 s, no hits or falls). The atlas and the stage picture were recaptured. Not checked: a real
 gamepad's rumble, weaker GPUs, stages 2-5 by eye. Still placeholder: the stage hosts, the guards' single pose, the
-harbour and upper-city houses, the cliffs.
+cliffs.
 
 ## The five 3D stages are high-speed stages (2026-12-08)
 
