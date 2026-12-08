@@ -8,6 +8,10 @@ Member characters enter the game as NPCs. Their authoring VRM stays in ProjectVt
 | --- | --- | --- |
 | `public/models/ichimoku-gen.glb` | 一目元 (member01), host of 白石台麻館 | ProjectVtuber `projects/character-models/ichimoku-gen/vrm/ichimoku-gen_v03_vrm1.vrm` (SHA-256 `51cae21c…dca5`) |
 
+## Stage host
+
+`public/models/stage-host.glb` is a generated character (Tripo, 2026-12-08), not a member character. The source, `host-idle.glb`, is in the owner's asset folder `2026-12-08_rondo-stage-host`. It is Tripo's rigged export with the meshopt compression removed. Repack it with `node tools/npc-model/import-host.mjs <host-idle.glb>`: it keeps the rig and the idle, drops the metallic/roughness map and re-encodes the textures as WebP.
+
 ## Update
 
 ```powershell
