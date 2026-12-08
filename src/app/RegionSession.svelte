@@ -18,7 +18,7 @@
  import DialogueOverlay from '../presentation/dialogue/DialogueOverlay.svelte';
  import {createDialogueSession,type DialogueSession} from '../presentation/dialogue/dialogueSession.svelte';
  import {REGION_VISTAS,completeRegionExpedition,discoverRegionSite} from '../domain/region/regionProgress';
- import {REGION_PLACES,REGION_INTERACTION_PLACES,REGION_SPAWN,COURSE_RETURN,regionHeight,type RegionPlaceId} from '../domain/region/regionLayout';
+ import {REGION_MAP_PLACES,REGION_INTERACTION_PLACES,REGION_SPAWN,COURSE_RETURN,regionHeight,type RegionPlaceId} from '../domain/region/regionLayout';
  import {explorationObjective,nearbyRegionPlace,type RegionPoint} from '../domain/region/regionObjectives';
  import {readRegionSave,writeRegionSave,regionStorage} from './regionSave';
  import {readParlorTalks,writeParlorTalks} from './parlorSave';
@@ -105,7 +105,7 @@
  function pause(){if(mode==='world'&&!loading&&!dialogue&&!modal)modal='paused';}
  function closeMap(){modal=mapFromIntroduction?'expedition':null;mapFromIntroduction=false;}
  function openMap(){mapFromIntroduction=false;modal='map';}
- function track(id:RegionPlaceId){tracked=id;closeMap();inform(`追蹤 ${REGION_PLACES.find(p=>p.id===id)!.name}`);}
+ function track(id:RegionPlaceId){tracked=id;closeMap();inform(`追蹤 ${REGION_MAP_PLACES.find(p=>p.id===id)!.name}`);}
  function leave(){persist();onExit?.();}
  function reset(){world?.reset();position={...REGION_SPAWN};safePosition={...REGION_SPAWN};spawn={...REGION_SPAWN};persist();resume();inform('已返回王城南門');}
  function keydown(event:KeyboardEvent){

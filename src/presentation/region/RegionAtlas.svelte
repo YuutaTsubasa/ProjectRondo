@@ -1,7 +1,7 @@
 <script lang="ts">
  import {inputStatus} from '../input/deviceInput';
  import InputHint from '../input/InputHint.svelte';
- import {REGION_PLACES,REGION_TRAILS,type RegionPlaceId} from '../../domain/region/regionLayout';
+ import {REGION_MAP_PLACES,REGION_TRAILS,type RegionPlaceId} from '../../domain/region/regionLayout';
  import type {RegionPoint} from '../../domain/region/regionObjectives';
  import atlas from '../../content/regionAtlas.json';
  import {visibleAtlasLabels} from './atlasLabels';
@@ -14,15 +14,15 @@
  let zoom=$state(1),cx=$state(overviewX),cy=$state(overviewY),markers=$state(true),failed=$state(false);
  let surface:SVGSVGElement;
  let drag:{id:number;x:number;y:number;cx:number;cy:number}|undefined;
- const labelled=$derived(visibleAtlasLabels(REGION_PLACES,selectedId,objectiveId,zoom));
- const markerPlaces=$derived([...REGION_PLACES.filter(p=>p.id!==selectedId),...REGION_PLACES.filter(p=>p.id===selectedId)]);
+ const labelled=$derived(visibleAtlasLabels(REGION_MAP_PLACES,selectedId,objectiveId,zoom));
+ const markerPlaces=$derived([...REGION_MAP_PLACES.filter(p=>p.id!==selectedId),...REGION_MAP_PLACES.filter(p=>p.id===selectedId)]);
  const width=$derived(overviewWidth/zoom),height=$derived(overviewHeight/zoom);
  const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
  export function changeZoom(amount:number){zoom=clamp(zoom+amount,1,3.5);}
  export function currentPosition(){cx=-position.x;cy=-position.z;}
  export function overview(){zoom=1;cx=overviewX;cy=overviewY;}
  export function toggleMarkers(){markers=!markers;}
- export function focusPlace(id:RegionPlaceId){const p=REGION_PLACES.find(p=>p.id===id);if(p){cx=-p.x;cy=-p.z;}}
+ export function focusPlace(id:RegionPlaceId){const p=REGION_MAP_PLACES.find(p=>p.id===id);if(p){cx=-p.x;cy=-p.z;}}
  function down(e:PointerEvent){if(e.button!==0||(e.target as Element).closest('[role="button"]'))return;surface.focus();drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx,cy};surface.setPointerCapture(e.pointerId);}
  function move(e:PointerEvent){if(!drag||drag.id!==e.pointerId)return;const r=surface.getBoundingClientRect(),scale=Math.min(r.width/width,r.height/height);if(!scale)return;cx=clamp(drag.cx-(e.clientX-drag.x)/scale,-atlas.bounds.maxX,-atlas.bounds.minX);cy=clamp(drag.cy-(e.clientY-drag.y)/scale,-atlas.bounds.maxZ,-atlas.bounds.minZ);}
  function up(e:PointerEvent){if(drag?.id!==e.pointerId)return;drag=undefined;if(surface.hasPointerCapture(e.pointerId))surface.releasePointerCapture(e.pointerId);}
@@ -43,7 +43,7 @@
     <rect class="hit" x="-12" y="-14" width={labelled.has(place.id)?85:24} height="28"/>
     <path class="label-bg" d="M3-7H69L74 0 69 7H3Z"/>
     <path class="halo" d="M0-12 12 0 0 12-12 0Z"/><path class="shell" d="M0-8 8 0 0 8-8 0Z"/>
-    {#if place.kind==='expedition'}<path class="glyph" d="M-3 3v-4q3-5 6 0v4M-5 3H5"/>{:else if place.kind==='vista'}<path class="glyph" d="m-4 3 3-6 3 4 2-3 2 5Z"/>{:else}<path class="glyph" d="M0-4v5M0 3v1"/>{/if}
+    {#if place.kind==='expedition'}<path class="glyph" d="M-3 3v-4q3-5 6 0v4M-5 3H5"/>{:else if place.kind==='vista'}<path class="glyph" d="m-4 3 3-6 3 4 2-3 2 5Z"/>{:else}<path class="glyph" d="M-3-4.5H3V4.5H-3ZM0-2.5v5"/>{/if}
     <text x="14" y="2.7">{place.name}</text>
     {#if objectiveId===place.id}<path class="quest" d="m-3-17 3 3 3-3"/>{/if}
    </g>

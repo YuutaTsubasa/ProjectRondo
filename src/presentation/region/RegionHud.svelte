@@ -3,7 +3,7 @@
  import {fade} from 'svelte/transition';
  import type {RegionPoint} from '../../domain/region/regionObjectives';
  import {explorationObjective} from '../../domain/region/regionObjectives';
- import {REGION_INTERACTION_PLACES,REGION_TOWN_EDGE_Z} from '../../domain/region/regionLayout';
+ import {REGION_TARGETS,REGION_TOWN_EDGE_Z} from '../../domain/region/regionLayout';
  import LocationMarquee from '../hud/LocationMarquee.svelte';
  import HudWaves from '../hud/HudWaves.svelte';
  import HudIdentity from '../hud/HudIdentity.svelte';
@@ -16,7 +16,7 @@
  function noticeFade(node:HTMLElement){
   return fade(node,{duration:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:350});
  }
- const target=$derived(REGION_INTERACTION_PLACES.find(p=>p.id===navigationId));
+ const target=$derived(REGION_TARGETS.find(p=>p.id===navigationId));
  const copy=$derived(target?{title:`前往${target.name}`,instruction:target.kind==='expedition'?'和接待員交談':'探索這處風景'}:{title:explorationObjective.title,instruction:''});
  const distance=$derived(target?Math.round(Math.hypot(target.x-position.x,target.z-position.z)):0);
  const location=$derived(locationLabel.split('·')[0].trim());

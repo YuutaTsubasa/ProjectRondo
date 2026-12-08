@@ -1,5 +1,5 @@
 <script lang="ts">
- import {REGION_TRAILS,REGION_PLACES,REGION_INTERACTION_PLACES} from '../../domain/region/regionLayout';
+ import {REGION_TRAILS,REGION_MAP_PLACES,REGION_TARGETS} from '../../domain/region/regionLayout';
  import {CITY_LOTS,CITY_STREETS,CITY_TERRACES} from '../../domain/city/cityPlan';
  import type {RegionPoint} from '../../domain/region/regionObjectives';
  import {minimapOffset} from '../hud/hudNavigation';
@@ -9,7 +9,7 @@
  const zoom=1.7;
  let atlasFailed=$state(false);
  // The beacon the HUD distance, compass and prompt all measure to.
- const target=$derived(REGION_INTERACTION_PLACES.find(p=>p.id===navigationId));
+ const target=$derived(REGION_TARGETS.find(p=>p.id===navigationId));
  const marker=$derived(target?minimapOffset(position,target,67/zoom):null);
 </script>
 <div class="minimap" role="img" aria-label="附近地圖，北方朝上">
@@ -31,7 +31,7 @@
    </g>
    <circle r="76" fill="#142137" opacity=".2"/>
    <g transform={`scale(${zoom}) translate(${position.x} ${position.z})`}>
-    {#each REGION_PLACES.filter(p=>p.id!==navigationId) as p}<circle cx={-p.x} cy={-p.z} r="1.7" class="place"/>{/each}
+    {#each REGION_MAP_PLACES.filter(p=>p.id!==navigationId) as p}<circle cx={-p.x} cy={-p.z} r="1.7" class="place"/>{/each}
    </g>
    <g class="camera-heading" transform={`rotate(${heading})`}><path d="M0 0-31-55Q0-69 31-55Z" class="vision"/></g>
    <g class="player-heading" transform={`rotate(${playerHeading})`}><path d="m0-8 5 14-5-3-5 3Z" class="player"/></g>
