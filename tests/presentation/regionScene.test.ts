@@ -14,6 +14,7 @@ vi.mock('../../src/presentation/babylon/environment', () => ({ createEnvironment
 } }));
 vi.mock('../../src/presentation/babylon/characterRig', () => ({ createCharacterRig: state.rig }));
 vi.mock('../../src/presentation/audio/hubAudio', () => ({ createHubAudio: state.audio }));
+vi.mock('../../src/presentation/city/cityPigeons', () => ({ createPigeons: vi.fn() }));
 vi.mock('../../src/presentation/city/cityWorld', () => ({ createCityWorld: () => ({ casters: [], receivers: [] }) }));
 vi.mock('../../src/presentation/city/cityDressing', () => ({ createCityDressing: async () => ({ casters: [], receivers: [] }) }));
 vi.mock('../../src/presentation/babylon/clearDay', () => ({ applyClearDay: vi.fn() }));

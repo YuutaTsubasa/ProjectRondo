@@ -12,10 +12,19 @@ pick this up cold. The repo is the source of truth; this file is the map.
 - `presentation/parlor/MahjongTable.svelte` is the table, `mahjongGame.ts` the engine wrapper, `domain/town/mahjongTable.ts` names
   and scoring text. The room plays TaiwanMahjong's title song (`music.parlor`; see `public/audio/CREDITS.md`).
 
-## Known visual issues in the city (owner, 2026-12-09; not fixed yet)
+## City surfaces, street life and cliffs (2026-12-09)
 
-- Some town roads overlap at the same height and flicker (z-fighting).
-- Some wall joins show gaps.
+- The owner's two visual issues, flickering roads and gaps between walls, are fixed. Decks are drawn 2 cm above their collision and
+  their level ends are laid on top like a street; the region camera's near plane is .15, for depth precision.
+  `cityOverlap.test.ts` fails when two differently coloured floors share a plane.
+- Houses have a stone core (`core` in `cityDressing.ts`): the models' side walls stand back from their eaves, and the
+  townhouse's and the gate's are not closed.
+- `cityPlaces.ts` says where the outer streets' furniture goes; lamps and trees are worked out along each street. `cityPigeons.ts`:
+  pigeons that fly off when the player comes near.
+- `cityCliffs.ts` draws the cliffs as rock over the smooth collision faces. High retaining walls have buttresses (`cityGeometry.ts`,
+  with collision). The hills have blended ground colours and 110 instanced trees.
+- 白石台麻館 is on the maps and can be tracked (`REGION_MAP_PLACES`, `REGION_TARGETS`). It counts for no record.
+- The atlas was re-baked. The parlor's signs use a subset of Noto Serif TC Black (`public/fonts/rondo-sign-serif-900.woff2`).
 
 ## Sea, sunlight and shadows (2026-12-08)
 

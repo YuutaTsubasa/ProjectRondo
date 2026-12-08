@@ -2,8 +2,8 @@ import { CITY_LOTS, CITY_TOWERS, circle, type PlanPoint } from '../../domain/cit
 import { cap, prism, quad, signedArea, triangles, walls, type P3, type Rgb, type Triangles } from './cityGeometry';
 
 /** Triangles by the stonework they are drawn with; vertex colours are linear tints. */
-export interface CityFinish { readonly wall: Triangles; readonly paving: Triangles; readonly slate: Triangles; readonly plain: Triangles }
-export const createFinish = (): CityFinish => ({ wall: triangles(), paving: triangles(), slate: triangles(), plain: triangles() });
+export interface CityFinish { readonly wall: Triangles; readonly paving: Triangles; readonly slate: Triangles; readonly rock: Triangles; readonly plain: Triangles }
+export const createFinish = (): CityFinish => ({ wall: triangles(), paving: triangles(), slate: triangles(), rock: triangles(), plain: triangles() });
 export const linear = (hex: string): Rgb => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2) as unknown as Rgb;
 
 const WALLS = ['#ddd3c2', '#d6cab4', '#e2dacb', '#cfc4b1'].map(linear), TRIM = linear('#e8e0d1'), GLASS = linear('#2c4f74'), GOLD = linear('#b8985a');

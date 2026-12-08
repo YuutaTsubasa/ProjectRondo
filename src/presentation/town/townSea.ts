@@ -2,6 +2,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { Camera } from '@babylonjs/core/Cameras/camera';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -54,7 +55,8 @@ class SeaPlugin extends MaterialPluginBase {
     const sun = (this.scene.getLightByName('sun') as DirectionalLight | null)?.direction.normalizeToNew(), { r, g, b } = this.scene.fogColor;
     buffer.updateFloat4('seaArea', ...this.area);
     buffer.updateFloat4('seaSun', -(sun?.x ?? 0), -(sun?.y ?? -1), -(sun?.z ?? 0), this.time);
-    buffer.updateFloat4('seaSky', r, g, b, 0);
+    // The map is taken straight down with an orthographic camera, where the sun's glare would bleach the sea.
+    buffer.updateFloat4('seaSky', r, g, b, this.scene.activeCamera?.mode === Camera.ORTHOGRAPHIC_CAMERA ? 0 : 1);
     buffer.setTexture('seaRipple', this.ripple); buffer.setTexture('seaShore', this.shore);
   }
   getCustomCode(shaderType: string) {
@@ -81,7 +83,7 @@ class SeaPlugin extends MaterialPluginBase {
   vec3 sky = mix(seaSky.rgb, seaSky.rgb * vec3(.32, .58, .88), clamp(abs(up.y) * 1.7, 0., 1.));
   vec3 sea = mix(body, sky, fresnel * .72);
   float sparkle = pow(max(dot(n, normalize(eye + seaSun.xyz)), 0.), 260.);
-  sea += vec3(1., .95, .82) * sparkle * 1.1;
+  sea += vec3(1., .95, .82) * sparkle * 1.1 * seaSky.w;
   // Foam: a ragged line where water meets stone or sand, and thin waves rolling in towards it.
   float ragged = chop.a * 1.3 + wave.a * .9 - 1.;
   float edge = 1. - smoothstep(.2, 1.5, shore + ragged);

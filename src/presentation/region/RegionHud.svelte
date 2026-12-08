@@ -17,7 +17,7 @@
   return fade(node,{duration:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:350});
  }
  const target=$derived(REGION_TARGETS.find(p=>p.id===navigationId));
- const copy=$derived(target?{title:`前往${target.name}`,instruction:target.kind==='expedition'?'和接待員交談':'探索這處風景'}:{title:explorationObjective.title,instruction:''});
+ const copy=$derived(target?{title:`前往${target.name}`,instruction:target.kind==='expedition'?'和接待員交談':target.kind==='parlor'?'推門進去坐坐':'探索這處風景'}:{title:explorationObjective.title,instruction:''});
  const distance=$derived(target?Math.round(Math.hypot(target.x-position.x,target.z-position.z)):0);
  const location=$derived(locationLabel.split('·')[0].trim());
  const area=$derived(position.z>=REGION_TOWN_EDGE_Z?'白色王城':location);

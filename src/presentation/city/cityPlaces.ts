@@ -1,4 +1,4 @@
-import { CITY_DECKS, CITY_LOTS, CITY_MARKERS, CITY_STREETS, CITY_TERRACES, circle, deckHeight, insideOutline, type PlanPoint } from '../../domain/city/cityPlan';
+import { CITY_CLIFFS, CITY_DECKS, CITY_LOTS, CITY_MARKERS, CITY_STREETS, CITY_TERRACES, circle, cityTerrainHeight, deckHeight, insideOutline, type PlanPoint } from '../../domain/city/cityPlan';
 
 const terraceAt = (x: number, z: number) => Math.max(-Infinity, ...CITY_TERRACES.filter(t => insideOutline(x, z, t.outline)).map(t => t.y));
 /** Whether something `room` metres in radius can stand here: level ground, no building, slope or stage host. */
@@ -39,3 +39,16 @@ export const CARGO: readonly PlanPoint[] = [[-44.9, 57], [-44.9, 78], [-44.9, 95
 export const BOLLARDS: readonly PlanPoint[] = Array.from({ length: 13 }, (_, i): PlanPoint => [-45.5, 54 + i * 5.6]).filter(([x, z]) => isClear(x, z, .3) && CARGO.every(c => Math.abs(c[1] - z) > 2.2));
 /** Where pigeons gather. */
 export const PIGEONS: readonly PlanPoint[] = [[-5, 42], [-19, 51], [82, 111], [-45, 28]];
+/** Trees on the hills round the city, in loose groups, clear of everything built: x, z and size. */
+export function hillTrees(): (readonly [x: number, z: number, size: number])[] {
+  const trees: [number, number, number][] = [], free = (x: number, z: number) => !CITY_TERRACES.some(t => insideOutline(x, z, t.outline)) && !CITY_CLIFFS.some(c => insideOutline(x, z, c.foot));
+  for (let i = 0, n = 0; i < 900 && trees.length < 110; i++) {
+    // A low-discrepancy scatter; every tree brings a few neighbours.
+    if (i % 5 === 0) n++;
+    const x = -90 + (n * .7548777 % 1) * 285 + Math.sin(i * 12.9) * 9 * (i % 5 ? 1 : 0), z = -50 + (n * .5698403 % 1) * 435 + Math.cos(i * 7.3) * 9 * (i % 5 ? 1 : 0), y = cityTerrainHeight(x, z);
+    if (y < 1.5 || !circle(x, z, 4.5, 8).every(([px, pz]) => free(px, pz) && Math.abs(cityTerrainHeight(px, pz) - y) < 2.4) || CITY_DECKS.some(d => deckHeight(d, x, z, 4.5) !== null)) continue;
+    if (trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 3.4)) continue;
+    trees.push([x, z, .8 + (i * .618 % 1) * .6]);
+  }
+  return trees;
+}

@@ -166,6 +166,27 @@ function arches(into: Triangles, deck: CityDeck): void {
   }
 }
 
+const BUTTRESS = { every: 9, half: .6, depth: .55, drop: 5 } as const;
+/** Buttresses along the top edge `from`-`to` of a high retaining wall, wherever nothing is built against its foot. `out` points away from the wall. */
+function buttresses(into: Triangles, from: DeckPoint, to: DeckPoint, out: PlanPoint): void {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]), dx = (to[0] - from[0]) / length, dz = (to[1] - from[1]) / length, count = Math.floor((length - 2) / BUTTRESS.every);
+  for (let i = 0; i <= count; i++) {
+    const s = length / 2 + (i - count / 2) * BUTTRESS.every, t = s / length, top = from[2] + (to[2] - from[2]) * t - 1.1;
+    if (length < 4) return;
+    const at = (u: number, v: number): PlanPoint => [from[0] + dx * (s + u) + out[0] * v, from[1] + dz * (s + u) + out[1] * v], outline = [at(-BUTTRESS.half, -.3), at(BUTTRESS.half, -.3), at(BUTTRESS.half, BUTTRESS.depth), at(-BUTTRESS.half, BUTTRESS.depth)];
+    const open = ([-1.4, 0, 1.4] as const).flatMap(u => [at(u, .5), at(u, 1.6)]).every(([x, z]) => {
+      const built = [...CITY_TERRACES.map(terrace => insideOutline(x, z, terrace.outline) ? terrace.y : -99), ...CITY_DECKS.map(deck => deckHeight(deck, x, z, .3) ?? -99), cityTerrainHeight(x, z)];
+      return Math.max(...built) < top + 1.1 - BUTTRESS.drop && !CITY_LOTS.some(lot => insideOutline(x, z, lot.outline)) && CITY_MARKERS.every(m => Math.hypot(m.x - x, m.z - z) > 2.5);
+    });
+    if (!open) continue;
+    walls(into, outline, top, outline, FOUNDATION_Y, COLORS.white);
+    // The cap slopes back up to the wall.
+    const [a, b, c, d] = outline.map(([x, z], k): P3 => [x, top + (k < 2 ? .6 : 0), z]);
+    quad(into, a, b, c, d, [out[0] * .1, 1, out[1] * .1], COLORS.parapet);
+    for (const [high, low, side] of [[b, c, 1], [a, d, -1]] as const) face(into, high, low, [high[0], top, high[2]], [dx * side, 0, dz * side], COLORS.white);
+  }
+}
+
 /** Streets lie this far above their terrace. */
 const PAINT_LIFT = .02;
 const TERRAIN_CELL = 2.5;
@@ -195,16 +216,19 @@ function joined(...parts: readonly Triangles[]): Triangles {
 
 export interface CityGeometry { readonly solid: Triangles; readonly collision: Triangles; readonly terrain: Triangles; readonly paint: Triangles; readonly markers: Triangles }
 /** `solid` is drawn, `collision` has smooth slopes under its stairs; terrain serves both purposes.
- * `dressed` leaves the plain building masses out of `solid`: cityBuildings and cityDressing draw real ones there.
+ * `dressed` leaves the plain building masses and cliffs out of `solid`: cityBuildings, cityDressing and cityCliffs draw real ones there.
  * Only the preview needs its own stand-in field: the region has the real meadow. */
 export function buildCityGeometry(withField = true, dressed = false): CityGeometry {
   const shared = triangles(), steps = triangles(), slopes = triangles(), paint = triangles(), markers = triangles(), masses = dressed ? slopes : shared;
   for (const cliff of CITY_CLIFFS) {
-    walls(shared, cliff.top, cliff.topY, cliff.foot, cliff.footY, COLORS.rock);
-    walls(shared, cliff.foot, cliff.footY, cliff.foot, FOUNDATION_Y, COLORS.rock);
+    walls(masses, cliff.top, cliff.topY, cliff.foot, cliff.footY, COLORS.rock);
+    walls(masses, cliff.foot, cliff.footY, cliff.foot, FOUNDATION_Y, COLORS.rock);
   }
   for (const terrace of CITY_TERRACES) {
     prism(shared, terrace.outline, FOUNDATION_Y, terrace.y, PAVING[terrace.y], COLORS.wall);
+    const turn = Math.sign(signedArea(terrace.outline));
+    // The cliffs carry the two highest terraces.
+    if (!CITY_CLIFFS.some(cliff => cliff.top === terrace.outline)) terrace.outline.forEach(([x, z], i) => { const [nx, nz] = terrace.outline[(i + 1) % terrace.outline.length], l = Math.hypot(nx - x, nz - z); buttresses(shared, [x, z, terrace.y], [nx, nz, terrace.y], [(nz - z) / l * turn, (x - nx) / l * turn]); });
     if (terrace.parapet) terrace.outline.forEach(([x, z], i) => {
       const o = terrace.outline, at = (k: number) => o[(i + k + o.length) % o.length], [nx, nz] = at(1);
       const rail = terrace.parapet === 'rail';
@@ -225,6 +249,10 @@ export function buildCityGeometry(withField = true, dressed = false): CityGeomet
     for (const [from, to] of [[0, head], [tail, last]]) ribbon(pier ? steps : paint, drawn, deck.half, color, 0, from, to);
     skirts(slopes, deck.line, deck.half, bottom, side); skirts(steps, drawn, deck.half, bottom, side);
     if (deck.id === 'aqueduct') arches(shared, deck);
+    if (deck.kind === 'solid') {
+      const edges = deckEdges(deck.line, deck.half);
+      for (const [near, far] of [['left', 'right'], ['right', 'left']] as const) for (let i = 1; i < edges.length; i++) { const a = edges[i - 1][near], o = edges[i - 1][far], l = Math.hypot(a[0] - o[0], a[1] - o[1]), b = edges[i][near], k = Math.hypot(b[0] - a[0], b[1] - a[1]), side = Math.sign((b[1] - a[1]) * (a[0] - o[0]) - (b[0] - a[0]) * (a[1] - o[1])); if (l && k) buttresses(shared, [...a, deck.line[i - 1][2]], [...b, deck.line[i][2]], [(b[1] - a[1]) / k * side, (a[0] - b[0]) / k * side]); }
+    }
     if (deck.parapet) {
       const edges = deckEdges(deck.line, deck.half - PARAPET_HALF);
       for (const side of ['left', 'right'] as const) for (let i = 1; i < edges.length; i++)
