@@ -1,7 +1,21 @@
 # ProjectRondo — Developer Handoff
 
-Last updated: 2026-12-08. Purpose: everything the next machine / developer / Claude session needs to
+Last updated: 2026-12-09. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
+
+## Playable mahjong in 白石台麻館 (2026-12-09)
+
+- After the introduction, 一目元 offers 打麻將 or 聊天. The table is Taiwanese 16-tile mahjong, one round, no time limits; leaving
+  early discards the game, and nothing is saved or rewarded. 一目元 plays the other three hands with its tentacles.
+- `src/vendor/taiwan-mahjong` is the owner's TaiwanMahjong rules engine and bots (Rust to WASM, MIT; its README has the
+  version). Only the engine, the title song and three sounds come from there, none of its characters or art.
+- `presentation/parlor/MahjongTable.svelte` is the table, `mahjongGame.ts` the engine wrapper, `domain/town/mahjongTable.ts` names
+  and scoring text. The room plays TaiwanMahjong's title song (`music.parlor`; see `public/audio/CREDITS.md`).
+
+## Known visual issues in the city (owner, 2026-12-09; not fixed yet)
+
+- Some town roads overlap at the same height and flicker (z-fighting).
+- Some wall joins show gaps.
 
 ## Sea, sunlight and shadows (2026-12-08)
 
@@ -1135,7 +1149,7 @@ The middle east townhouse on Ivory Street (`east-house-1`) is now enterable as *
 
 The first member character, **一目元** (member01, a floating one-eyed jellyfish), hovers in the aisle seat of the back table. `public/models/ichimoku-gen.glb` is a derivative of the ProjectVtuber VRM made by `tools/npc-model/import.mjs` (see its README); the VRM itself stays outside this repository. `ichimokuGen.ts` drives a procedural idle (float, rippling tentacles, eye following the player within the VRM look-at range, blink). Talking (**交談**) plays `content/dialogue/parlor/*.dlg`: an introduction on the first talk, then three rotating topics. Talks never change chapter progress; the count is kept separately in LocalStorage `rondo.parlor.v1`.
 
-Not done: no playable mahjong (the Virtual series web game may later be embedded through an arcade cabinet), no map/atlas marker for the parlor, and the furniture is procedural. Codex reference images for Tripo replacements (table, chair, signboard) are outside the repo in `Data\20_Assets\Art\2026-11-02_rondo-mahjong-parlor-tripo-refs`. The member's terms currently cover the Virtual series, streams and related content; confirm Rondo use before a public deploy.
+Mahjong is playable since 2026-12-09 (see the top of this file). Not done: no map/atlas marker for the parlor, and the furniture is procedural. Codex reference images for Tripo replacements (table, chair, signboard) are outside the repo in `Data\20_Assets\Art\2026-11-02_rondo-mahjong-parlor-tripo-refs`. The member's terms currently cover the Virtual series, streams and related content; confirm Rondo use before a public deploy.
 
 ## 2026-11-02 — H01(Small Eyes)-B01 player and side-plate motion
 

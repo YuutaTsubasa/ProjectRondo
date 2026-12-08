@@ -14,6 +14,7 @@
  import RegionHud from '../presentation/region/RegionHud.svelte';
  import RegionMap from '../presentation/region/RegionMap.svelte';
  import InformationDialog from '../presentation/menu/InformationDialog.svelte';
+ import MahjongTable from '../presentation/parlor/MahjongTable.svelte';
  import DialogueOverlay from '../presentation/dialogue/DialogueOverlay.svelte';
  import {createDialogueSession,type DialogueSession} from '../presentation/dialogue/dialogueSession.svelte';
  import {REGION_VISTAS,completeRegionExpedition,discoverRegionSite} from '../domain/region/regionProgress';
@@ -32,7 +33,7 @@
  let safePosition:RegionPoint={...saved.position};
  let mode=$state<'world'|StageId>('world'),loading=$state(true),epoch=$state(0),readySent=$state(false);
  let mapFromIntroduction=$state(false);
- let modal=$state<'map'|'paused'|'expedition'|null>(null),pendingExpedition=$state<StageId>('course');
+ let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|null>(null),pendingExpedition=$state<StageId>('course');
  let heading=$state(0);
  let playerHeading=$state(180);
  let error=$state(''),locationLabel=$state('白色王城'),notice=$state(''),saveWarning=$state(false);
@@ -77,10 +78,11 @@
   }
   if(Date.now()-lastSavedAt>5000&&onGround)persist();
  }
- function finishTalk(){parlorTalks++;writeParlorTalks(storage,parlorTalks);dialogue=undefined;dialogueId=null;}
+ /** The introduction ends with an invitation, so it leads straight to the parlor menu. */
+ function finishTalk(){const introduced=parlorTalks===0;parlorTalks++;writeParlorTalks(storage,parlorTalks);dialogue=undefined;dialogueId=null;if(introduced)modal='parlor';}
  function interact(){
   if(paused)return;
-  if(parlorSpot){if(parlorSpot==='host')openTalk(parlorTalk(parlorTalks));else leaveParlor();return;}
+  if(parlorSpot){if(parlorSpot==='exit')leaveParlor();else if(parlorTalks===0)openTalk(parlorTalk(0));else modal='parlor';return;}
   if(nearDoor){enterParlor();return;}
   if(mode!=='world'||!nearby)return;
   if(isStageId(nearby.id)){pendingExpedition=nearby.id;modal='expedition';return;}
@@ -107,7 +109,7 @@
  function leave(){persist();onExit?.();}
  function reset(){world?.reset();position={...REGION_SPAWN};safePosition={...REGION_SPAWN};spawn={...REGION_SPAWN};persist();resume();inform('已返回王城南門');}
  function keydown(event:KeyboardEvent){
-  if(modal==='expedition')return;
+  if(modal==='expedition'||modal==='parlor'||modal==='mahjong')return;
   if(event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||mode!=='world'||loading||fading||dialogue||error)return;
   if(event.key==='Escape'){event.preventDefault();if(modal==='map')closeMap();else if(modal)resume();else pause();}
   else if(event.key.toLowerCase()==='m'&&(!modal||modal==='map')){event.preventDefault();if(modal)closeMap();else openMap();}
@@ -141,6 +143,14 @@
 {#if modal==='expedition'&&!error}
  <ExpeditionIntro host={getActivityHost(pendingExpedition)} expedition={pendingExpedition} completed={readStageBest(pendingExpedition)!==null||((pendingExpedition==='course'||pendingExpedition==='palace')&&progress.completedExpeditions.includes(pendingExpedition))} onStart={startExpedition} onClose={resume} onMap={()=>{tracked=pendingExpedition;mapFromIntroduction=true;modal='map';}}/>
 {/if}
+{#if modal==='parlor'&&!error}
+ <InformationDialog title="一目元" ariaLabel="白石台麻館" body="要坐下來打一圈，還是聊聊天？" onClose={resume} actions={[
+  {label:'打麻將',english:'PLAY MAHJONG',run:()=>modal='mahjong',primary:true},
+  {label:'聊天',english:'TALK',run:()=>openTalk(parlorTalk(parlorTalks))},
+  {label:'先不要',english:'BACK',run:resume}
+ ]}/>
+{/if}
+{#if modal==='mahjong'&&!error}<MahjongTable onClose={resume} playCue={cue=>world?.playCue(cue)}/>{/if}
 {#if error}
  <InformationDialog title="暫時無法抵達" body={error} actions={[
   {label:'重新載入',english:'RETRY',run:retry,primary:true},

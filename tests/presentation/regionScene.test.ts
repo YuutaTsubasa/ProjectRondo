@@ -4,6 +4,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createRegionScene } from '../../src/presentation/region/regionScene';
+import { PARLOR_ARRIVAL, PARLOR_RETURN } from '../../src/domain/town/mahjongParlor';
 import { REGION_SPAWN } from '../../src/domain/region/regionLayout';
 const state = vi.hoisted(() => ({ havok: vi.fn(), rig: vi.fn(), audio: vi.fn(), events: [] as string[] }));
 vi.mock('../../src/presentation/babylon/havokModule', () => ({ loadHavok: state.havok }));
@@ -101,6 +102,10 @@ it('switches town and meadow music at the gate without restarting inside a zone'
     expect(setMusicScene).toHaveBeenCalledTimes(1);
     step(-66); step(-62); step(-100); step(-60);
     expect(setMusicScene.mock.calls).toEqual([['town'], ['meadow'], ['town']]);
+    // The parlor room lies far south of the gate, but leaving it returns to the town's music.
+    position.copyFromFloats(PARLOR_ARRIVAL.x, PARLOR_ARRIVAL.y, PARLOR_ARRIVAL.z); step(position.z);
+    position.copyFromFloats(PARLOR_RETURN.x, PARLOR_RETURN.y, PARLOR_RETURN.z); step(position.z);
+    expect(setMusicScene.mock.calls.slice(3)).toEqual([['parlor'], ['town']]);
     region.dispose();
   } finally { engine.dispose(); }
 });
@@ -113,7 +118,7 @@ it('keeps the region builder pending until the required music is decoded',async(
   state.audio.mockReturnValue({whenReady,setMusicScene:vi.fn(),dispose:vi.fn()});
   const shown=vi.fn();const building=createRegionScene(engine,document.createElement('canvas')).then(region=>{shown();return region;});
   await vi.waitFor(()=>expect(whenReady).toHaveBeenCalledOnce());expect(shown).not.toHaveBeenCalled();
-  expect(state.audio.mock.calls.at(-1)?.[3]).toEqual({musicCues:['music.town','music.meadow']});
+  expect(state.audio.mock.calls.at(-1)?.[3]).toEqual({musicCues:['music.town','music.meadow','music.parlor']});
   ready();const region=await building;expect(shown).toHaveBeenCalledOnce();region.dispose();
  }finally{engine.dispose();}
 });

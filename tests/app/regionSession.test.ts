@@ -16,7 +16,7 @@ const key=(value:string)=>window.dispatchEvent(new KeyboardEvent('keydown',{key:
 const skip=async()=>{button('SKIP').click();await settle();};
 const start=async()=>{app=mount(RegionSession,{target:document.body,props:{onReady:vi.fn(),onFailure:vi.fn(),onExit:vi.fn()}});await settle();};
 const move=async(id:string)=>{button('fixture '+id).click();await settle();};
-afterEach(async()=>{if(app)await unmount(app);app=undefined;document.body.innerHTML='';document.documentElement.removeAttribute('data-defer-region-ready');localStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();});
+afterEach(async()=>{if(app)await unmount(app);app=undefined;document.body.innerHTML='';document.documentElement.removeAttribute('data-defer-region-ready');localStorage.clear();vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals();});
 it('starts directly in exploration with no mandatory story or tracked quest',async()=>{
  await start();expect(document.querySelector('.overlay')).toBeNull();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();expect(document.body.textContent).toContain('自由探索白色王城');
 });
@@ -56,7 +56,8 @@ it('recovers an expedition loading failure back to the region',async()=>{
 });
 
 it('keeps world input suspended throughout the AVG outro and reuses its HUD',async()=>{
- await start();await move('parlor door');key('e');await settle();await move('parlor host');key('e');await settle();await skip();[...document.querySelectorAll('button')].find(b=>b.textContent?.includes('你在看哪裡？'))!.click();await settle();const hud=document.querySelector('.hud');expect(hud?.classList.contains('subdued')).toBe(true);
+ const {PARLOR_SAVE_KEY}=await import('../../src/app/parlorSave');localStorage.setItem(PARLOR_SAVE_KEY,JSON.stringify({version:1,talks:1}));
+ await start();await move('parlor door');key('e');await settle();await move('parlor host');key('e');await settle();button('聊天').click();await settle();const hud=document.querySelector('.hud');expect(hud?.classList.contains('subdued')).toBe(true);
  vi.stubGlobal('matchMedia',()=>({matches:false,addEventListener:()=>{},removeEventListener:()=>{}}));vi.useFakeTimers();
  button('SKIP').click();flushSync();
  expect(document.querySelector('.overlay.leaving')).not.toBeNull();expect(document.querySelector('[data-world-paused=true]')).not.toBeNull();
@@ -124,7 +125,14 @@ it('enters the mahjong parlor, talks to 一目元 and leaves at its door',async(
  [...document.querySelectorAll('button')].find(b=>b.textContent?.includes('你在看哪裡？'))!.click();await settle();await skip();
  expect(button('SKIP')).toBeUndefined();
  expect(JSON.parse(localStorage.getItem(PARLOR_SAVE_KEY)!).talks).toBe(1);
- key('e');await settle();expect(document.querySelector('.chapter .titles p')?.textContent).toContain('花牌要分開收');await skip();
+ // The introduction leads to the parlor menu; later visits open it directly.
+ const menu=()=>document.querySelector('[role=dialog][aria-label="白石台麻館"]');
+ expect(menu()).not.toBeNull();button('先不要').click();await settle();expect(menu()).toBeNull();
+ key('e');await settle();button('聊天').click();await settle();expect(document.querySelector('.chapter .titles p')?.textContent).toContain('花牌要分開收');await skip();expect(menu()).toBeNull();
+ key('e');await settle();button('打麻將').click();await settle();
+ expect(document.querySelector('[aria-label="白石台麻館牌桌"]')).not.toBeNull();expect(document.querySelector('[data-world-paused=true]')).not.toBeNull();
+ document.querySelector('.mahjong')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await settle();
+ expect(document.querySelector('.mahjong')).toBeNull();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
  await move('parlor exit');key('e');await settle();
  expect(document.querySelector('[data-world-paused]')).toBe(worldNode);
  expect(teleported()).toEqual({point:PARLOR_RETURN,facing:{x:0,z:-1}});

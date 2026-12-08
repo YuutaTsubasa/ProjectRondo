@@ -114,9 +114,9 @@ export async function createRegionScene(
     applyClearDay(scene, sun);
     balanceLight(scene, [terrain.ground, ...city.receivers, ...dressing.casters, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes]);
     scene.fogDensity = .0013;
-    const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:['music.town','music.meadow']});
+    const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:['music.town','music.meadow','music.parlor']});
     parts.audio = audio;
-    let musicScene = regionMusicScene(initial.z);
+    let musicZone = regionMusicScene(initial.z), musicScene: 'town' | 'meadow' | 'parlor' = musicZone;
     audio.setMusicScene(musicScene);
     let disposed = false;
     // The two last footholds, a second apart: a fall returns to the older one, clear of the edge.
@@ -147,7 +147,10 @@ export async function createRegionScene(
       }
       castNear(position);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
-      const nextMusicScene = regionMusicScene(rig.player.root.position.z, musicScene);
+      const indoors = inParlor(position);
+      // The room sits far outside the city, so its own z says nothing about the zone.
+      if (!indoors) musicZone = regionMusicScene(rig.player.root.position.z, musicZone);
+      const nextMusicScene = indoors ? 'parlor' : musicZone;
       if (nextMusicScene !== musicScene) {
         musicScene = nextMusicScene;
         audio.setMusicScene(musicScene);
