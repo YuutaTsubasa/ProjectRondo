@@ -3,11 +3,12 @@
 Last updated: 2026-12-08. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
-## First modelled stage host (2026-12-08)
+## Modelled stage hosts (2026-12-08)
 
-The host of stage 1 (`course`) is a rigged character with an idle animation: `createStageHost` in `stageHost.ts` hides his block
-figure and stands in its place. The other nine are still blocks. Made from a generated reference image with Tripo HD v3.5, Tripo's
-biped rig and its `idle` preset; `tools/npc-model/README.md` says how to repack him. His face is a little pale.
+All ten stage hosts are rigged characters with an idle animation, placed by `createStageHosts` in `stageHost.ts`; the block figures
+are gone. There are two models, a man in blue and a woman in teal, five posts each: `uniform` in `src/content/activityHosts.ts`
+picks one. Made from generated reference images with Tripo HD v3.5, Tripo's biped rig and its `idle` preset;
+`tools/npc-model/README.md` says how to repack them. Their faces are a little pale.
 
 ## The whole city is modelled (2026-12-08)
 

@@ -20,8 +20,8 @@ it('keeps interactions and every road clear of scenery colliders', () => {
       }
     }
     expect(isBlocked(COURSE_RETURN.x, COURSE_RETURN.z)).toBe(false);
-    for(const target of REGION_INTERACTION_PLACES){
-      const pole=scene.getMeshByName((target.kind==='expedition'?'region-activity-host-':'region-beacon-base-')+target.id)!;
+    for(const target of REGION_INTERACTION_PLACES.filter(place=>place.kind!=='expedition')){
+      const pole=scene.getMeshByName('region-beacon-base-'+target.id)!;
       expect([pole.position.x,pole.position.z]).toEqual([target.x,target.z]);
     }
     expect(scene.meshes.some(m=>m.name.startsWith('region-ruins-'))).toBe(false);

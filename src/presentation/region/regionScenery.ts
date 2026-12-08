@@ -21,7 +21,6 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { createStoneTextures, applyStoneUV } from '../palace/palaceStoneSurface';
 import { applyWind } from '../babylon/wind';
 import { rng } from '../../domain/math/rng';
-import {createActivityHosts} from './activityHosts';
 
 export function createRegionScenery(scene: Scene) {
   const casters: AbstractMesh[] = [], receivers: AbstractMesh[] = [], cameraSolids: TownBounds[] = [];
@@ -63,7 +62,6 @@ export function createRegionScenery(scene: Scene) {
     const halo = CreateTorus('region-beacon-ring-' + place.id, { diameter: .85, thickness: .055, tessellation: 24 }, scene);
     halo.position.set(x, y + 1.75, z); register(halo, metal);
   }
-  const hosts=createActivityHosts(scene);casters.push(...hosts.meshes);receivers.push(...hosts.meshes);
   // The white stone ring: a modest ring of columns, not a wall across the main road.
   for (const [x, z, height] of [[6, -121, 3.4], [-6, -121, 4.8], [6, -113, 2.3], [-6, -113, 3.4]]) post('relay-column', x, z, height, .8, ivory);
   box('relay-lintel', -6, regionHeight(-6, -117) + 4.8, -117, 1.2, .65, 9, ivory);

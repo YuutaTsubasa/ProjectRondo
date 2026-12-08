@@ -31,7 +31,7 @@ import { createParlorInterior } from '../parlor/parlorInterior';
 import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongParlor';
 import { createRegionTerrain } from './regionTerrain';
 import { createRegionScenery } from './regionScenery';
-import { createStageHost } from './stageHost';
+import { createStageHosts } from './stageHost';
 
 export interface RegionScene {
   readonly scene: Scene;
@@ -67,7 +67,7 @@ export async function createRegionScene(
     const terrain = createRegionTerrain(scene);
     createWind(scene);
     const scenery = createRegionScenery(scene);
-    const stageHost = await createStageHost(scene, 'course');
+    const stageHosts = await createStageHosts(scene);
     const objectiveMarker = createRegionObjectiveMarker(scene);
     const initial = isRegionPositionSafe(spawn) ? spawn : REGION_SPAWN;
     const arrival = initial === spawn ? facing : REGION_SPAWN_FACING, arrivalYaw = Math.atan2(-arrival.x, -arrival.z);
@@ -87,8 +87,8 @@ export async function createRegionScene(
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
     rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters);
-    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHost.meshes], 70);
-    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHost.meshes, ...parlor.receivers);
+    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes], 70);
+    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers);
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
     applyClearDay(scene, sun);
