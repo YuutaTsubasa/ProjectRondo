@@ -148,7 +148,7 @@ export async function createRegionScene(
           if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
         }
       }
-      castNear(position);
+      castNear(position); stageHosts.update(position, dt);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       const indoors = inParlor(position);
       // The room sits far outside the city, so its own z says nothing about the zone.

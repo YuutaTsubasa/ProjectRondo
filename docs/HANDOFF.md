@@ -23,13 +23,15 @@ pick this up cold. The repo is the source of truth; this file is the map.
   pigeons that fly off when the player comes near.
 - `cityCliffs.ts` draws the cliffs as rock over the smooth collision faces. High retaining walls have buttresses (`cityGeometry.ts`,
   with collision). The hills have blended ground colours and 110 instanced trees.
+- Pier decks are laid with boards and stand on piles. Stage hosts turn towards a player within 6 m.
+- The 3D stages' piers and towers meet the sea in foam: `createFootingMap` in `shoreMap.ts`, from the `footings` of `speedWorld.ts`.
 - 白石台麻館 is on the maps and can be tracked (`REGION_MAP_PLACES`, `REGION_TARGETS`). It counts for no record.
 - The atlas was re-baked. The parlor's signs use a subset of Noto Serif TC Black (`public/fonts/rondo-sign-serif-900.woff2`).
 
 ## Sea, sunlight and shadows (2026-12-08)
 
 - `townSea.ts` draws the sea in one opaque pass: rippled sky and sun reflections, pale shallows and foam. The region passes it
-  `createShoreMap()` (distance to the coast, one cell per metre, from `isLand` in `cityPlan.ts`); the 3D stages have open water.
+  `createShoreMap()` (distance to the coast, one cell per metre, from `isLand` in `cityPlan.ts`).
 - Stone used to take most of its light from the environment map, which also fills shade, so shadows barely showed.
   `balanceLight` in `regionScene.ts` moves that share to the sun. Paving is a little darker for the same reason.
 - The region and the 3D stages use shadow bias .002 and normal bias .01; the shared values striped the paving and lost leg shadows.

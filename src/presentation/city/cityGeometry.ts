@@ -103,6 +103,17 @@ function treads(into: Triangles, line: readonly DeckPoint[], half: number, from:
   }
 }
 
+export const PLANKS = [1, .88, .95, .82].map(by => shade(COLORS.wood, by));
+/** A pier's deck: boards laid across it. */
+function boards(into: Triangles, line: readonly DeckPoint[], half: number): void {
+  const edges = deckEdges(line, half);
+  for (let i = 1, n = 0; i < line.length; i++) {
+    const a = edges[i - 1], b = edges[i], count = Math.max(1, Math.round(Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]) / .45));
+    const at = (side: 'left' | 'right', t: number): P3 => [a[side][0] + (b[side][0] - a[side][0]) * t, line[i - 1][2] + (line[i][2] - line[i - 1][2]) * t, a[side][1] + (b[side][1] - a[side][1]) * t];
+    for (let k = 0; k < count; k++, n++) quad(into, at('left', k / count), at('left', (k + 1) / count), at('right', (k + 1) / count), at('right', k / count), [0, 1, 0], PLANKS[n * 7 % 11 % 4]);
+  }
+}
+
 const PARAPET_HEIGHT = 1, PARAPET_HALF = .2, PARAPET_PIECE = .25;
 const RAIL_HALF = .05, RAIL_POSTS = 1.5;
 /** A see-through railing: a thin top bar on posts. */
@@ -245,8 +256,9 @@ export function buildCityGeometry(withField = true, dressed = false): CityGeomet
     const color = pier ? COLORS.wood : COLORS.street, side = pier ? COLORS.wood : COLORS.wall, lift = pier ? .04 : PAINT_LIFT;
     const drawn = deck.line.map(([x, z, y]): DeckPoint => [x, z, y + lift]), bottom = deck.kind === 'solid' ? () => FOUNDATION_Y : (y: number) => y - (pier ? .6 : ARCH.depth);
     ribbon(slopes, deck.line, deck.half, color);
-    if (deck.steps) treads(steps, drawn, deck.half, head, tail); else ribbon(steps, drawn, deck.half, color, 0, head, tail);
-    for (const [from, to] of [[0, head], [tail, last]]) ribbon(pier ? steps : paint, drawn, deck.half, color, 0, from, to);
+    if (pier) boards(steps, drawn, deck.half);
+    else if (deck.steps) treads(steps, drawn, deck.half, head, tail); else ribbon(steps, drawn, deck.half, color, 0, head, tail);
+    if (!pier) for (const [from, to] of [[0, head], [tail, last]]) ribbon(paint, drawn, deck.half, color, 0, from, to);
     skirts(slopes, deck.line, deck.half, bottom, side); skirts(steps, drawn, deck.half, bottom, side);
     if (deck.id === 'aqueduct') arches(shared, deck);
     if (deck.kind === 'solid') {

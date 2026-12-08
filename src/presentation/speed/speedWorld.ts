@@ -12,6 +12,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { obstacleOffset, type Obstacle, type SpeedStage } from '../../domain/speed/speedStage';
+import type { Footing } from '../../domain/region/shoreMap';
 import type { SpeedRun } from '../../domain/speed/speedRun';
 import { MASONRY_METRES, createMasonry } from '../babylon/masonry';
 import type { TownModel } from '../city/townModels';
@@ -72,6 +73,8 @@ export interface SpeedWorld {
   readonly receivers: readonly Mesh[];
   /** Scenery by the distance along the route at which it stands, for choosing what casts a shadow. */
   readonly casters: readonly { readonly s: number; readonly mesh: Mesh }[];
+  /** Where piers and towers stand in the sea. */
+  readonly footings: readonly Footing[];
   update(run: SpeedRun): void;
   /** Plays a crystal's hit flash. */
   strike(target: number): void;
@@ -79,7 +82,7 @@ export interface SpeedWorld {
 
 /** The white palace as a race: red marble is hit, blue is slid under, bright gold launches. */
 export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownModel): SpeedWorld {
-  const palace = createPalaceMaterials(scene), slabs = createMasonry(scene, 'paving'), blocks = createMasonry(scene, 'wall'), receivers: Mesh[] = [], casters: { s: number; mesh: Mesh }[] = [];
+  const palace = createPalaceMaterials(scene), slabs = createMasonry(scene, 'paving'), blocks = createMasonry(scene, 'wall'), receivers: Mesh[] = [], casters: { s: number; mesh: Mesh }[] = [], footings: Footing[] = [];
   const paint = (name: string, hex: string, glow: number) => {
     const material = new PBRMaterial(`speed-${name}`, scene), color = Color3.FromHexString(hex).toLinearSpace();
     material.albedoColor = color; material.emissiveColor = color.scale(glow); material.roughness = .5; material.metallic = 0; material.environmentIntensity = .3;
@@ -96,6 +99,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
     mesh.position.set(p.x, p.y, p.z); mesh.rotation.y = at.heading; mesh.isPickable = false;
     return mesh;
   };
+  const foot = (s: number, width: number, depth: number) => { const { x, z, heading } = stage.at(s); footings.push({ x, z, width, depth, turn: heading }); };
   const box = (width: number, height: number, depth: number, material: PBRMaterial) => { const mesh = createBeveledBox('speed-box', { width, height, depth }, scene); mesh.material = material; return mesh; };
   const column = (height: number, radius: number, material: PBRMaterial) => { const mesh = createColumn('speed-column', { height, radius }, scene); mesh.material = material; return mesh; };
   const strip = (material: PBRMaterial, fill: (strip: Strip) => void) => { const result = new Strip(stage); fill(result); const mesh = result.build(scene, 'speed-strip'); mesh.material = material; return mesh; };
@@ -140,6 +144,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
         const at = stage.at(s), top = at.y - THICKNESS;
         if (!clearBelow(s, at.y - 5)) continue;
         if (s >= road.from + 2 && s <= road.to - 2) {
+          foot(s, half * 2 - 2, 3);
           parts.push(place(box(half * 2 - 2, top - FOOTING, 3, blocks), s, 0, (FOOTING - top) / 2 - THICKNESS));
           parts.push(place(box(half * 2 - 1.2, .5, 3.8, palace.light), s, 0, -THICKNESS - 13));
         }
@@ -168,7 +173,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
     })];
     for (let s = from + 25; s < to; s += 30) {
       parts.push(place(box(10, .4, .7, palace.light), s, 0, -.55));
-      if (clearBelow(s, stage.at(s).y - 5)) { const top = stage.at(s).y - .7; parts.push(place(box(1.4, top - FOOTING, 1.4, blocks), s, 0, (FOOTING - top) / 2 - .7)); }
+      if (clearBelow(s, stage.at(s).y - 5)) { const top = stage.at(s).y - .7; foot(s, 1.4, 1.4); parts.push(place(box(1.4, top - FOOTING, 1.4, blocks), s, 0, (FOOTING - top) / 2 - .7)); }
     }
     for (const mesh of merge(`speed-rails-${from}`, parts)) mesh.freezeWorldMatrix();
   }
@@ -181,7 +186,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
     for (const mesh of merge(`speed-gate-${s}`, parts)) { mesh.freezeWorldMatrix(); casters.push({ s, mesh }); }
   }
 
-  createTowers(scene, stage, palace, blocks, centre, tower);
+  footings.push(...createTowers(scene, stage, palace, blocks, centre, tower));
 
   const obstacles = stage.obstacles.map(o => { const mesh = createObstacle(o); place(mesh, o.s, o.d, 0); casters.push({ s: o.s, mesh }); return mesh; });
   function createObstacle(o: Obstacle): Mesh {
@@ -225,7 +230,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
   shade.disableLighting = true; shade.emissiveColor = new Color3(.02, .03, .06); shade.alpha = .4; spot.material = shade;
 
   return {
-    receivers, casters,
+    receivers, casters, footings,
     strike(target) { crystals.flash(hung.indexOf(target)); },
     update(run) {
       shade.alpha = run.mode === 'ground' ? .12 : .42; spot.setEnabled(run.mode !== 'rail' && !!stage.roadAt(run.s)); place(spot, run.s, run.d, .05); spot.rotation.x = -Math.atan(stage.at(run.s).slope);
@@ -237,8 +242,8 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
 }
 
 /** Palace towers standing in the sea off both sides of the route, one to run towards at the end, and any the route circles. */
-function createTowers(scene: Scene, stage: SpeedStage, palace: PalaceMaterials, blocks: PBRMaterial, centre: readonly { x: number; y: number; z: number }[], model: TownModel): void {
-  const width = 10, depth = 110, crown = 27, parts: Mesh[] = [];
+function createTowers(scene: Scene, stage: SpeedStage, palace: PalaceMaterials, blocks: PBRMaterial, centre: readonly { x: number; y: number; z: number }[], model: TownModel): Footing[] {
+  const width = 10, depth = 110, crown = 27, parts: Mesh[] = [], footings: Footing[] = [];
   const add = (mesh: Mesh, x: number, y: number, z: number, material: PBRMaterial) => { mesh.position.set(x, y, z); mesh.material = material; parts.push(mesh); return mesh; };
   const box = (w: number, h: number, d: number) => createBeveledBox('speed-tower', { width: w, height: h, depth: d }, scene);
   add(box(width, depth, width), 0, -depth / 2, 0, blocks);
@@ -250,6 +255,7 @@ function createTowers(scene: Scene, stage: SpeedStage, palace: PalaceMaterials, 
   for (const mesh of templates) mesh.isVisible = false;
   /** `top` is the height its dome reaches; the modelled crown stands on a plain pier. */
   const raise = (x: number, top: number, z: number, turn: number, scale = 1) => {
+    footings.push({ x, z, width: width * scale, depth: width * scale, turn });
     top -= (crown - 10) * scale; model.place(x, top + .3 * scale, z, crown * scale, turn + Math.PI);
     for (const template of templates) {
       const mesh = template.createInstance(template.name);
@@ -267,4 +273,5 @@ function createTowers(scene: Scene, stage: SpeedStage, palace: PalaceMaterials, 
     const [from, to] = stage.circled, ring = centre.slice(Math.ceil(from / 10), Math.floor(to / 10)), mean = (axis: 'x' | 'z') => ring.reduce((sum, p) => sum + p[axis], 0) / ring.length;
     raise(mean('x'), stage.at(from).y + 34, mean('z'), 0, 4);
   }
+  return footings;
 }

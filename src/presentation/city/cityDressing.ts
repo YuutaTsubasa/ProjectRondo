@@ -5,7 +5,7 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
-import { CITY_LOTS, CITY_TOWERS, SEA_Y, circle, citySurfaceHeight, cityTerrainHeight, type PlanPoint } from '../../domain/city/cityPlan';
+import { CITY_DECKS, CITY_LOTS, CITY_TOWERS, SEA_Y, circle, citySurfaceHeight, cityTerrainHeight, type PlanPoint } from '../../domain/city/cityPlan';
 import { createNaturalFoliage } from '../babylon/naturalFoliage';
 import { applyWind } from '../babylon/wind';
 import { MAIN_SHAFT_TOP, createFinish, linear, opening, type CityFinish } from './cityBuildings';
@@ -134,6 +134,11 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     body(x, z, 1.1, 1.4, 3.2);
   });
   for (const [x, z] of BOLLARDS) { const y = ground(x, z); post(x, z, .16, y, y + .5, C.iron); post(x, z, .23, y + .5, y + .62, C.iron); body(x, z, .4, .6, .4); }
+  // Piles either side of every pier, out over the water.
+  for (const { id, half, line: [, , low, end] } of CITY_DECKS) if (id.startsWith('pier')) {
+    const length = Math.hypot(end[0] - low[0], end[1] - low[1]), dx = (end[0] - low[0]) / length, dz = (end[1] - low[1]) / length;
+    for (let s = .6; s < length; s += (length - 1.2) / 5) for (const side of [-1, 1]) { const x = low[0] + dx * s - dz * side * half, z = low[1] + dz * s + dx * side * half; post(x, z, .2, -8, low[2] + .75, C.wood, 8); post(x, z, .23, low[2] + .62, low[2] + .8, C.iron, 8); }
+  }
   createFountain(scene, post, body, ground(...FOUNTAIN));
   for (const [[ax, az], [bx, bz], y] of BUNTING) {
     const count = 26, p = (t: number): P3 => [ax + (bx - ax) * t, y - Math.sin(t * Math.PI) * 1.1, az + (bz - az) * t];

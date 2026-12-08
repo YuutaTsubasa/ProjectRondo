@@ -15,6 +15,7 @@ import { createAtmosphere } from '../babylon/postProcessing';
 import { createShadows } from '../babylon/shadows';
 import { exposeDevHandle } from '../babylon/devHandles';
 import { loadTownModel } from '../city/townModels';
+import { createFootingMap } from '../../domain/region/shoreMap';
 import { createTownSea } from '../town/townSea';
 import { createHubAudio } from '../audio/hubAudio';
 import { waitForAudioReadiness } from '../audio/audioReadiness';
@@ -72,7 +73,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     // As in the region: clears the stripes the shared bias leaves on stone.
     shadows.generator.bias = .002; shadows.generator.normalBias = .01;
     shadows.receive(...world.receivers);
-    const middle = stage.at(stage.length / 2), sea = createTownSea(scene);
+    const middle = stage.at(stage.length / 2), sea = createTownSea(scene, createFootingMap(world.footings));
     sea.position.set(middle.x, -8, middle.z); sea.scaling.set(3, 1, 3);
     createClouds(scene); createAtmosphere(scene, camera); applyClearDay(scene, sun); scene.fogDensity = .0014;
 

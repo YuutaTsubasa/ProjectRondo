@@ -17,9 +17,11 @@ export const STAGE_HOST_MODELS: Record<ActivityHost['uniform'], { readonly url: 
 };
 /** Hosts further from the camera than this are hidden and stop animating. */
 const RANGE = 85;
+/** A host turns towards a player this close, at this many radians a second, and back once they leave. */
+const NOTICE = 6, TURN = 2.6, SOUTH = Math.PI / 2;
 
 /** Stands a host, playing the idle, at every stage. Hosts in the same uniform share geometry and materials. */
-export async function createStageHosts(scene: Scene): Promise<{ meshes: AbstractMesh[] }> {
+export async function createStageHosts(scene: Scene): Promise<{ meshes: AbstractMesh[]; update(player: Vector3, dt: number): void }> {
   const load = async (uniform: ActivityHost['uniform']) => {
     const container = await LoadAssetContainerAsync(STAGE_HOST_MODELS[uniform].url, scene);
     for (const material of container.materials) if (material instanceof PBRMaterial) { material.environmentIntensity = .3; material.specularIntensity = .35; }
@@ -34,7 +36,7 @@ export async function createStageHosts(scene: Scene): Promise<{ meshes: Abstract
     const root = new TransformNode('region-stage-host-' + stageId, scene);
     for (const node of rootNodes) node.parent = root;
     // The models face +X; hosts face south, towards whoever arrives.
-    root.position.set(place.x, regionHeight(place.x, place.z), place.z); root.rotation.y = Math.PI / 2; root.scaling.setAll(STAGE_HOST_MODELS[uniform].height);
+    root.position.set(place.x, regionHeight(place.x, place.z), place.z); root.rotation.y = SOUTH; root.scaling.setAll(STAGE_HOST_MODELS[uniform].height);
     for (const mesh of root.getChildMeshes()) if (mesh.getTotalVertices() > 0) { mesh.isPickable = false; meshes.push(mesh); }
     // Spread over the loop, so that two hosts in sight do not move in step.
     idle.start(true); idle.goToFrame(idle.from + (idle.to - idle.from) * i / ACTIVITY_HOSTS.length);
@@ -49,5 +51,13 @@ export async function createStageHosts(scene: Scene): Promise<{ meshes: Abstract
       if (near) idle.play(true); else idle.pause();
     }
   });
-  return { meshes };
+  return { meshes, update(player, dt) {
+    for (const { root } of hosts) {
+      if (!root.isEnabled()) continue;
+      const dx = player.x - root.position.x, dz = player.z - root.position.z, distance = Math.hypot(dx, dz);
+      const wanted = distance < NOTICE && distance > .3 && Math.abs(player.y - root.position.y) < 3 ? Math.atan2(-dz, dx) : SOUTH, off = Math.atan2(Math.sin(wanted - root.rotation.y), Math.cos(wanted - root.rotation.y));
+      // Slows down into the pose, so a walking player is not tracked stiffly.
+      if (Math.abs(off) > .002) root.rotation.y += Math.sign(off) * Math.min(Math.abs(off) * Math.min(1, dt * 5), TURN * dt);
+    }
+  } };
 }

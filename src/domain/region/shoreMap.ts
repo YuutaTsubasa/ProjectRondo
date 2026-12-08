@@ -9,6 +9,26 @@ export interface ShoreMap {
   readonly area: readonly [x: number, z: number, width: number, depth: number];
 }
 
+/** A rectangle of stone standing in the sea, turned about Y. */
+export interface Footing { readonly x: number; readonly z: number; readonly width: number; readonly depth: number; readonly turn: number }
+
+/** Distance from piers and towers in open water, one cell per metre. */
+export function createFootingMap(footings: readonly Footing[]): ShoreMap {
+  const margin = (f: Footing) => Math.ceil(Math.hypot(f.width, f.depth) / 2 + SHORE_REACH) + 2;
+  const minX = Math.floor(Math.min(...footings.map(f => f.x - margin(f)))), minZ = Math.floor(Math.min(...footings.map(f => f.z - margin(f))));
+  const width = Math.ceil(Math.max(...footings.map(f => f.x + margin(f)))) - minX, height = Math.ceil(Math.max(...footings.map(f => f.z + margin(f)))) - minZ;
+  const data = new Uint8Array(width * height).fill(255);
+  for (const f of footings) {
+    const reach = margin(f), sin = Math.sin(f.turn), cos = Math.cos(f.turn), left = Math.floor(f.x) - minX, top = Math.floor(f.z) - minZ;
+    for (let z = Math.max(0, top - reach); z < Math.min(height, top + reach); z++) for (let x = Math.max(0, left - reach); x < Math.min(width, left + reach); x++) {
+      const dx = minX + x + .5 - f.x, dz = minZ + z + .5 - f.z, i = z * width + x;
+      const away = Math.hypot(Math.max(0, Math.abs(dx * cos - dz * sin) - f.width / 2), Math.max(0, Math.abs(dx * sin + dz * cos) - f.depth / 2));
+      data[i] = Math.min(data[i], away / SHORE_REACH * 255);
+    }
+  }
+  return { data, width, height, area: [minX, minZ, width, height] };
+}
+
 /** Distance from the region's coast, one cell per metre: field, quays and breakwaters. */
 export function createShoreMap(): ShoreMap {
   const minX = -200, minZ = -300, width = 170, height = 720, distance = new Float32Array(width * height);

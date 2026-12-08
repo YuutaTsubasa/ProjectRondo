@@ -11,7 +11,7 @@ import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugi
 import { MASONRY_METRES, createMasonry } from '../babylon/masonry';
 import { buildCityBuildings, createFinish, linear, type CityFinish } from './cityBuildings';
 import { buildCliffs, noise } from './cityCliffs';
-import { COLORS, PAVING, buildCityGeometry, shade, triangles, type Rgb, type Triangles } from './cityGeometry';
+import { COLORS, PAVING, PLANKS, buildCityGeometry, shade, triangles, type Rgb, type Triangles } from './cityGeometry';
 
 function toMesh(scene: Scene, name: string, source: Triangles): Mesh {
   const mesh = new Mesh(name, scene), data = new VertexData();
@@ -71,7 +71,7 @@ export function createFinishMeshes(scene: Scene, name: string, finish: CityFinis
 /** What each greybox colour becomes in the finished city. */
 const FINISH = new Map<string, readonly [keyof CityFinish, Rgb]>([
   [COLORS.wall, 'wall', '#c9bda6'], [COLORS.street, 'paving', '#c2b6a0'], [COLORS.steps, 'paving', '#cec3ae'], [shade(COLORS.steps, .9), 'paving', '#c0b49e'],
-  [COLORS.white, 'wall', '#dad0bd'], [COLORS.parapet, 'wall', '#e2d9c8'], [COLORS.wood, 'plain', '#86684a'], ...Object.values(PAVING).map(color => [color, 'paving', '#a89c86'] as const),
+  [COLORS.white, 'wall', '#dad0bd'], [COLORS.parapet, 'wall', '#e2d9c8'], ...PLANKS.map((color, i) => [color, 'plain', ['#86684a', '#765a40', '#8f7253', '#6d543c'][i]] as const), ...Object.values(PAVING).map(color => [color, 'paving', '#a89c86'] as const),
 ].map(([color, kind, hex]) => [String(color), [kind, linear(hex as string)]] as const) as never);
 function dress(source: Triangles, into: CityFinish): void {
   for (let i = 0; i < source.positions.length / 9; i++) {

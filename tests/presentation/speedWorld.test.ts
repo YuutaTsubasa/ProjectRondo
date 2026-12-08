@@ -4,6 +4,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { createSpeedRun } from '../../src/domain/speed/speedRun';
 import { SPEED_STAGES } from '../../src/domain/speed/speedStages';
+import { createFootingMap } from '../../src/domain/region/shoreMap';
 import type { TownModel } from '../../src/presentation/city/townModels';
 import { createSpeedWorld } from '../../src/presentation/speed/speedWorld';
 import { deviceInput } from '../../src/presentation/input/deviceInput';
@@ -16,6 +17,7 @@ it.each(SPEED_STAGES.map(s => [s.id, s] as const))('builds %s, and hides what th
     const placed = vi.fn(), world = createSpeedWorld(scene, stage, { place: placed } as unknown as TownModel), run = createSpeedRun(stage);
     for (const mesh of scene.meshes) for (const value of mesh.getBoundingInfo().boundingBox.centerWorld.asArray()) expect(Number.isFinite(value), mesh.name).toBe(true);
     expect(placed).toHaveBeenCalled(); for (const numbers of placed.mock.calls) expect(numbers.every(Number.isFinite)).toBe(true);
+    const shore = createFootingMap(world.footings); expect(Math.max(shore.width, shore.height)).toBeLessThanOrEqual(4096);
     run.takenCoins.add(0); world.update(run);
     expect(scene.getMeshByName('speedCoin_0')!.isEnabled()).toBe(false); expect(scene.getMeshByName('speedCoin_1')!.isEnabled()).toBe(true);
     const crystal = stage.targets.findIndex(t => t.kind === 'crystal');
