@@ -53,7 +53,9 @@ pick this up cold. The repo is the source of truth; this file is the map.
 All ten stage hosts are rigged characters with an idle animation, placed by `createStageHosts` in `stageHost.ts`; the block figures
 are gone. There are two models, a man in blue and a woman in teal, five posts each: `uniform` in `src/content/activityHosts.ts`
 picks one. Made from generated reference images with Tripo HD v3.5, Tripo's biped rig and its `idle` preset;
-`tools/npc-model/README.md` says how to repack them. Their faces are a little pale.
+`tools/npc-model/README.md` says how to repack them. Their materials glow faintly with their own texture in a warm tint
+(`warmUp` in `stageHost.ts`, 2026-12-09), as the cool sky light had turned their peach skin grey; `balanceLight` leaves them
+alone. The silver hair reads a light ash blond as a result.
 
 ## The whole city is modelled (2026-12-08)
 
@@ -81,7 +83,7 @@ the host of 白宮天廊, the stage.
 
 Checked in the real game with the dev server: new game, walked from the gate to the host with key input, the stage's
 autopilot to the results (44.38 s, no hits or falls). The atlas and the stage picture were recaptured. Not checked: a real
-gamepad's rumble, weaker GPUs, stages 2-5 by eye. Still placeholder: the stage hosts, the guards' single pose, the
+gamepad's rumble, weaker GPUs, stages 2-5 by eye. Still placeholder: the guards' single pose, the
 cliffs.
 
 ## The five 3D stages are high-speed stages (2026-12-08)

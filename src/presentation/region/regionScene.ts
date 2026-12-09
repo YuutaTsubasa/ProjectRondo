@@ -123,7 +123,7 @@ export async function createRegionScene(
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
     applyClearDay(scene, sun);
-    balanceLight(scene, [terrain.ground, ...city.receivers, ...dressing.casters, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes]);
+    balanceLight(scene, [terrain.ground, ...city.receivers, ...dressing.casters, ...dressing.receivers, ...scenery.receivers]);
     scene.fogDensity = .0013;
     const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:['music.town','music.meadow','music.parlor']});
     parts.audio = audio;

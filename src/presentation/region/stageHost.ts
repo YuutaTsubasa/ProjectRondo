@@ -4,6 +4,7 @@ import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import '@babylonjs/loaders/glTF';
 import { ACTIVITY_HOSTS, type ActivityHost } from '../../content/activityHosts';
 import { REGION_INTERACTION_PLACES, regionHeight } from '../../domain/region/regionLayout';
@@ -20,11 +21,21 @@ const RANGE = 85;
 /** A host turns towards a player this close, at this many radians a second, and back once they leave. */
 const NOTICE = 6, TURN = 2.6, SOUTH = Math.PI / 2;
 
+/**
+ * Tripo painted their skin and light hair alike, a pale peach, and the town's cool sky light turns both grey: the faces looked ill.
+ * A warm glow of the texture's own colours gives the skin back its warmth; the hair comes out a light ash blond. The region's
+ * light balance (regionScene.ts) leaves these materials alone.
+ */
+function warmUp(material: PBRMaterial): void {
+  material.environmentIntensity = .06; material.directIntensity = 1.4; material.specularIntensity = .2;
+  material.emissiveTexture = material.albedoTexture; material.emissiveColor = new Color3(.4, .26, .18);
+}
+
 /** Stands a host, playing the idle, at every stage. Hosts in the same uniform share geometry and materials. */
 export async function createStageHosts(scene: Scene): Promise<{ meshes: AbstractMesh[]; update(player: Vector3, dt: number): void }> {
   const load = async (uniform: ActivityHost['uniform']) => {
     const container = await LoadAssetContainerAsync(STAGE_HOST_MODELS[uniform].url, scene);
-    for (const material of container.materials) if (material instanceof PBRMaterial) { material.environmentIntensity = .3; material.specularIntensity = .35; }
+    for (const material of container.materials) if (material instanceof PBRMaterial) warmUp(material);
     return container;
   };
   const [blueHost, tealHost] = await Promise.all([load('blue'), load('teal')]), containers = { blue: blueHost, teal: tealHost };
