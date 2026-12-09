@@ -1,5 +1,4 @@
 import type { Scene } from '@babylonjs/core/scene';
-import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/instancedMesh';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
@@ -16,12 +15,12 @@ import { obstacleOffset, type Obstacle, type SpeedStage } from '../../domain/spe
 import type { Footing } from '../../domain/region/shoreMap';
 import type { SpeedRun } from '../../domain/speed/speedRun';
 import { MASONRY_METRES, createMasonry } from '../babylon/masonry';
-import type { TownModel } from '../city/townModels';
 import { createCrystals } from '../babylon/crystals';
 import { createArch, createArchSpandrel, createBeveledBox, createColumn, createDome } from '../palace/palaceArchitecture';
-import { createPalaceMaterials, type PalaceMaterials } from '../palace/palaceMaterials';
-import { applyStoneUV } from '../palace/palaceStoneSurface';
+import { createPalaceMaterials } from '../palace/palaceMaterials';
 import { createSpeedCoins } from './speedCoins';
+import { merge } from './speedMerge';
+import { createSkyline, createTowers, type SceneryModels } from './speedScenery';
 import { createBoats, createGulls, type Boat, type Flock } from '../city/seaLife';
 
 const THICKNESS = 1.6, CHUNK = 80, BAY = 40, FOOTING = -20;
@@ -29,8 +28,6 @@ const THICKNESS = 1.6, CHUNK = 80, BAY = 40, FOOTING = -20;
 export const SPEED_SEA_Y = -8;
 /** The balustrade along both edges: its rail's top, and how far apart the balusters stand. */
 const RAIL = { top: 1.14, from: .42, spacing: .42, inset: .24 } as const;
-/** Its slabs are laid along the route, so its meshes keep their own UVs. */
-const ROAD = 'masonry-paving';
 
 /** Quads that follow the route: each joins two edges given as (offset, height above the route). */
 class Strip {
@@ -59,22 +56,6 @@ class Strip {
   }
 }
 
-/** Merges parts into one mesh per material. */
-function merge(name: string, parts: readonly Mesh[]): Mesh[] {
-  const groups = new Map<PBRMaterial, Mesh[]>();
-  for (const part of parts) {
-    const material = part.material as PBRMaterial;
-    if (material.name !== ROAD) part.removeVerticesData(VertexBuffer.UVKind);
-    groups.set(material, [...groups.get(material) ?? [], part]);
-  }
-  return [...groups].map(([material, meshes]) => {
-    const mesh = Mesh.MergeMeshes(meshes, true, true)!;
-    mesh.name = `${name}:${material.name}`; mesh.material = material; mesh.isPickable = false;
-    if (material.bumpTexture && material.name !== ROAD) applyStoneUV(mesh);
-    return mesh;
-  });
-}
-
 export interface SpeedWorld {
   readonly receivers: readonly Mesh[];
   /** Scenery by the distance along the route at which it stands, for choosing what casts a shadow. */
@@ -87,7 +68,7 @@ export interface SpeedWorld {
 }
 
 /** The white palace as a race: red marble is hit, blue is slid under, bright gold launches. */
-export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownModel): SpeedWorld {
+export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: SceneryModels): SpeedWorld {
   const palace = createPalaceMaterials(scene), slabs = createMasonry(scene, 'paving'), blocks = createMasonry(scene, 'wall'), receivers: Mesh[] = [], casters: { s: number; mesh: Mesh }[] = [], footings: Footing[] = [];
   const paint = (name: string, hex: string, glow: number) => {
     const material = new PBRMaterial(`speed-${name}`, scene), color = Color3.FromHexString(hex).toLinearSpace();
@@ -215,12 +196,13 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
       }
     })];
     for (let s = from + 25; s < to; s += 30) {
-      parts.push(place(box(10, .4, .7, palace.light), s, 0, -.55));
+      // A deep cross-beam on a stout pier, which carries it on corbels; from above, a thin post read as a stick.
+      parts.push(place(box(10, .75, 1.3, palace.light), s, 0, -.72));
       if (clearBelow(s, stage.at(s).y - 5)) {
-        const y = stage.at(s).y, top = y - .7, sea = SPEED_SEA_Y - y;
-        foot(s, 2.6, 2.6); parts.push(place(box(1.8, top - FOOTING, 1.8, blocks), s, 0, (FOOTING - top) / 2 - .7));
-        parts.push(place(box(2.4, .5, 2.4, palace.light), s, 0, -1.1), place(box(2.1, .3, 2.1, palace.light), s, 0, -3));
-        if (top - SPEED_SEA_Y > 8) parts.push(place(box(2.8, 4, 2.8, blocks), s, 0, sea - 1), place(box(3.1, .4, 3.1, palace.light), s, 0, sea + 1.1));
+        const y = stage.at(s).y, top = y - 1.1, sea = SPEED_SEA_Y - y;
+        foot(s, 4.4, 4.4); parts.push(place(box(3, top - FOOTING, 3, blocks), s, 0, (FOOTING - top) / 2 - 1.1));
+        parts.push(place(box(4.6, .45, 1.6, palace.light), s, 0, -1.3), place(box(3.6, .5, 3.6, palace.light), s, 0, -1.7), place(box(3.3, .35, 3.3, palace.light), s, 0, -4.2));
+        if (top - SPEED_SEA_Y > 8) parts.push(place(box(4.2, 5, 4.2, blocks), s, 0, sea - 1.5), place(box(4.6, .45, 4.6, palace.light), s, 0, sea + 1.2));
       }
     }
     for (const mesh of merge(`speed-rails-${from}`, parts)) mesh.freezeWorldMatrix();
@@ -234,7 +216,8 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
     for (const mesh of merge(`speed-gate-${s}`, parts)) { mesh.freezeWorldMatrix(); casters.push({ s, mesh }); }
   }
 
-  footings.push(...createTowers(scene, stage, palace, blocks, centre, tower));
+  footings.push(...createTowers(scene, stage, palace, blocks, centre, models.tower));
+  createSkyline(scene, palace, centre, models, SPEED_SEA_Y);
   createSeaLife(scene, stage, centre);
 
   const obstacles = stage.obstacles.map(o => { const mesh = createObstacle(o); place(mesh, o.s, o.d, 0); casters.push({ s: o.s, mesh }); return mesh; });
@@ -303,37 +286,3 @@ function createSeaLife(scene: Scene, stage: SpeedStage, centre: readonly { x: nu
   if (flocks.length) createGulls(scene, flocks, flocks.length * 4);
 }
 
-/** Palace towers standing in the sea off both sides of the route, one to run towards at the end, and any the route circles. */
-function createTowers(scene: Scene, stage: SpeedStage, palace: PalaceMaterials, blocks: PBRMaterial, centre: readonly { x: number; y: number; z: number }[], model: TownModel): Footing[] {
-  const width = 10, depth = 110, crown = 27, parts: Mesh[] = [], footings: Footing[] = [];
-  const add = (mesh: Mesh, x: number, y: number, z: number, material: PBRMaterial) => { mesh.position.set(x, y, z); mesh.material = material; parts.push(mesh); return mesh; };
-  const box = (w: number, h: number, d: number) => createBeveledBox('speed-tower', { width: w, height: h, depth: d }, scene);
-  add(box(width, depth, width), 0, -depth / 2, 0, blocks);
-  for (const y of [-34, -22, -10, 0]) add(box(width + 1.4, .7, width + 1.4), 0, y, 0, palace.light);
-  for (const face of [-1, 1]) for (const offset of [-2.5, 2.5]) for (const y of [-5, -16, -28]) {
-    add(box(1.4, 4, .12), offset, y, face * (width / 2 + .03), palace.recess); add(box(.12, 4, 1.4), face * (width / 2 + .03), y, offset, palace.recess);
-  }
-  const templates = merge('speed-tower', parts);
-  for (const mesh of templates) mesh.isVisible = false;
-  /** `top` is the height its dome reaches; the modelled crown stands on a plain pier. */
-  const raise = (x: number, top: number, z: number, turn: number, scale = 1) => {
-    footings.push({ x, z, width: width * scale, depth: width * scale, turn });
-    top -= (crown - 10) * scale; model.place(x, top + .3 * scale, z, crown * scale, turn + Math.PI);
-    for (const template of templates) {
-      const mesh = template.createInstance(template.name);
-      mesh.position.set(x, top, z); mesh.rotation.y = turn; mesh.scaling.setAll(scale); mesh.isPickable = false; mesh.freezeWorldMatrix();
-    }
-  };
-  const clear = (x: number, z: number, room: number) => !centre.some(p => Math.hypot(p.x - x, p.z - z) < room);
-  for (let s = 40, i = 0; s < stage.length; s += 55, i++) {
-    const at = stage.at(s), d = (i % 2 ? 1 : -1) * (34 + i * 29 % 60), { x, z } = stage.position(s, d, 0);
-    if (clear(x, z, 26)) raise(x, at.y + 2 + i * 17 % 30, z, at.heading);
-  }
-  const end = stage.at(stage.length);
-  raise(end.x + Math.sin(end.heading) * 60, end.y + 45, end.z + Math.cos(end.heading) * 60, end.heading, 2.6);
-  if (stage.circled) {
-    const [from, to] = stage.circled, ring = centre.slice(Math.ceil(from / 10), Math.floor(to / 10)), mean = (axis: 'x' | 'z') => ring.reduce((sum, p) => sum + p[axis], 0) / ring.length;
-    raise(mean('x'), stage.at(from).y + 34, mean('z'), 0, 4);
-  }
-  return footings;
-}

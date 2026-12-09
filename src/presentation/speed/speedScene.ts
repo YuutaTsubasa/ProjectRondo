@@ -66,7 +66,8 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     scene.environmentIntensity = .5;
     const camera = new TargetCamera('speed-camera', Vector3.Zero(), scene);
     camera.minZ = .1; camera.maxZ = 1600;
-    const shadows = createShadows(sun, camera, { maxZ: 90, cascades: 2 }), world = createSpeedWorld(scene, stage, await loadTownModel(scene, 'tower'));
+    const [tower, townhouse, villa, wing] = await Promise.all((['tower', 'townhouse', 'villa', 'palace-wing'] as const).map(kind => loadTownModel(scene, kind)));
+    const shadows = createShadows(sun, camera, { maxZ: 90, cascades: 2 }), world = createSpeedWorld(scene, stage, { tower, townhouse, villa, wing });
     const sound = createSpeedAudio(), music = sound.prepare();
     // A failed download is reported at the readiness wait below.
     owned.push(sound); music.catch(() => {});

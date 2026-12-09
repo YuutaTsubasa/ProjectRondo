@@ -11,6 +11,13 @@ posts and the checkpoint gates. Every post hangs a lantern over the road and eve
 palace navy read black). Viaduct and rail piers have stone bases at the waterline, `SPEED_SEA_Y`. Boats and gulls come
 from `city/seaLife.ts`, shared with the city. Not checked: weaker GPUs and phones.
 
+Second pass, same day: rail piers are 3 m square under a deep cross-beam. `speedScenery.ts` holds the sea towers and the
+distant city. Towers come in three kinds, square (the modelled crown), round (a little domed temple of columns) and
+octagonal bastion (a square upper stage, smaller crown), at varied sizes. The white royal city stands on a terraced
+island at least 340 m off the route, where `cityPlace` finds the route looking most often; it is houses, villas, towers
+and palace wings from `public/town`, round a great dome. It loads three more town models per stage. Its island has no
+foam: the shore map would have to grow to reach it. `speedMerge.ts` holds the per-material merge both files use.
+
 ## Playable mahjong in 白石台麻館 (2026-12-09)
 
 - After the introduction, 一目元 offers 打麻將 or 聊天. The table is Taiwanese 16-tile mahjong, one round, no time limits; leaving

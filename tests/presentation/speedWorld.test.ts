@@ -7,6 +7,7 @@ import { SPEED_STAGES } from '../../src/domain/speed/speedStages';
 import { createFootingMap } from '../../src/domain/region/shoreMap';
 import type { TownModel } from '../../src/presentation/city/townModels';
 import { createSpeedWorld } from '../../src/presentation/speed/speedWorld';
+import { cityPlace } from '../../src/presentation/speed/speedScenery';
 import { deviceInput } from '../../src/presentation/input/deviceInput';
 import { createSpeedInput } from '../../src/presentation/speed/speedInput';
 vi.mock('../../src/presentation/palace/palaceStoneSurface', async original => ({ ...await original<object>(), createStoneTextures: () => ({}), applyStoneUV: () => {} }));
@@ -14,9 +15,13 @@ vi.mock('../../src/presentation/palace/palaceStoneSurface', async original => ({
 it.each(SPEED_STAGES.map(s => [s.id, s] as const))('builds %s, and hides what the run has taken', (_id, stage) => {
   const engine = new NullEngine(), scene = new Scene(engine); scene.useRightHandedSystem = true;
   try {
-    const placed = vi.fn(), world = createSpeedWorld(scene, stage, { place: placed } as unknown as TownModel), run = createSpeedRun(stage);
+    const placed = vi.fn(), model = { place: placed, width: 1.2, depth: 1 } as unknown as TownModel;
+    const world = createSpeedWorld(scene, stage, { tower: model, townhouse: model, villa: model, wing: model }), run = createSpeedRun(stage);
     for (const mesh of scene.meshes) for (const value of mesh.getBoundingInfo().boundingBox.centerWorld.asArray()) expect(Number.isFinite(value), mesh.name).toBe(true);
     expect(placed).toHaveBeenCalled(); for (const numbers of placed.mock.calls) expect(numbers.every(Number.isFinite)).toBe(true);
+    // The city stands well off the route, and the shore map does not have to reach it.
+    const route = Array.from({ length: Math.ceil(stage.length / 10) }, (_, i) => stage.at(i * 10)), city = cityPlace(route);
+    expect(Math.min(...route.map(p => Math.hypot(p.x - city.x, p.z - city.z)))).toBeGreaterThan(300);
     const shore = createFootingMap(world.footings); expect(Math.max(shore.width, shore.height)).toBeLessThanOrEqual(4096);
     run.takenCoins.add(0); world.update(run);
     expect(scene.getMeshByName('speedCoin_0')!.isEnabled()).toBe(false); expect(scene.getMeshByName('speedCoin_1')!.isEnabled()).toBe(true);
