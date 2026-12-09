@@ -15,7 +15,7 @@ export const STAGE_HOST_MODELS: Record<ActivityHost['uniform'], { readonly url: 
   blue: { url: `/models/stage-host.glb?v=${blue.outputSha256.slice(0, 12)}`, height: 1.78 },
   teal: { url: `/models/stage-host-teal.glb?v=${teal.outputSha256.slice(0, 12)}`, height: 1.68 },
 };
-/** Hosts further from the camera than this are hidden and stop animating. */
+/** Hosts further from the camera than this are hidden and stop animating. A telescope sees further. */
 const RANGE = 85;
 /** A host turns towards a player this close, at this many radians a second, and back once they leave. */
 const NOTICE = 6, TURN = 2.6, SOUTH = Math.PI / 2;
@@ -43,9 +43,9 @@ export async function createStageHosts(scene: Scene): Promise<{ meshes: Abstract
     return { root, idle };
   });
   scene.onBeforeAnimationsObservable.add(() => {
-    const camera = scene.activeCamera;
+    const camera = scene.activeCamera, range = camera ? RANGE * .8 / camera.fov : 0;
     for (const { root, idle } of hosts) {
-      const near = !!camera && Vector3.DistanceSquared(camera.globalPosition, root.position) < RANGE ** 2;
+      const near = !!camera && Vector3.DistanceSquared(camera.globalPosition, root.position) < range ** 2;
       if (near === root.isEnabled()) continue;
       root.setEnabled(near);
       if (near) idle.play(true); else idle.pause();

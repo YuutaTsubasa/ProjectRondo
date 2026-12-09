@@ -21,6 +21,7 @@ import { createAtmosphere } from '../babylon/postProcessing';
 import { createClouds } from '../babylon/clouds';
 import { createWind } from '../babylon/wind';
 import { createShadows } from '../babylon/shadows';
+import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
 import { loadHavok } from '../babylon/havokModule';
 import { disposeLevel, type LevelParts } from '../babylon/levelTeardown';
 import { exposeDevHandle } from '../babylon/devHandles';
@@ -37,6 +38,11 @@ import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongP
 import { createRegionTerrain } from './regionTerrain';
 import { createRegionScenery } from './regionScenery';
 import { createStageHosts } from './stageHost';
+import { createTelescopeView } from './telescopeView';
+import { deviceInput } from '../input/deviceInput';
+
+/** Metres from the camera that shadows reach, on foot and through a telescope. */
+const SHADOW_REACH = 105, TELESCOPE_SHADOW_REACH = 420;
 
 export interface RegionScene {
   readonly scene: Scene;
@@ -47,6 +53,8 @@ export interface RegionScene {
   reset(): void;
   /** Moves the player within this world (for example through the parlor door) and snaps the camera behind them. */
   teleport(point: { x: number; y: number; z: number }, facing: { x: number; z: number }): void;
+  /** Looks through an overlook telescope (its place in TELESCOPES) until called with null. The world goes on; the player stands still. */
+  lookThrough(telescope: number | null): void;
   getLocationLabel(): string;
   setObjective(id: string | null): void;
   dispose(): void;
@@ -93,7 +101,7 @@ export async function createRegionScene(
     let playerY = initial.y;
     const rig = await createCharacterRig(scene, {
       canvas,
-      makeShadows: camera => createShadows(sun, camera, { maxZ: 105, cascades: 3 }),
+      makeShadows: camera => createShadows(sun, camera, { maxZ: SHADOW_REACH, cascades: 3 }),
       groundHeight: (x, z) => inParlor({ x, y: PARLOR_ORIGIN.y + 1.2, z }) ? PARLOR_ORIGIN.y : isRegionPositionSafe({ x, y: 1, z }) ? regionHeight(x, z, playerY + 1) : null,
       spawn: new Vector3(initial.x, initial.y, initial.z),
       crystals: createCrystals(scene, []),
@@ -121,7 +129,18 @@ export async function createRegionScene(
     parts.audio = audio;
     let musicZone = regionMusicScene(initial.z), musicScene: 'town' | 'meadow' | 'parlor' = musicZone;
     audio.setMusicScene(musicScene);
-    let disposed = false;
+    let disposed = false, suspended = true, view: ReturnType<typeof createTelescopeView> | null = null;
+    const viewInput = deviceInput.registerGameplay(true, true, false, true);
+    scene.onDisposeObservable.add(() => { view?.dispose(); viewInput.dispose(); });
+    const lookThrough = (telescope: number | null) => {
+      if (disposed || (telescope === null && !view)) return;
+      view?.dispose(); view = telescope === null ? null : createTelescopeView(telescope);
+      if (!view) viewInput.setEnabled(false);
+      rig.holdMovement(!!view); rig.follow.setView(view);
+      if (view) viewInput.setEnabled(!suspended);
+      // The whole city is in view, through a frustum narrow enough to keep its shadows sharp.
+      if (rig.shadows.generator instanceof CascadedShadowGenerator) rig.shadows.generator.shadowMaxZ = view ? TELESCOPE_SHADOW_REACH : SHADOW_REACH;
+    };
     // The two last footholds, a second apart: a fall returns to the older one, clear of the edge.
     const start = new Vector3(initial.x, initial.y, initial.z);
     let footholds = [start, start], sinceFoothold = 0;
@@ -148,7 +167,7 @@ export async function createRegionScene(
           if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
         }
       }
-      castNear(position); stageHosts.update(position, dt);
+      castNear(position, !!view); stageHosts.update(position, dt);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       const indoors = inParlor(position);
       // The room sits far outside the city, so its own z says nothing about the zone.
@@ -159,11 +178,11 @@ export async function createRegionScene(
         audio.setMusicScene(musicScene);
       }
     });
-    keepCameraClear(scene, rig.follow.camera);
+    keepCameraClear(scene, rig.follow.camera, () => !view);
     const region: RegionScene = {
-      scene, player: rig.player, follow: rig.follow, audio, reset, teleport,
+      scene, player: rig.player, follow: rig.follow, audio, reset, teleport, lookThrough,
       getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
-      suspendInput: on => { if (!disposed) rig.suspendInput(on); },
+      suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
       dispose: () => { if (disposed) return; disposed = true; disposeLevel(scene, parts); },
     };

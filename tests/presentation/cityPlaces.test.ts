@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
-import { BOLLARDS, CAFES, CARGO, FLAGS, FLOWER_BEDS, FOUNTAIN, OVERLOOK_BENCHES, OVERLOOK_CYPRESSES, OVERLOOK_LAMPS, OVERLOOK_TREES, PIGEONS, ROTUNDA, SPRING, STREET_LAMPS, STREET_TREES, TELESCOPES, isClear } from '../../src/presentation/city/cityPlaces';
+import { BOLLARDS, CAFES, CARGO, FLAGS, FLOWER_BEDS, FOUNTAIN, OVERLOOK_BENCHES, OVERLOOK_CYPRESSES, OVERLOOK_LAMPS, OVERLOOK_TREES, PIGEONS, ROTUNDA, SPRING, STREET_LAMPS, STREET_TREES, isClear } from '../../src/presentation/city/cityPlaces';
 import { CITY_MARKERS, CITY_ROUTES } from '../../src/domain/city/cityPlan';
+import { TELESCOPES } from '../../src/domain/city/telescopes';
 
 it('stands the street furniture on level ground, clear of buildings, slopes and hosts', () => {
   for (const [room, places] of [[.35, STREET_LAMPS], [1.35, STREET_TREES], [1.45, CAFES], [.5, CARGO], [.3, BOLLARDS], [3.3, [FOUNTAIN]], [1, PIGEONS]] as const)

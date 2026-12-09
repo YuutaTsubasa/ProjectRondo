@@ -25,7 +25,9 @@ const STALLS: readonly (readonly [x: number, z: number, yaw: number, awning: Rgb
 const BENCHES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-3.2, 64.2, Math.PI], [-25, 55.5, Math.PI / 2], [-14.5, 22.5, Math.PI / 2], ...OVERLOOK_BENCHES];
 /** Strings of pennants over South Street: from, to and height. */
 const BUNTING: readonly (readonly [PlanPoint, PlanPoint, number])[] = [[[8.2, -29], [-10.4, -29], 6.4], [[7.4, -20], [-11.6, -20], 6.4], [[6.8, -11], [-13, -11], 6.4], [[2.4, 12], [-17, 12], 11.5], [[2, 22], [-16, 22], 11.8]];
-const BOATS: readonly (readonly [x: number, z: number, yaw: number, size: number])[] = [[-70, 60, 1.5, 1], [-68, 99, 1.7, .9], [-74, 112, 1.4, 1.1], [-96, 70, .6, 1.4], [-112, 118, 2.4, 1.3], [-185, 40, .9, 1.7], [-230, 150, 2, 1.8], [-170, -90, .3, 1.5]];
+const BOATS: readonly (readonly [x: number, z: number, yaw: number, size: number])[] = [[-70, 60, 1.5, 1], [-68, 99, 1.7, .9], [-74, 112, 1.4, 1.1], [-96, 70, .6, 1.4], [-112, 118, 2.4, 1.3], [-185, 40, .9, 1.7], [-230, 150, 2, 1.8], [-170, -90, .3, 1.5],
+  // Out past the north overlook, in sight of its sea telescope.
+  [-280, 326, 2.6, 1.6], [-330, 309, .4, 1.8], [-362, 336, 1.2, 1.5]];
 
 /** Modelled buildings, street furniture and life for the gate, South Street and Tower Square. Needs the city's Havok world. */
 export async function createCityDressing(scene: Scene): Promise<{ casters: AbstractMesh[]; receivers: AbstractMesh[] }> {

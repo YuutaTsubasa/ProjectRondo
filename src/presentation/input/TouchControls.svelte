@@ -1,7 +1,7 @@
 <script lang="ts">
  import {onDestroy} from 'svelte';
  import {deviceInput,type GameAction,type HeldAction,type UiAction} from './deviceInput';
- let {camera,interact=true,speed=false}:{camera:boolean;interact?:boolean;speed?:boolean}=$props();
+ let {camera,interact=true,speed=false,view=false}:{camera:boolean;interact?:boolean;speed?:boolean;view?:boolean}=$props();
  let stickId:number|undefined,lookId:number|undefined,walkId:number|undefined;
  let sx=$state(0),sy=$state(0),lastX=0,lastY=0;
  function stickMove(e:PointerEvent){if(e.pointerId!==stickId)return;const r=e.currentTarget instanceof Element?e.currentTarget.getBoundingClientRect():null;if(!r)return;const x=(e.clientX-r.left-r.width/2)/48,y=(e.clientY-r.top-r.height/2)/48,m=Math.max(1,Math.hypot(x,y));sx=x/m*38;sy=y/m*38;deviceInput.touchAxis(x/m,-y/m);}
@@ -22,9 +22,11 @@
 <svelte:document onvisibilitychange={()=>{if(document.hidden)reset();}}/>
 <div class="touch-controls" aria-label="觸控遊戲操作">
  {#if camera}<div class="look" role="region" aria-label="滑動調整視角" onpointerdown={lookDown} onpointermove={lookMove} onpointerup={lookUp} onpointercancel={lookUp} onlostpointercapture={lookUp}><span>滑動視角</span></div>{/if}
- <div class="stick" role="region" aria-label="移動搖桿" onpointerdown={stickDown} onpointermove={stickMove} onpointerup={stickUp} onpointercancel={stickUp} onlostpointercapture={stickUp}><span class="stick-ring"></span><i style:transform={`translate(${sx}px,${sy}px)`}></i><small>移動</small></div>
+ {#if !view}<div class="stick" role="region" aria-label="移動搖桿" onpointerdown={stickDown} onpointermove={stickMove} onpointerup={stickUp} onpointercancel={stickUp} onlostpointercapture={stickUp}><span class="stick-ring"></span><i style:transform={`translate(${sx}px,${sy}px)`}></i><small>移動</small></div>{/if}
  {#if speed}
  <div class="actions speed">{#each SPEED_BUTTONS as b}<button class={b.action} aria-label={b.label} onpointerdown={e=>hold(e,b.action)} onpointerup={()=>deviceInput.touchHold(b.action,false)} onpointercancel={()=>deviceInput.touchHold(b.action,false)} onlostpointercapture={()=>deviceInput.touchHold(b.action,false)}><span>{b.icon}</span><small>{b.label}</small></button>{/each}</div>
+ {:else if view}
+ <div class="actions"><button class="jump" aria-label="離開" onpointerdown={e=>press(e,'interact')} onclick={e=>{if(e.detail===0)deviceInput.touchAction('interact');}}><span>◇</span><small>離開</small></button></div>
  {:else}
  <button class="walk" aria-label="按住步行" onpointerdown={walkDown} onpointerup={walkUp} onpointercancel={walkUp} onlostpointercapture={walkUp}>步行</button>
  <div class="actions">

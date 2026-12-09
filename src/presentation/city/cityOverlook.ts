@@ -10,7 +10,8 @@ import { applyWind } from '../babylon/wind';
 import { createFinish, linear } from './cityBuildings';
 import { createFinishMeshes } from './cityWorld';
 import { face, prism, quad, walls, type P3, type Rgb, type Triangles } from './cityGeometry';
-import { FLAGS, FLOWER_BEDS, ROTUNDA, SPRING, TELESCOPES } from './cityPlaces';
+import { TELESCOPES } from '../../domain/city/telescopes';
+import { FLAGS, FLOWER_BEDS, ROTUNDA, SPRING } from './cityPlaces';
 
 const STONE = linear('#d9cfbd'), WHITE = linear('#ece5d7'), GOLD = linear('#c39c4e'), BLUE = linear('#2f5f9e'), DOME = linear('#4f7fb4'), IRON = linear('#39434c'), BRASS = linear('#b5873c'), WATER = linear('#8fc3d6'), SOIL = linear('#4b3c2c'), SHADE = linear('#9c917e');
 const BLOOMS = ['#f4f0e6', '#6f8fd8', '#e7b93f', '#dc7f8e'].map(linear);

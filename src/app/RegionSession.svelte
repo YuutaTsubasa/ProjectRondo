@@ -12,6 +12,7 @@
  import CourseSession from './CourseSession.svelte';
  import PalaceSession from './PalaceSession.svelte';
  import RegionHud from '../presentation/region/RegionHud.svelte';
+ import TelescopeOverlay from '../presentation/region/TelescopeOverlay.svelte';
  import RegionMap from '../presentation/region/RegionMap.svelte';
  import InformationDialog from '../presentation/menu/InformationDialog.svelte';
  import MahjongTable from '../presentation/parlor/MahjongTable.svelte';
@@ -20,6 +21,7 @@
  import {REGION_VISTAS,completeRegionExpedition,discoverRegionSite} from '../domain/region/regionProgress';
  import {REGION_MAP_PLACES,REGION_INTERACTION_PLACES,REGION_SPAWN,COURSE_RETURN,regionHeight,type RegionPlaceId} from '../domain/region/regionLayout';
  import {explorationObjective,nearbyRegionPlace,type RegionPoint} from '../domain/region/regionObjectives';
+ import {nearbyTelescope} from '../domain/city/telescopes';
  import {readRegionSave,writeRegionSave,regionStorage} from './regionSave';
  import {readParlorTalks,writeParlorTalks} from './parlorSave';
  import {parlorStories,parlorStoryChapter} from '../content/parlorStory';
@@ -34,6 +36,8 @@
  let mode=$state<'world'|StageId>('world'),loading=$state(true),epoch=$state(0),readySent=$state(false);
  let mapFromIntroduction=$state(false);
  let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|null>(null),pendingExpedition=$state<StageId>('course');
+ /** The telescope being looked through. Not a modal: the world it shows goes on. */
+ let telescope=$state<number|null>(null);
  let heading=$state(0);
  let playerHeading=$state(180);
  let error=$state(''),locationLabel=$state('白色王城'),notice=$state(''),saveWarning=$state(false);
@@ -46,13 +50,14 @@
  const indoors=$derived(mode==='world'&&inParlor(position));
  const nearby=$derived(mode==='world'&&!indoors?nearbyRegionPlace(position,REGION_INTERACTION_PLACES,regionHeight):undefined);
  const nearDoor=$derived(mode==='world'&&!indoors&&!!nearbyRegionPlace(position,[PARLOR_ENTRANCE],regionHeight));
+ const nearTelescope=$derived(mode==='world'&&!indoors?nearbyTelescope(position):undefined);
  // Maps and the HUD place the player at the parlor's street door, not at the far-off room.
  const mapPosition=$derived(indoors?PARLOR_RETURN:position);
  const parlorSpot=$derived(indoors?nearbyParlorSpot(toParlorRoom(position)):undefined);
  // A save at the parlor door resumes the way leaving does.
  const spawnFacing=$derived(Math.hypot(spawn.x-PARLOR_RETURN.x,spawn.z-PARLOR_RETURN.z)<.5?PARLOR_RETURN_FACING:undefined);
  const paused=$derived(loading||fading||!!dialogue||modal!==null||!!error);
- const prompt=$derived(parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
+ const prompt=$derived(parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:nearTelescope!==undefined?`觀看 · ${nearTelescope===2?'海上':'港口'}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
  // The talk count is saved with the region, so NEW GAME replaces it only when the new run first saves.
  function persist(){saveWarning=!writeRegionSave(storage,{progress,position:safePosition});writeParlorTalks(storage,parlorTalks);lastSavedAt=Date.now();}
  function inform(text:string){notice=text;if(noticeTimer)clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice='',5000);}
@@ -65,7 +70,7 @@
  });
  function worldReady(){if(!live)return;loading=false;if(document.hidden&&!dialogue)modal='paused';if(!readySent){readySent=true;onReady();}}
  function stageReady(){if(live)loading=false;}
- function fail(cause:unknown){if(!live)return;console.error('First region loading failed:',cause);loading=false;error='地圖、角色或音樂未能載入。你的進度已保留，可以重試或返回王城。';if(!readySent){readySent=true;onReady();}}
+ function fail(cause:unknown){if(!live)return;telescope=null;console.error('First region loading failed:',cause);loading=false;error='地圖、角色或音樂未能載入。你的進度已保留，可以重試或返回王城。';if(!readySent){readySent=true;onReady();}}
  function updatePosition(next:RegionPoint,label:string){
   if(mode!=='world'||error)return;position=next;locationLabel=label;
   // Indoors the door stays the safe position, so a save never resumes inside the room.
@@ -82,8 +87,10 @@
  function finishTalk(){const introduced=parlorTalks===0;parlorTalks++;writeParlorTalks(storage,parlorTalks);dialogue=undefined;dialogueId=null;if(introduced)modal='parlor';}
  function interact(){
   if(paused)return;
+  if(telescope!==null){telescope=null;return;}
   if(parlorSpot){if(parlorSpot==='exit')leaveParlor();else if(parlorTalks===0)openTalk(parlorTalk(0));else modal='parlor';return;}
   if(nearDoor){enterParlor();return;}
+  if(nearTelescope!==undefined){telescope=nearTelescope;return;}
   if(mode!=='world'||!nearby)return;
   if(isStageId(nearby.id)){pendingExpedition=nearby.id;modal='expedition';return;}
   inform(nearby.description);
@@ -102,7 +109,7 @@
  function returnToWorld(){if(mode==='course'){position={...COURSE_RETURN};safePosition={...COURSE_RETURN};spawn={...COURSE_RETURN};persist();}loading=true;error='';modal=null;epoch++;mode='world';}
  function retry(){error='';loading=true;epoch++;}
  function resume(){if(!document.hidden){modal=null;}}
- function pause(){if(mode==='world'&&!loading&&!dialogue&&!modal)modal='paused';}
+ function pause(){if(mode==='world'&&!loading&&!dialogue&&!modal){telescope=null;modal='paused';}}
  function closeMap(){modal=mapFromIntroduction?'expedition':null;mapFromIntroduction=false;}
  function openMap(){mapFromIntroduction=false;modal='map';}
  function track(id:RegionPlaceId){tracked=id;closeMap();inform(`追蹤 ${REGION_MAP_PLACES.find(p=>p.id===id)!.name}`);}
@@ -111,6 +118,7 @@
  function keydown(event:KeyboardEvent){
   if(modal==='expedition'||modal==='parlor'||modal==='mahjong')return;
   if(event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||mode!=='world'||loading||fading||dialogue||error)return;
+  if(telescope!==null&&!modal){if(event.key==='Escape'||event.key.toLowerCase()==='e'){event.preventDefault();telescope=null;}return;}
   if(event.key==='Escape'){event.preventDefault();if(modal==='map')closeMap();else if(modal)resume();else pause();}
   else if(event.key.toLowerCase()==='m'&&(!modal||modal==='map')){event.preventDefault();if(modal)closeMap();else openMap();}
   else if(event.key.toLowerCase()==='e'&&!modal&&prompt){event.preventDefault();interact();}
@@ -121,7 +129,7 @@
 <svelte:window onkeydown={keydown}/>
 {#if !error}
  {#key epoch}
-  {#if mode==='world'}<RegionWorld bind:this={world} {paused} {spawnFacing} targetId={tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
+  {#if mode==='world'}<RegionWorld bind:this={world} {paused} {telescope} {spawnFacing} targetId={tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
   {:else if stageKind(mode)==='course'}<CourseSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel={mode==='course'?'返回白塔廣場':'返回白色王城'}/>
   {:else}<PalaceSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>{/if}
  {/key}
@@ -129,8 +137,9 @@
 <!-- Above stage HUDs (10), below the touch controls (12) so their buttons stay tappable. -->
 <UiViewport layer={11}>
 {#if mode==='world'&&!loading&&!error}
- <div inert={paused} hidden={modal==='paused'}><RegionHud subdued={!!dialogue} position={mapPosition} {heading} {playerHeading} {locationLabel} navigationId={tracked} prompt={paused?'':prompt} {notice} {saveWarning} onInteract={interact} onMap={openMap} onPause={pause}/></div>
+ <div inert={paused||telescope!==null} hidden={modal==='paused'}><RegionHud subdued={!!dialogue||telescope!==null} position={mapPosition} {heading} {playerHeading} {locationLabel} navigationId={tracked} prompt={paused||telescope!==null?'':prompt} {notice} {saveWarning} onInteract={interact} onMap={openMap} onPause={pause}/></div>
 {/if}
+{#if telescope!==null&&!error}<TelescopeOverlay onClose={()=>telescope=null}/>{/if}
 {#if dialogue&&dialogueId}
  {#key dialogueId}<DialogueOverlay chapter={parlorStoryChapter(dialogueId)} session={dialogue} showPortrait={dialogue.speaker==='悠太翼'} playCue={cue=>world?.playCue(cue)} onFinished={finishTalk}/>{/key}
 {/if}

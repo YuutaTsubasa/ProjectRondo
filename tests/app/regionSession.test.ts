@@ -170,3 +170,17 @@ it('shows the parlor door, not the far room, on the map while indoors',async()=>
  button('開啟區域地圖').click();await settle();
  expect(document.querySelector('.region-map, [role=dialog]')?.textContent).toBe(atDoor);
 });
+
+it('looks through an overlook telescope without pausing the world, and leaves it with E or Escape',async()=>{
+ await start();await move('telescope');expect(button('觀看 · 港口')).toBeTruthy();
+ key('e');await settle();const world=()=>document.querySelector('[data-world-paused]')!;
+ expect(world().getAttribute('data-telescope')).toBe('0');expect(world().getAttribute('data-world-paused')).toBe('false');
+ expect(document.querySelector('[aria-label="望遠鏡"]')).not.toBeNull();expect(document.querySelector('.hud')?.classList.contains('subdued')).toBe(true);
+ // The map waits until the player has stepped back.
+ key('m');await settle();expect(document.querySelector('[data-region-atlas]')).toBeNull();
+ key('e');await settle();expect(world().getAttribute('data-telescope')).toBe('');expect(document.querySelector('[aria-label="望遠鏡"]')).toBeNull();
+ key('e');await settle();key('Escape');await settle();expect(world().getAttribute('data-telescope')).toBe('');expect(document.querySelector('[aria-label="暫停選單"]')).toBeNull();
+ key('e');await settle();button('離開望遠鏡').click();await settle();expect(world().getAttribute('data-telescope')).toBe('');
+ // A hidden tab pauses, and the pause takes the player off the telescope first.
+ key('e');await settle();button('fixture hidden').click();await settle();expect(world().getAttribute('data-telescope')).toBe('');expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();
+});

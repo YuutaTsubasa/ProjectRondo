@@ -6,7 +6,7 @@
  onMount(()=>{const stop=startInputRuntime();return()=>{stop();delete document.body.dataset.inputDevice;};});
  $effect(()=>{document.body.dataset.inputDevice=$inputStatus.device;});
 </script>
-{#if $inputStatus.device==='touch'&&$inputStatus.playing}<TouchControls camera={$inputStatus.camera} interact={$inputStatus.interact} speed={$inputStatus.speed}/>{/if}
+{#if $inputStatus.device==='touch'&&$inputStatus.playing}<TouchControls camera={$inputStatus.camera} interact={$inputStatus.interact} speed={$inputStatus.speed} view={$inputStatus.view}/>{/if}
 <style>
  :global(body[data-input-device=touch] kbd:has(.input-hint)){display:none}
  :global(body[data-input-device=touch] .pause-screen footer){display:none}

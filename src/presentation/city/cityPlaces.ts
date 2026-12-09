@@ -43,7 +43,6 @@ export const ROTUNDA: PlanPoint = [-46, 321];
 export const SPRING: PlanPoint = [-22, 335.2];
 /** Curved beds round the temple, as angles from its middle. */
 export const FLOWER_BEDS = [1, 3, 5, 7].map(i => ({ angle: i * Math.PI / 4, half: .42, inner: 6.9, outer: 8.1 }));
-export const TELESCOPES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-42, 307.3, Math.PI], [-50, 307.3, Math.PI], [-66.8, 321, -Math.PI / 2]];
 export const FLAGS: readonly PlanPoint[] = [[-63.5, 308.5], [-66.6, 333.2]];
 export const OVERLOOK_BENCHES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-38, 309.6, Math.PI], [-46, 309.6, Math.PI], [-54, 309.6, Math.PI], [-64.2, 316.5, -Math.PI / 2], [-64.4, 325.5, -Math.PI / 2]];
 export const OVERLOOK_LAMPS: readonly PlanPoint[] = [[-33.5, 307.6], [-58.5, 307.6], [-61.5, 333.5], [-36, 334.5], [-11, 334], [-11.5, 309]];

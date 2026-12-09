@@ -30,7 +30,12 @@ pick this up cold. The repo is the source of truth; this file is the map.
 - The distant ridges are unlit silhouettes without fog, and run down into the sea at both ends. The sea runs on behind them; the map
   baker cuts it back.
 - The north overlook is furnished (`cityOverlook.ts`, places in `cityPlaces.ts`): a domed temple with a wind rose on its floor, the
-  aqueduct's spring, telescopes (scenery, they cannot be used yet), flower beds and flags. These collide with their drawn meshes.
+  aqueduct's spring, telescopes, flower beds and flags. These collide with their drawn meshes.
+- The telescopes can be looked through (2026-12-09): 觀看 within 2.2 m (`domain/city/telescopes.ts`), E, Escape, B or the touch
+  button leaves. `telescopeView.ts` takes the follow camera over (`FollowCamera.setView`), so mouse, sticks, triggers, wheel and
+  touch turn and zoom it as they would the camera; WASD and the left stick turn it too. The player stands still (`holdMovement`),
+  the world goes on. While looking, shadows reach 420 m, every caster casts and stage hosts show from further away.
+  Two face the harbour, one three sails out at sea that were added for it.
 - 白石台麻館 is on the maps and can be tracked (`REGION_MAP_PLACES`, `REGION_TARGETS`). It counts for no record.
 - The atlas was re-baked. The parlor's signs use a subset of Noto Serif TC Black (`public/fonts/rondo-sign-serif-900.woff2`).
 
