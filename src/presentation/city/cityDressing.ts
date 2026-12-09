@@ -14,6 +14,7 @@ import { face, prism, quad, signedArea, triangles, walls, type P3, type Rgb } fr
 import { loadTownModel, type TownModel } from './townModels';
 import { BOLLARDS, CAFES, CARGO, FOUNTAIN, OVERLOOK_BENCHES, OVERLOOK_CYPRESSES, OVERLOOK_LAMPS, OVERLOOK_TREES, STREET_LAMPS, STREET_TREES, hillTrees } from './cityPlaces';
 import { createOverlook } from './cityOverlook';
+import { createBoats, createGulls, type Boat, type Flock } from './seaLife';
 
 const C = Object.fromEntries(Object.entries({ stone: '#d9cfbd', iron: '#39434c', glass: '#ffe9b8', wood: '#7d5f42', plank: '#9a7a56', blue: '#2f5f9e', white: '#ece5d7', gold: '#c39c4e', soil: '#4b3c2c', citrus: '#e59a2f', apple: '#b8402f', leaf: '#5f7d3c', sail: '#f4efe2', hull: '#5b4330', water: '#8fc3d6' }).map(([name, hex]) => [name, linear(hex)])) as Record<'stone' | 'iron' | 'glass' | 'wood' | 'plank' | 'blue' | 'white' | 'gold' | 'soil' | 'citrus' | 'apple' | 'leaf' | 'sail' | 'hull' | 'water', Rgb>;
 
@@ -25,9 +26,11 @@ const STALLS: readonly (readonly [x: number, z: number, yaw: number, awning: Rgb
 const BENCHES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-3.2, 64.2, Math.PI], [-25, 55.5, Math.PI / 2], [-14.5, 22.5, Math.PI / 2], ...OVERLOOK_BENCHES];
 /** Strings of pennants over South Street: from, to and height. */
 const BUNTING: readonly (readonly [PlanPoint, PlanPoint, number])[] = [[[8.2, -29], [-10.4, -29], 6.4], [[7.4, -20], [-11.6, -20], 6.4], [[6.8, -11], [-13, -11], 6.4], [[2.4, 12], [-17, 12], 11.5], [[2, 22], [-16, 22], 11.8]];
-const BOATS: readonly (readonly [x: number, z: number, yaw: number, size: number])[] = [[-70, 60, 1.5, 1], [-68, 99, 1.7, .9], [-74, 112, 1.4, 1.1], [-96, 70, .6, 1.4], [-112, 118, 2.4, 1.3], [-185, 40, .9, 1.7], [-230, 150, 2, 1.8], [-170, -90, .3, 1.5],
+const BOATS: readonly Boat[] = [[-70, 60, 1.5, 1], [-68, 99, 1.7, .9], [-74, 112, 1.4, 1.1], [-96, 70, .6, 1.4], [-112, 118, 2.4, 1.3], [-185, 40, .9, 1.7], [-230, 150, 2, 1.8], [-170, -90, .3, 1.5],
   // Out past the north overlook, in sight of its sea telescope.
   [-280, 326, 2.6, 1.6], [-330, 309, .4, 1.8], [-362, 336, 1.2, 1.5]];
+/** Gulls circle the gate, the square, the harbour and the overlook. */
+const GULLS: readonly Flock[] = [[-20, -30, 22, 15], [-16, 45, 30, 20], [-75, 80, 12, 28], [-52, 316, 56, 22]];
 
 /** Modelled buildings, street furniture and life for the gate, South Street and Tower Square. Needs the city's Havok world. */
 export async function createCityDressing(scene: Scene): Promise<{ casters: AbstractMesh[]; receivers: AbstractMesh[] }> {
@@ -160,7 +163,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     }
   }
   const props = [...createOverlook(scene), ...createFinishMeshes(scene, 'city-props', finish, 100), ...createFinishMeshes(scene, 'city-cores', cores, 100)];
-  createBoats(scene); createGulls(scene);
+  createBoats(scene, BOATS, SEA_Y); createGulls(scene, GULLS);
   return { casters: [...models, ...props, ...foliage, ...woods], receivers: [...all.flatMap(model => model.drawn), ...props, crown, trunk] };
 }
 
@@ -263,44 +266,4 @@ function surround(into: AbstractMesh[], cores: CityFinish, { outline, y }: Lot, 
     }
   });
   for (const { model, house, neighbours } of row) core(cores, model, house, neighbours, row);
-}
-
-/** Sailing boats rocking at the piers and out at sea. */
-function createBoats(scene: Scene): void {
-  const finish = createFinish(), into = finish.plain;
-  const hull = (y: number, w: number, l: number): PlanPoint[] => [[0, l], [w * .7, l * .5], [w, -l * .2], [w * .75, -l], [-w * .75, -l], [-w, -l * .2], [-w * .7, l * .5]];
-  walls(into, hull(1, 1.35, 4), 1, hull(0, .7, 3.1), -.5, C.hull); walls(into, hull(1, 1.42, 4.1), 1.12, hull(1, 1.4, 4.05), .92, C.white);
-  for (const [a, b, c] of [[0, 1, 2], [0, 2, 5], [0, 5, 6], [2, 3, 4], [2, 4, 5]]) { const o = hull(1, 1.3, 3.9); face(into, [o[a][0], .85, o[a][1]], [o[b][0], .85, o[b][1]], [o[c][0], .85, o[c][1]], [0, 1, 0], C.plank); }
-  prism(into, circle(0, .4, .09, 6), .8, 8.6, C.wood, C.wood);
-  for (const side of [-1, 1]) { face(into, [side * .02, 8.2, .3], [side * .02, 1.9, .3], [side * .6, 1.9, -3.5], [side, 0, 0], C.sail); face(into, [side * .02, 7.6, .55], [side * .02, 1.6, .7], [side * .25, 1.5, 3.9], [side, 0, 0], C.sail); }
-  face(into, [0, 8.6, .4], [0, 8.2, .4], [0, 8.4, -.6], [1, 0, 0], C.blue);
-  const [template] = createFinishMeshes(scene, 'city-boat', finish);
-  template.unfreezeWorldMatrix(); template.isVisible = false;
-  const boats = BOATS.map(([x, z, yaw, size], i) => { const boat = template.createInstance(`city-boat-${i}`); boat.position.set(x, SEA_Y, z); boat.rotation.y = yaw; boat.scaling.setAll(size); boat.isPickable = false; return boat; });
-  let time = 0;
-  scene.onBeforeRenderObservable.add(() => {
-    time += Math.min(.05, scene.getEngine().getDeltaTime() / 1000);
-    boats.forEach((boat, i) => { boat.position.y = SEA_Y + .1 + Math.sin(time * .9 + i * 2) * .12; boat.rotation.x = Math.sin(time * .7 + i) * .025; boat.rotation.z = Math.sin(time * .8 + i * 1.7) * .05; });
-  });
-}
-
-/** Gulls circling the gate, the square, the harbour and the overlook. A wingbeat is the V of the wings turning over. */
-function createGulls(scene: Scene): void {
-  const finish = createFinish(), into = finish.plain, grey = linear('#c9d2d8'), tip = linear('#3c444b');
-  for (const side of [-1, 1]) { quad(into, [0, 0, .16], [0, 0, -.16], [side * .5, .16, -.14], [side * .5, .16, .14], [0, 1, 0], grey); face(into, [side * .5, .16, .14], [side * .5, .16, -.14], [side * 1, .1, -.16], [0, 1, 0], tip); }
-  quad(into, [0, .02, .42], [.09, 0, 0], [0, .02, -.45], [-.09, 0, 0], [0, 1, 0], C.white);
-  const [template] = createFinishMeshes(scene, 'city-gull', finish);
-  template.unfreezeWorldMatrix(); template.isVisible = false;
-  const flocks = [[-20, -30, 22, 15], [-16, 45, 30, 20], [-75, 80, 12, 28], [-52, 316, 56, 22]] as const;
-  const gulls = Array.from({ length: 20 }, (_, i) => { const gull = template.createInstance(`city-gull-${i}`); gull.isPickable = false; return { gull, flock: flocks[i % 4], i }; });
-  let time = 0;
-  scene.onBeforeRenderObservable.add(() => {
-    time += Math.min(.05, scene.getEngine().getDeltaTime() / 1000);
-    for (const { gull, flock: [x, z, y, radius], i } of gulls) {
-      const r = radius + i % 5 * 2.6, way = i % 2 ? 1 : -1, a = i * 1.9 + way * time * 7 / r, glide = Math.sin(time * .5 + i * 2.3) > .1;
-      gull.position.set(x + Math.cos(a) * r, y + i % 4 * 1.7 + Math.sin(time * .6 + i) * .8, z + Math.sin(a) * r);
-      // Facing along the circle, banked into it.
-      gull.rotation.set(0, Math.atan2(-Math.sin(a) * way, Math.cos(a) * way), way * .3); gull.scaling.y = glide ? 1 : .3 + Math.sin(time * 9 + i) * 1.5;
-    }
-  });
 }

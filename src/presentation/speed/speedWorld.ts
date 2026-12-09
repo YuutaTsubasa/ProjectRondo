@@ -6,11 +6,12 @@ import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreateLathe } from '@babylonjs/core/Meshes/Builders/latheBuilder';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { obstacleOffset, type Obstacle, type SpeedStage } from '../../domain/speed/speedStage';
 import type { Footing } from '../../domain/region/shoreMap';
 import type { SpeedRun } from '../../domain/speed/speedRun';
@@ -21,8 +22,13 @@ import { createArch, createArchSpandrel, createBeveledBox, createColumn, createD
 import { createPalaceMaterials, type PalaceMaterials } from '../palace/palaceMaterials';
 import { applyStoneUV } from '../palace/palaceStoneSurface';
 import { createSpeedCoins } from './speedCoins';
+import { createBoats, createGulls, type Boat, type Flock } from '../city/seaLife';
 
 const THICKNESS = 1.6, CHUNK = 80, BAY = 40, FOOTING = -20;
+/** The sea's surface, as speedScene lays it. */
+export const SPEED_SEA_Y = -8;
+/** The balustrade along both edges: its rail's top, and how far apart the balusters stand. */
+const RAIL = { top: 1.14, from: .42, spacing: .42, inset: .24 } as const;
 /** Its slabs are laid along the route, so its meshes keep their own UVs. */
 const ROAD = 'masonry-paving';
 
@@ -93,6 +99,12 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
   blocks.albedoColor = Color3.FromHexString('#d2c7b3').toLinearSpace();
   for (const texture of [blocks.albedoTexture, blocks.bumpTexture] as Texture[]) texture.uScale = texture.vScale = .25;
   const red = paint('red', '#c8321f', .35), blue = paint('blue', '#2258d8', .45), bright = paint('bright', '#ffb81c', .8), seam = paint('seam', '#8f8a80', 0);
+  // The banners were the palace's dark navy, which reads black against the sky; the lamps glow a little by day.
+  const pennant = paint('pennant', '#2c64b6', .12), lamp = paint('lamp', '#ffe3a6', .9);
+  /** A turned baluster, reaching from the kerb to the rail; each road chunk draws its own as thin instances. */
+  const tall = RAIL.top - .1 - RAIL.from;
+  const balusterShape = [[0, 0], [.1, 0], [.1, .06], [.06, .1], [.05, .18], [.1, .3], [.085, .42], [.05, .5], [.06, .56], [.1, .58], [.1, tall], [0, tall]].map(([x, y]) => new Vector3(x, y, 0));
+  const baluster = (name: string) => { const mesh = CreateLathe(name, { shape: balusterShape, tessellation: 8, sideOrientation: Mesh.DOUBLESIDE }, scene); mesh.material = palace.light; mesh.isPickable = false; return mesh; };
   /** Places a mesh on the route, turned to face along it. */
   const place = <T extends Mesh | InstancedMesh>(mesh: T, s: number, d: number, height: number): T => {
     const at = stage.at(s), p = stage.position(s, d, at.y + height);
@@ -117,6 +129,11 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
         for (const side of [-1, 1]) {
           t.add(a, b, [side * half, .42], [side * (half - .45), .42], 0, 1);
           t.add(a, b, [side * (half - .45), 0], [side * (half - .45), .42], -side, 0);
+          // The balustrade's rail, on the balusters.
+          const inner = side * (half - RAIL.inset - .16), outer = side * (half - RAIL.inset + .16), low = RAIL.top - .1;
+          t.add(a, b, [inner, RAIL.top], [outer, RAIL.top], 0, 1);
+          t.add(a, b, [inner, low], [inner, RAIL.top], -side, 0); t.add(a, b, [outer, low], [outer, RAIL.top], side, 0);
+          t.add(a, b, [inner, low], [outer, low], 0, -1);
         }
       })));
       parts.push(strip(blocks, t => {
@@ -133,11 +150,31 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
         parts.push(place(box(half * 2, THICKNESS - .02, .3, palace.light), edge === road.from ? edge + .14 : edge - .14, 0, -THICKNESS / 2 - .02));
         if (edge > 0 && edge < stage.length) parts.push(place(box(half * 2 - 1, .05, .7, bright), edge === road.from ? edge + .5 : edge - .5, 0, .01));
       }
+      const gates = [...stage.checkpoints.slice(1).map(c => c.s), stage.goal], balusters = baluster(`speed-balusters-${index}-${from}`);
+      for (let s = from + RAIL.spacing / 2; s < end; s += RAIL.spacing) {
+        if (s < road.from + .4 || s > road.to - .4 || gates.some(g => Math.abs(g - s) < 1.4) || (s + 10) % 20 < .7 || (s + 10) % 20 > 19.3) continue;
+        const at = stage.at(s);
+        for (const side of [-1, 1]) {
+          const p = stage.position(s, side * (half - RAIL.inset), at.y + RAIL.from);
+          balusters.thinInstanceAdd(Matrix.Compose(Vector3.One(), Quaternion.FromEulerAngles(0, at.heading, 0), new Vector3(p.x, p.y, p.z)), false);
+        }
+      }
+      balusters.thinInstanceBufferUpdated('matrix'); balusters.thinInstanceRefreshBoundingInfo(); balusters.freezeWorldMatrix();
+      receivers.push(balusters); casters.push({ s: (from + end) / 2, mesh: balusters });
       for (let s = Math.ceil((from - 10) / 20) * 20 + 10; s < end; s += 20) if (s > road.from + 4 && s < road.to - 4) for (const side of [-1, 1]) {
-        parts.push(place(column(5, .3, palace.light), s, side * (half + .5), -.1));
-        parts.push(place(box(.7, 2.4, .07, palace.banner), s - .38, side * (half + .5), 2.9));
+        const d = side * (half + .5);
+        parts.push(place(column(5, .3, palace.light), s, d, -.1));
+        // A lantern hangs over the road from every post; every other post flies a banner as well.
+        parts.push(place(box(.09, .09, .95, palace.gold), s, d - side * .45, 4.35), place(box(.05, .32, .05, palace.gold), s, d - side * .85, 4.16));
+        parts.push(place(box(.3, .42, .3, lamp), s, d - side * .85, 3.8), place(box(.38, .07, .38, palace.gold), s, d - side * .85, 4.04), place(box(.24, .06, .24, palace.gold), s, d - side * .85, 3.57));
+        if (Math.round((s - 10) / 20) % 2 === 0) {
+          parts.push(place(box(.62, .07, .1, palace.gold), s - .34, d, 3.6), place(box(.54, 1.7, .05, pennant), s - .34, d, 2.7));
+          const tail = CreateCylinder('speed-pennant-tail', { height: .05, diameterTop: 0, diameterBottom: .76, tessellation: 3 }, scene);
+          tail.material = pennant; tail.rotation.set(Math.PI / 2, 0, Math.PI); tail.bakeCurrentTransformIntoVertices(); tail.scaling.set(1, .5, 1); tail.bakeCurrentTransformIntoVertices();
+          parts.push(place(tail, s - .34, d, 1.75));
+        }
         const finial = createDome('speed-finial', { radius: .3, height: .45, segments: 12 }, scene); finial.material = palace.gold;
-        parts.push(place(finial, s, side * (half + .5), 4.9));
+        parts.push(place(finial, s, d, 4.9));
       }
       // A viaduct underneath, left out wherever the route passes below itself.
       for (let s = Math.ceil(from / BAY) * BAY; s < end; s += BAY) {
@@ -147,6 +184,12 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
           foot(s, half * 2 - 2, 3);
           parts.push(place(box(half * 2 - 2, top - FOOTING, 3, blocks), s, 0, (FOOTING - top) / 2 - THICKNESS));
           parts.push(place(box(half * 2 - 1.2, .5, 3.8, palace.light), s, 0, -THICKNESS - 13));
+          // A cutwater base where the pier meets the sea.
+          const sea = SPEED_SEA_Y - at.y;
+          if (top - SPEED_SEA_Y > 8) {
+            parts.push(place(box(half * 2 - .6, 5, 4.6, blocks), s, 0, sea - 1.5), place(box(half * 2 - .2, .45, 5, palace.light), s, 0, sea + 1.2));
+            for (const end of [-1, 1]) { const point = box(3.2, 5, 3.2, blocks); point.rotation.y = Math.PI / 4; point.position.x = end * (half - .3); point.bakeCurrentTransformIntoVertices(); parts.push(place(point, s, 0, sea - 1.5)); }
+          }
         }
         if (s < road.from || s + BAY > road.to || !clearBelow(s + BAY / 2, at.y - 5)) continue;
         const next = stage.at(s + BAY), wall = createArchSpandrel('speed-viaduct', { width: BAY - 4, rise: 11, thickness: .9, depth: half * 2 - 2.6, segments: 20 }, scene);
@@ -173,7 +216,12 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
     })];
     for (let s = from + 25; s < to; s += 30) {
       parts.push(place(box(10, .4, .7, palace.light), s, 0, -.55));
-      if (clearBelow(s, stage.at(s).y - 5)) { const top = stage.at(s).y - .7; foot(s, 1.4, 1.4); parts.push(place(box(1.4, top - FOOTING, 1.4, blocks), s, 0, (FOOTING - top) / 2 - .7)); }
+      if (clearBelow(s, stage.at(s).y - 5)) {
+        const y = stage.at(s).y, top = y - .7, sea = SPEED_SEA_Y - y;
+        foot(s, 2.6, 2.6); parts.push(place(box(1.8, top - FOOTING, 1.8, blocks), s, 0, (FOOTING - top) / 2 - .7));
+        parts.push(place(box(2.4, .5, 2.4, palace.light), s, 0, -1.1), place(box(2.1, .3, 2.1, palace.light), s, 0, -3));
+        if (top - SPEED_SEA_Y > 8) parts.push(place(box(2.8, 4, 2.8, blocks), s, 0, sea - 1), place(box(3.1, .4, 3.1, palace.light), s, 0, sea + 1.1));
+      }
     }
     for (const mesh of merge(`speed-rails-${from}`, parts)) mesh.freezeWorldMatrix();
   }
@@ -187,6 +235,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
   }
 
   footings.push(...createTowers(scene, stage, palace, blocks, centre, tower));
+  createSeaLife(scene, stage, centre);
 
   const obstacles = stage.obstacles.map(o => { const mesh = createObstacle(o); place(mesh, o.s, o.d, 0); casters.push({ s: o.s, mesh }); return mesh; });
   function createObstacle(o: Obstacle): Mesh {
@@ -239,6 +288,19 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, tower: TownMod
       coins.update(run);
     },
   };
+}
+
+/** Boats sailing clear of the route and its towers' places, and gulls circling over it. */
+function createSeaLife(scene: Scene, stage: SpeedStage, centre: readonly { x: number; y: number; z: number }[]): void {
+  const clear = (x: number, z: number, room: number) => !centre.some(p => Math.hypot(p.x - x, p.z - z) < room);
+  const boats: Boat[] = [], flocks: Flock[] = [];
+  for (let s = 60, i = 0; s < stage.length; s += 110, i++) {
+    const at = stage.at(s), d = (i % 2 ? -1 : 1) * (70 + i * 37 % 90), { x, z } = stage.position(s, d, 0);
+    if (clear(x, z, 45)) boats.push([x, z, at.heading + i * 1.3, 1.6 + i % 3 * .3]);
+    if (i % 3 === 1) { const p = stage.position(s, (i % 2 ? 1 : -1) * 16, at.y + 9); flocks.push([p.x, p.z, p.y, 14 + i % 4 * 3]); }
+  }
+  createBoats(scene, boats, SPEED_SEA_Y);
+  if (flocks.length) createGulls(scene, flocks, flocks.length * 4);
 }
 
 /** Palace towers standing in the sea off both sides of the route, one to run towards at the end, and any the route circles. */

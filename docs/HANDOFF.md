@@ -3,6 +3,14 @@
 Last updated: 2026-12-09. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## Stage dressing (2026-12-09)
+
+`speedWorld.ts` dresses all five 3D stages the same way. Road edges carry a stone balustrade: one turned baluster drawn as
+thin instances per 80 m road chunk (made fresh per chunk; a `clone()` of the template drew nothing), with gaps at the
+posts and the checkpoint gates. Every post hangs a lantern over the road and every other one a bright blue banner (the
+palace navy read black). Viaduct and rail piers have stone bases at the waterline, `SPEED_SEA_Y`. Boats and gulls come
+from `city/seaLife.ts`, shared with the city. Not checked: weaker GPUs and phones.
+
 ## Playable mahjong in 白石台麻館 (2026-12-09)
 
 - After the introduction, 一目元 offers 打麻將 or 聊天. The table is Taiwanese 16-tile mahjong, one round, no time limits; leaving

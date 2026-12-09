@@ -27,7 +27,7 @@ import { createSpeedEffects } from './speedEffects';
 import { loadSpeedGuards } from './speedGuards';
 import { createSpeedInput } from './speedInput';
 import { createSpeedStance } from './speedStance';
-import { createSpeedWorld } from './speedWorld';
+import { SPEED_SEA_Y, createSpeedWorld } from './speedWorld';
 
 /** Metres behind and above the feet. The height clears the top of a high beam, which the camera passes straight over. */
 const CAMERA = { distance: 3.8, height: 3.2, lookAhead: 8, lookHeight: .7 } as const;
@@ -74,7 +74,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     shadows.generator.bias = .002; shadows.generator.normalBias = .01;
     shadows.receive(...world.receivers);
     const middle = stage.at(stage.length / 2), sea = createTownSea(scene, createFootingMap(world.footings));
-    sea.position.set(middle.x, -8, middle.z); sea.scaling.set(3, 1, 3);
+    sea.position.set(middle.x, SPEED_SEA_Y, middle.z); sea.scaling.set(3, 1, 3);
     createClouds(scene); createAtmosphere(scene, camera); applyClearDay(scene, sun); scene.fogDensity = .0014;
 
     let run = createSpeedRun(stage);
