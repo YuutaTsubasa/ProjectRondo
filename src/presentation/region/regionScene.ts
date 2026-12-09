@@ -39,6 +39,14 @@ import { createRegionTerrain } from './regionTerrain';
 import { createRegionScenery } from './regionScenery';
 import { createStageHosts } from './stageHost';
 import { createCityFolk } from '../city/cityFolk';
+import { loadFolkModels } from '../city/folkFigure';
+import { createBeachVolleyball, type VolleyCue, type VolleyState } from './beachVolleyball';
+import { BEACH_COURT, COURT_FLOOR } from '../../domain/volleyball/beachCourt';
+
+const COURT_CENTRE = new Vector3(BEACH_COURT.x, COURT_FLOOR, BEACH_COURT.z);
+import type { SoundCue } from '../../domain/audio/soundCue';
+
+const VOLLEY_SOUNDS: Record<VolleyCue, SoundCue> = { hit: 'stage.hit', spike: 'sword.swing', jump: 'jump.takeoff', land: 'jump.land', score: 'stage.coin', win: 'stage.goal', whistle: 'ui.confirm' };
 import { createTelescopeView } from './telescopeView';
 import { deviceInput } from '../input/deviceInput';
 
@@ -56,6 +64,10 @@ export interface RegionScene {
   teleport(point: { x: number; y: number; z: number }, facing: { x: number; z: number }): void;
   /** Looks through an overlook telescope (its place in TELESCOPES) until called with null. The world goes on; the player stands still. */
   lookThrough(telescope: number | null): void;
+  /** Plays beach volleyball on the meadow's court, reporting the score, until called with null. */
+  playVolleyball(onState: ((state: VolleyState) => void) | null): void;
+  /** Starts the volleyball match over. */
+  restartVolleyball(): void;
   getLocationLabel(): string;
   setObjective(id: string | null): void;
   dispose(): void;
@@ -96,7 +108,10 @@ export async function createRegionScene(
     createWind(scene);
     const scenery = createRegionScenery(scene);
     const stageHosts = await createStageHosts(scene);
-    const folk = await createCityFolk(scene, dressing.homes);
+    const folkModels = await loadFolkModels(scene);
+    const folk = createCityFolk(scene, dressing.homes, folkModels);
+    let playCue: (cue: SoundCue) => void = () => {};
+    const volley = createBeachVolleyball(scene, folkModels, cue => playCue(VOLLEY_SOUNDS[cue]));
     const objectiveMarker = createRegionObjectiveMarker(scene);
     const initial = isRegionPositionSafe(spawn) ? spawn : REGION_SPAWN;
     const arrival = initial === spawn ? facing : REGION_SPAWN_FACING, arrivalYaw = Math.atan2(-arrival.x, -arrival.z);
@@ -119,8 +134,8 @@ export async function createRegionScene(
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
     rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters);
-    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes, ...folk.meshes], 70);
-    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers);
+    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes, ...folk.meshes, ...volley.casters], 70);
+    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers, ...volley.receivers);
     createPigeons(scene, () => rig.player.capsulePosition());
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
@@ -129,6 +144,7 @@ export async function createRegionScene(
     scene.fogDensity = .0013;
     const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:['music.town','music.meadow','music.parlor']});
     parts.audio = audio;
+    playCue = cue => audio.play(cue);
     let musicZone = regionMusicScene(initial.z), musicScene: 'town' | 'meadow' | 'parlor' = musicZone;
     audio.setMusicScene(musicScene);
     let disposed = false, suspended = true, view: ReturnType<typeof createTelescopeView> | null = null;
@@ -142,6 +158,14 @@ export async function createRegionScene(
       if (view) viewInput.setEnabled(!suspended);
       // The whole city is in view, through a frustum narrow enough to keep its shadows sharp.
       if (rig.shadows.generator instanceof CascadedShadowGenerator) rig.shadows.generator.shadowMaxZ = view ? TELESCOPE_SHADOW_REACH : SHADOW_REACH;
+    };
+    let volleyListener: ((state: VolleyState) => void) | null = null;
+    const playVolleyball = (onState: ((state: VolleyState) => void) | null) => {
+      if (disposed || (!onState && !volley.playing)) return;
+      volleyListener = onState;
+      if (onState) { view?.dispose(); view = null; volley.start(onState); } else volley.stop();
+      // The knight steps aside while two of the townsfolk play: the near one is yours.
+      rig.holdMovement(!!onState); rig.follow.setView(onState ? volley.view : null); rig.player.root.setEnabled(!onState);
     };
     // The two last footholds, a second apart: a fall returns to the older one, clear of the edge.
     const start = new Vector3(initial.x, initial.y, initial.z);
@@ -169,7 +193,7 @@ export async function createRegionScene(
           if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
         }
       }
-      castNear(position, !!view); stageHosts.update(position, dt); folk.update(dt);
+      castNear(volley.playing ? COURT_CENTRE : position, !!view); stageHosts.update(position, dt); folk.update(dt); volley.update(dt);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       const indoors = inParlor(position);
       // The room sits far outside the city, so its own z says nothing about the zone.
@@ -180,9 +204,9 @@ export async function createRegionScene(
         audio.setMusicScene(musicScene);
       }
     });
-    keepCameraClear(scene, rig.follow.camera, () => !view);
+    keepCameraClear(scene, rig.follow.camera, () => !view && !volley.playing);
     const region: RegionScene = {
-      scene, player: rig.player, follow: rig.follow, audio, reset, teleport, lookThrough,
+      scene, player: rig.player, follow: rig.follow, audio, reset, teleport, lookThrough, playVolleyball, restartVolleyball: () => { if (volley.playing && volleyListener) volley.start(volleyListener); },
       getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
       suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },

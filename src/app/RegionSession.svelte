@@ -13,6 +13,9 @@
  import PalaceSession from './PalaceSession.svelte';
  import RegionHud from '../presentation/region/RegionHud.svelte';
  import TelescopeOverlay from '../presentation/region/TelescopeOverlay.svelte';
+ import VolleyballOverlay from '../presentation/region/VolleyballOverlay.svelte';
+ import type {VolleyState} from '../presentation/region/beachVolleyball';
+ import {nearBeachCourt} from '../domain/volleyball/beachCourt';
  import RegionMap from '../presentation/region/RegionMap.svelte';
  import InformationDialog from '../presentation/menu/InformationDialog.svelte';
  import MahjongTable from '../presentation/parlor/MahjongTable.svelte';
@@ -38,11 +41,13 @@
  let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|null>(null),pendingExpedition=$state<StageId>('course');
  /** The telescope being looked through. Not a modal: the world it shows goes on. */
  let telescope=$state<number|null>(null);
+ /** A beach volleyball match in progress, and its score. Like the telescope, not a modal. */
+ let volleyball=$state(false),volleyState=$state<VolleyState|null>(null);
  let heading=$state(0);
  let playerHeading=$state(180);
  let error=$state(''),locationLabel=$state('白色王城'),notice=$state(''),saveWarning=$state(false);
  let dialogueId=$state<ParlorTalkId|null>(null),dialogue=$state<DialogueSession>();
- let tracked=$state<RegionPlaceId|null>(null),world=$state<{reset:()=>void;playCue:(cue:SoundCue)=>void;teleport:(point:RegionPoint,facing:{x:number;z:number})=>void}>();
+ let tracked=$state<RegionPlaceId|null>(null),world=$state<{reset:()=>void;playCue:(cue:SoundCue)=>void;teleport:(point:RegionPoint,facing:{x:number;z:number})=>void;restartVolleyball:()=>void}>();
  let parlorTalks=untrack(()=>readParlorTalks(freshStart?undefined:storage)),fading=$state(false),fadeTimer:ReturnType<typeof setTimeout>|undefined;
  let noticeTimer:ReturnType<typeof setTimeout>|undefined,lastSavedAt=0,live=true;
  const objective=explorationObjective;
@@ -57,7 +62,8 @@
  // A save at the parlor door resumes the way leaving does.
  const spawnFacing=$derived(Math.hypot(spawn.x-PARLOR_RETURN.x,spawn.z-PARLOR_RETURN.z)<.5?PARLOR_RETURN_FACING:undefined);
  const paused=$derived(loading||fading||!!dialogue||modal!==null||!!error);
- const prompt=$derived(parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:nearTelescope!==undefined?`觀看 · ${nearTelescope===2?'海上':'港口'}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
+ const nearCourt=$derived(mode==='world'&&!indoors&&nearBeachCourt(position.x,position.z));
+ const prompt=$derived(nearCourt?'打排球 · 潮音沙灘':parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:nearTelescope!==undefined?`觀看 · ${nearTelescope===2?'海上':'港口'}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
  // The talk count is saved with the region, so NEW GAME replaces it only when the new run first saves.
  function persist(){saveWarning=!writeRegionSave(storage,{progress,position:safePosition});writeParlorTalks(storage,parlorTalks);lastSavedAt=Date.now();}
  function inform(text:string){notice=text;if(noticeTimer)clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice='',5000);}
@@ -88,6 +94,7 @@
  function interact(){
   if(paused)return;
   if(telescope!==null){telescope=null;return;}
+  if(nearCourt){volleyState=null;volleyball=true;return;}
   if(parlorSpot){if(parlorSpot==='exit')leaveParlor();else if(parlorTalks===0)openTalk(parlorTalk(0));else modal='parlor';return;}
   if(nearDoor){enterParlor();return;}
   if(nearTelescope!==undefined){telescope=nearTelescope;return;}
@@ -119,6 +126,7 @@
   if(modal==='expedition'||modal==='parlor'||modal==='mahjong')return;
   if(event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||mode!=='world'||loading||fading||dialogue||error)return;
   if(telescope!==null&&!modal){if(event.key==='Escape'||event.key.toLowerCase()==='e'){event.preventDefault();telescope=null;}return;}
+  if(volleyball&&!modal){if(event.key==='Escape'){event.preventDefault();volleyball=false;}else if(event.key==='Enter'&&volleyState?.phase==='over'){event.preventDefault();world?.restartVolleyball();}return;}
   if(event.key==='Escape'){event.preventDefault();if(modal==='map')closeMap();else if(modal)resume();else pause();}
   else if(event.key.toLowerCase()==='m'&&(!modal||modal==='map')){event.preventDefault();if(modal)closeMap();else openMap();}
   else if(event.key.toLowerCase()==='e'&&!modal&&prompt){event.preventDefault();interact();}
@@ -129,7 +137,7 @@
 <svelte:window onkeydown={keydown}/>
 {#if !error}
  {#key epoch}
-  {#if mode==='world'}<RegionWorld bind:this={world} {paused} {telescope} {spawnFacing} targetId={tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
+  {#if mode==='world'}<RegionWorld bind:this={world} {paused} {telescope} {volleyball} onVolley={state=>volleyState=state} {spawnFacing} targetId={tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
   {:else if stageKind(mode)==='course'}<CourseSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel={mode==='course'?'返回白塔廣場':'返回白色王城'}/>
   {:else}<PalaceSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>{/if}
  {/key}
@@ -137,9 +145,10 @@
 <!-- Above stage HUDs (10), below the touch controls (12) so their buttons stay tappable. -->
 <UiViewport layer={11}>
 {#if mode==='world'&&!loading&&!error}
- <div inert={paused||telescope!==null} hidden={modal==='paused'}><RegionHud subdued={!!dialogue||telescope!==null} position={mapPosition} {heading} {playerHeading} {locationLabel} navigationId={tracked} prompt={paused||telescope!==null?'':prompt} {notice} {saveWarning} onInteract={interact} onMap={openMap} onPause={pause}/></div>
+ <div inert={paused||telescope!==null||volleyball} hidden={modal==='paused'||volleyball}><RegionHud subdued={!!dialogue||telescope!==null} position={mapPosition} {heading} {playerHeading} {locationLabel} navigationId={tracked} prompt={paused||telescope!==null||volleyball?'':prompt} {notice} {saveWarning} onInteract={interact} onMap={openMap} onPause={pause}/></div>
 {/if}
 {#if telescope!==null&&!error}<TelescopeOverlay onClose={()=>telescope=null}/>{/if}
+{#if volleyball&&!error&&modal!=='paused'}<VolleyballOverlay state={volleyState} onRestart={()=>world?.restartVolleyball()} onClose={()=>volleyball=false}/>{/if}
 {#if dialogue&&dialogueId}
  {#key dialogueId}<DialogueOverlay chapter={parlorStoryChapter(dialogueId)} session={dialogue} showPortrait={dialogue.speaker==='悠太翼'} playCue={cue=>world?.playCue(cue)} onFinished={finishTalk}/>{/key}
 {/if}

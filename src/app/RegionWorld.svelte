@@ -7,7 +7,8 @@
  import type {RegionPoint} from '../domain/region/regionObjectives';
  import {compassHeading} from '../presentation/hud/hudNavigation';
  import type {SoundCue} from '../domain/audio/soundCue';
- let {paused,telescope=null,targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;telescope?:number|null;targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
+ import type {VolleyState} from '../presentation/region/beachVolleyball';
+ let {paused,telescope=null,volleyball=false,onVolley,targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;telescope?:number|null;volleyball?:boolean;onVolley?:(state:VolleyState)=>void;targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
  let canvas:HTMLCanvasElement;
  let region:RegionScene|undefined;
  let lastPaused:boolean|undefined,discardNextFrame=true;
@@ -25,6 +26,8 @@
  $effect(()=>{paused;syncPause();});
  $effect(()=>{const target=targetId;region?.setObjective(target);});
  $effect(()=>{const through=telescope;region?.lookThrough(through);});
+ $effect(()=>{const on=volleyball;region?.playVolleyball(on&&onVolley?onVolley:null);});
+ export function restartVolleyball(){region?.restartVolleyball();}
  export function reset(){region?.reset();region?.scene.resetLastAnimationTimeFrame();discardNextFrame=true;}
  export function playCue(cue:SoundCue){region?.audio.play(cue);}
  export function teleport(point:RegionPoint,facing:{x:number;z:number}){region?.teleport(point,facing);region?.scene.resetLastAnimationTimeFrame();discardNextFrame=true;}

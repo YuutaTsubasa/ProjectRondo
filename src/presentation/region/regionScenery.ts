@@ -21,6 +21,7 @@ import { createStoneTextures, applyStoneUV } from '../palace/palaceStoneSurface'
 import { applyWind } from '../babylon/wind';
 import { rng } from '../../domain/math/rng';
 import { createMeadowDressing } from './meadowDressing';
+import { onBeachCourt } from '../../domain/volleyball/beachCourt';
 
 export function createRegionScenery(scene: Scene) {
   const casters: AbstractMesh[] = [], receivers: AbstractMesh[] = [], cameraSolids: TownBounds[] = [];
@@ -93,7 +94,7 @@ export function createRegionScenery(scene: Scene) {
 
 function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: AbstractMesh[], cameraSolids: TownBounds[], wood: StandardMaterial): void {
   const random = rng(81723);
-  const clear = (x: number, z: number, road = 4) => z < -64.5 && x > -70 && x < 119 && z > -275
+  const clear = (x: number, z: number, road = 4) => z < -64.5 && x > -70 && x < 119 && z > -275 && !onBeachCourt(x, z, 4)
     && regionPathDistance(x, z) > road && REGION_PLACES.every(p => Math.hypot(x - p.x, z - p.z) > 11);
   const canopy = createNaturalFoliage(scene, 'region-tree-template', [
     { center: [0, 4.5, 0], radius: [2.1, 2.2, 2], sprays: 180 },

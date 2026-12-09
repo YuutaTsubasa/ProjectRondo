@@ -22,7 +22,9 @@ vi.mock('../../src/presentation/city/cityCamera', () => ({ keepCameraClear: vi.f
 vi.mock('../../src/presentation/region/regionTerrain', () => ({ createRegionTerrain: () => ({ ground: {} }) }));
 vi.mock('../../src/presentation/region/regionScenery', () => ({ createRegionScenery: () => ({ casters: [], receivers: [], cameraSolids: [] }) }));
 vi.mock('../../src/presentation/region/stageHost', () => ({ createStageHosts: async () => ({ meshes: [], update() {} }) }));
-vi.mock('../../src/presentation/city/cityFolk', () => ({ createCityFolk: async () => ({ meshes: [], update() {} }) }));
+vi.mock('../../src/presentation/city/cityFolk', () => ({ createCityFolk: () => ({ meshes: [], update() {} }) }));
+vi.mock('../../src/presentation/city/folkFigure', () => ({ loadFolkModels: async () => [] }));
+vi.mock('../../src/presentation/region/beachVolleyball', () => ({ createBeachVolleyball: () => ({ casters: [], receivers: [], view: {}, playing: false, start() {}, stop() {}, update() {} }) }));
 vi.mock('../../src/presentation/babylon/wind', () => ({ createWind: vi.fn() }));
 vi.mock('../../src/presentation/parlor/parlorInterior', () => ({ createParlorInterior: async () => ({ casters: [], receivers: [], cameraSolids: [], update: vi.fn() }) }));
 vi.mock('../../src/presentation/babylon/clouds', () => ({ createClouds: vi.fn() }));
