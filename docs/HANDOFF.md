@@ -1,7 +1,31 @@
 # ProjectRondo — Developer Handoff
 
-Last updated: 2026-12-09. Purpose: everything the next machine / developer / Claude session needs to
+Last updated: 2026-12-10. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
+
+## Townsfolk, a picture-book meadow and beach volleyball (2026-12-10)
+
+**Townsfolk.** `domain/city/cityWalks.ts` is a 1 m walk grid over the city's terraces and decks (lots, furniture and
+steps over .6 m are blocked) with A* and path straightening. `domain/city/townsfolk.ts` houses two to eight people in
+each house (`createCityDressing` now returns `homes`, the front steps; the palace has none). A few at a time, at most 64,
+leave by the door for a stall, a bench end, a café chair (`citySpots()`) or a stroll past other houses, stay a while, and
+walk home and go in. `presentation/city/cityFolk.ts` draws the nearest 16 of each of the stage hosts' two models within
+the camera's range. Poses come from `folkFigure.ts`: the idle animation when standing, and bones turned about the body's
+left-right axis for the walk and the seat (the rest pose is the idle's first frame). Not checked: weak GPUs.
+
+**Meadow.** `regionTerrain.ts` colours run from cool hollows to warm yellow-green rises with a light dirt path.
+`meadowDressing.ts` replaces the 80 copies of one boulder with 13 outcrops of five seeded, mossy stone shapes plus
+pebbles (thin instances, sphere bodies for the big ones), four-colour flower drifts and round bushes. Trees stand in
+groves with bright crowns and light bark.
+
+**Beach volleyball.** `domain/volleyball/beachMatch.ts` ports 虛擬排球王's engine (`Virtual/VirtualVolleyball`,
+`volleyball-core/src/game.rs`, read only) to three axes in its own units (px, 1/60 s frames, 60 px a metre), with
+invisible side walls as the original has end walls; `beachAi.ts` ports its computer player. `beachCourt.ts` puts the
+court at (-66, -150), long axis north–south, near side south; the meadow scatter keeps off it. Behind the near baseline
+the prompt `打排球 · 潮音沙灘` starts a match to 11 (`RegionSession` → `RegionWorld` → `regionScene.playVolleyball`):
+the knight is hidden, the camera is a `CameraView` behind the baseline, `VolleyballOverlay.svelte` shows the score and
+keys (WASD, Space jump, J hit; Esc leaves, Enter replays). Not done: gamepad and touch buttons for jump and hit (the
+stick moves), character choice, difficulty choice (normal), sounds of its own (stage and jump cues stand in).
 
 ## Stage dressing (2026-12-09)
 
