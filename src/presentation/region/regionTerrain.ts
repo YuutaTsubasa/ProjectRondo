@@ -19,16 +19,22 @@ export function createRegionTerrain(scene: Scene) {
   const ground = CreateGround('region-ground', { width, height: depth, subdivisionsX: 190, subdivisionsY: 150 }, scene);
   const positions = ground.getVerticesData(VertexBuffer.PositionKind)!;
   const colors: number[] = [];
-  const grass = new Color3(.31, .44, .25), fresh = new Color3(.45, .53, .30), earth = new Color3(.55, .47, .34), sand = new Color3(.98, .88, .68);
+  // Picture-book greens: cool in the hollows, warm and yellow on the rises, with soft-edged patches.
+  const hollow = new Color3(.32, .6, .34), grass = new Color3(.42, .69, .28), fresh = new Color3(.62, .8, .3), crest = new Color3(.78, .86, .4);
+  const earth = new Color3(.86, .72, .48), sand = new Color3(1, .91, .7);
+  const band = (t: number, edge: number) => Math.max(0, Math.min(1, (t - edge) / .12 + .5));
   for (let i = 0; i < positions.length; i += 3) {
     const x = positions[i] += (MEADOW_BOUNDS.minX + MEADOW_BOUNDS.maxX) / 2;
     const z = positions[i + 2] += (MEADOW_BOUNDS.minZ + MEADOW_BOUNDS.maxZ) / 2;
-    positions[i + 1] = meadowHeight(x, z);
+    const y = positions[i + 1] = meadowHeight(x, z);
     const east = -x, patch = (Math.sin(east * .09 + Math.sin(z * .034) * 2) * Math.cos(z * .067) + 1) / 2;
-    let color = Color3.Lerp(grass, fresh, patch);
+    const rise = Math.max(0, Math.min(1, (y + 1) / 13));
+    let color = Color3.Lerp(hollow, grass, band(rise + patch * .3, .2));
+    color = Color3.Lerp(color, fresh, band(patch, .62) * .8);
+    color = Color3.Lerp(color, crest, band(rise, .7) * .7);
     color = Color3.Lerp(color, sand, Math.max(0, Math.min(1, (east - 57) / 24)));
     const distance = regionPathDistance(x, z);
-    color = Color3.Lerp(color, earth, Math.max(0, Math.min(1, (3.3 - distance) / 1.4)));
+    color = Color3.Lerp(color, earth, Math.max(0, Math.min(1, (3.1 - distance) / .7)));
     colors.push(color.r, color.g, color.b, 1);
   }
   ground.setVerticesData(VertexBuffer.PositionKind, positions, false);

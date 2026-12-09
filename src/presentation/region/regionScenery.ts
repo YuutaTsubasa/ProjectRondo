@@ -2,7 +2,6 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
@@ -21,6 +20,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { createStoneTextures, applyStoneUV } from '../palace/palaceStoneSurface';
 import { applyWind } from '../babylon/wind';
 import { rng } from '../../domain/math/rng';
+import { createMeadowDressing } from './meadowDressing';
 
 export function createRegionScenery(scene: Scene) {
   const casters: AbstractMesh[] = [], receivers: AbstractMesh[] = [], cameraSolids: TownBounds[] = [];
@@ -78,7 +78,7 @@ export function createRegionScenery(scene: Scene) {
   // Cove fishing shelter and shoreline boulders sit north of the arrival clearing.
   for (const x of [-59, -69]) post('cove-mooring', x, -188, 1.8, .4, wood);
   box('cove-bench', -63, regionHeight(-63, -188) + .5, -188, 4, .25, .8, wood);
-  createVegetation(scene, casters, receivers, cameraSolids, wood, stone);
+  createVegetation(scene, casters, receivers, cameraSolids, wood);
   const current = material('aqueduct-current', '#65cedc'); current.emissiveColor = new Color3(.06, .35, .39);
   // Decorative outflow down the quay wall beside the aqueduct host; the wall leans 17 degrees off north.
   const water = box('aqueduct-water', -51.7, -1.1, 5, .32, 5, 2.2, current, false);
@@ -91,7 +91,7 @@ export function createRegionScenery(scene: Scene) {
   return { casters, receivers, cameraSolids };
 }
 
-function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: AbstractMesh[], cameraSolids: TownBounds[], wood: StandardMaterial, stone: StandardMaterial): void {
+function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: AbstractMesh[], cameraSolids: TownBounds[], wood: StandardMaterial): void {
   const random = rng(81723);
   const clear = (x: number, z: number, road = 4) => z < -64.5 && x > -70 && x < 119 && z > -275
     && regionPathDistance(x, z) > road && REGION_PLACES.every(p => Math.hypot(x - p.x, z - p.z) > 11);
@@ -100,15 +100,26 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
     { center: [1.2, 3.9, .5], radius: [1.4, 1.45, 1.4], sprays: 110 },
     { center: [-1.1, 4, -.5], radius: [1.4, 1.7, 1.4], sprays: 110 },
   ], 923);
-  (canopy.material as StandardMaterial).diffuseColor.set(.58,.62,.59);
+  // Bright, sunlit crowns, as in a picture book.
+  (canopy.material as StandardMaterial).diffuseColor.set(1.6, 1.75, 1.1);
+  (canopy.material as StandardMaterial).emissiveColor.set(.3, .46, .1);
   applyWind(canopy.material!, 7, .13); canopy.setEnabled(false);
   const trunk = CreateCylinder('region-trunk-template', { diameterBottom: .65, diameterTop: .17, height: 4.8, tessellation: 9 }, scene);
-  trunk.material = wood; trunk.setEnabled(false);
+  const barkMaterial = new StandardMaterial('region-bark', scene); barkMaterial.diffuseColor = Color3.FromHexString('#a07a52'); barkMaterial.emissiveColor.set(.12, .08, .05); barkMaterial.specularColor = Color3.Black();
+  trunk.material = barkMaterial; trunk.setEnabled(false); void wood;
+  // Trees stand together in groves, with a few alone, rather than evenly sprinkled.
+  const groves: [number, number][] = [];
+  for (let attempt = 0; attempt < 200 && groves.length < 8; attempt++) {
+    const x = 112 - random() * 170, z = -80 - random() * 190;
+    if (clear(x, z, 10) && groves.every(([gx, gz]) => Math.hypot(x - gx, z - gz) > 34)) groves.push([x, z]);
+  }
+  const spots: [number, number][] = [];
+  for (const [gx, gz] of groves) for (let k = 0; k < 6; k++) { const a = random() * Math.PI * 2, d = Math.sqrt(random()) * 9; spots.push([gx + Math.cos(a) * d, gz + Math.sin(a) * d]); }
+  for (let k = 0; k < 14; k++) spots.push([116 - random() * 173, -76 - random() * 196]);
   let planted = 0;
-  for (let attempt = 0; attempt < 300 && planted < 43; attempt++) {
-    const x = 116 - random() * 173, z = -76 - random() * 196;
-    if (!clear(x, z, 7)) continue;
-    const y = regionHeight(x, z), scale = .8 + random() * .45;
+  for (const [x, z] of spots) {
+    if (!clear(x, z, 6) || planted >= 52) continue;
+    const y = regionHeight(x, z), scale = .7 + random() * .6;
     const crown = canopy.clone('region-tree-' + planted)!; crown.position.set(x, y, z); crown.scaling.setAll(scale); crown.setEnabled(true);
     const bark = trunk.clone('region-trunk-' + planted)!; bark.position.set(x, y + 2.4 * scale, z); bark.scaling.setAll(scale); bark.setEnabled(true);
     crown.isPickable = bark.isPickable = false; casters.push(crown, bark); receivers.push(bark);
@@ -116,19 +127,9 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
     cameraSolids.push({ min: new Vector3(x - .4, y, z - .4), max: new Vector3(x + .4, y + 4.8 * scale, z + .4) });
     planted++;
   }
-  const rock = roundedBoulder(scene); rock.material = stone; rock.setEnabled(false);
-  for (let i = 0; i < 80; i++) {
-    const x = 117 - random() * 196, z = -74 - random() * 204;
-    if (!clear(x, z, 5)) continue;
-    const size = 1.3 + random() * 3.3, y = regionHeight(x, z);
-    const boulder = rock.clone('region-boulder-' + i)!; boulder.setEnabled(true); boulder.scaling.set(size, size * 1.1, size);
-    boulder.position.set(x, y + size * .15, z); boulder.isPickable = false; casters.push(boulder); receivers.push(boulder);
-    new PhysicsAggregate(boulder, PhysicsShapeType.CONVEX_HULL, { mass: 0 }, scene);
-    boulder.computeWorldMatrix(true); const b = boulder.getBoundingInfo().boundingBox;
-    cameraSolids.push({ min: b.minimumWorld.clone(), max: b.maximumWorld.clone() });
-  }
+  createMeadowDressing(scene, clear, groves, { casters, receivers, cameraSolids });
   // Reuse the meadow's slim, curved blades, rather than broad triangular cards.
-  const mat=grassMaterial(scene);mat.diffuseColor.set(.82,.82,.82);mat.emissiveColor.set(.10,.12,.07);
+  const mat=grassMaterial(scene);mat.diffuseColor.set(1.12,1.2,.86);mat.emissiveColor.set(.12,.16,.05);
   const grass=grassMesh(scene,mat);grass.name='region-grass';applyWind(mat,.43,.065);
   // Load-path loop: write into one preallocated buffer through scratch values instead of allocating per blade.
   const ATTEMPTS = 46000, matrices = new Float32Array(ATTEMPTS * 16);
@@ -146,24 +147,4 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
     blade.copyToArray(matrices, count++ * 16);
   }
   grass.thinInstanceSetBuffer('matrix', matrices.slice(0, count * 16), 16); receivers.push(grass);
-}
-
-/** Continuous deformation preserves sphere seam positions; welded normals keep the stone rounded. */
-function roundedBoulder(scene:Scene):Mesh{
- const mesh=CreateSphere('region-rock-template',{diameter:.8,segments:16},scene);
- const positions=mesh.getVerticesData(VertexBuffer.PositionKind)!;
- for(let i=0;i<positions.length;i+=3){const x=positions[i],y=positions[i+1],z=positions[i+2];
-  const f=1+.11*Math.sin(x*8+z*3)*Math.cos(y*7)+.045*Math.sin(z*17+x*9);
-  positions[i]=x*f;positions[i+1]=y*f*.73;positions[i+2]=z*f;
- }
- const normals:number[]=[];VertexData.ComputeNormals(positions,mesh.getIndices()!,normals);
- const sums=new Map<string,Vector3>();const keys:string[]=[];
- let orientation=0;
- for(let i=0;i<positions.length;i+=3){const key=[positions[i],positions[i+1],positions[i+2]].map(n=>Math.round(n*1e5)).join(',');keys.push(key);
-  const n=new Vector3(normals[i],normals[i+1],normals[i+2]);orientation+=Vector3.Dot(n,Vector3.FromArray(positions,i));
-  if(sums.has(key))sums.get(key)!.addInPlace(n);else sums.set(key,n);
- }
- for(const n of sums.values())n.normalize().scaleInPlace(orientation<0?-1:1);
- for(let i=0;i<keys.length;i++)sums.get(keys[i])!.toArray(normals,i*3);
- mesh.setVerticesData(VertexBuffer.PositionKind,positions);mesh.setVerticesData(VertexBuffer.NormalKind,normals);mesh.refreshBoundingInfo();applyStoneUV(mesh);return mesh;
 }
