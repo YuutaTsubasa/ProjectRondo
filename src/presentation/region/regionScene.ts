@@ -38,6 +38,7 @@ import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongP
 import { createRegionTerrain } from './regionTerrain';
 import { createRegionScenery } from './regionScenery';
 import { createStageHosts } from './stageHost';
+import { createCityFolk } from '../city/cityFolk';
 import { createTelescopeView } from './telescopeView';
 import { deviceInput } from '../input/deviceInput';
 
@@ -95,6 +96,7 @@ export async function createRegionScene(
     createWind(scene);
     const scenery = createRegionScenery(scene);
     const stageHosts = await createStageHosts(scene);
+    const folk = await createCityFolk(scene, dressing.homes);
     const objectiveMarker = createRegionObjectiveMarker(scene);
     const initial = isRegionPositionSafe(spawn) ? spawn : REGION_SPAWN;
     const arrival = initial === spawn ? facing : REGION_SPAWN_FACING, arrivalYaw = Math.atan2(-arrival.x, -arrival.z);
@@ -117,7 +119,7 @@ export async function createRegionScene(
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
     rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters);
-    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes], 70);
+    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes, ...folk.meshes], 70);
     rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers);
     createPigeons(scene, () => rig.player.capsulePosition());
     createClouds(scene);
@@ -167,7 +169,7 @@ export async function createRegionScene(
           if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
         }
       }
-      castNear(position, !!view); stageHosts.update(position, dt);
+      castNear(position, !!view); stageHosts.update(position, dt); folk.update(dt);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       const indoors = inParlor(position);
       // The room sits far outside the city, so its own z says nothing about the zone.

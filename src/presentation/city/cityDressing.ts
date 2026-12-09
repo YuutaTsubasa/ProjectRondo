@@ -14,6 +14,9 @@ import { face, prism, quad, signedArea, triangles, walls, type P3, type Rgb } fr
 import { loadTownModel, type TownModel } from './townModels';
 import { BOLLARDS, CAFES, CARGO, FOUNTAIN, OVERLOOK_BENCHES, OVERLOOK_CYPRESSES, OVERLOOK_LAMPS, OVERLOOK_TREES, STREET_LAMPS, STREET_TREES, hillTrees } from './cityPlaces';
 import { createOverlook } from './cityOverlook';
+import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
+import type { Obstacle } from '../../domain/city/cityWalks';
+import type { Home, Spot } from '../../domain/city/townsfolk';
 import { createBoats, createGulls, type Boat, type Flock } from './seaLife';
 
 const C = Object.fromEntries(Object.entries({ stone: '#d9cfbd', iron: '#39434c', glass: '#ffe9b8', wood: '#7d5f42', plank: '#9a7a56', blue: '#2f5f9e', white: '#ece5d7', gold: '#c39c4e', soil: '#4b3c2c', citrus: '#e59a2f', apple: '#b8402f', leaf: '#5f7d3c', sail: '#f4efe2', hull: '#5b4330', water: '#8fc3d6' }).map(([name, hex]) => [name, linear(hex)])) as Record<'stone' | 'iron' | 'glass' | 'wood' | 'plank' | 'blue' | 'white' | 'gold' | 'soil' | 'citrus' | 'apple' | 'leaf' | 'sail' | 'hull' | 'water', Rgb>;
@@ -33,11 +36,31 @@ const BOATS: readonly Boat[] = [[-70, 60, 1.5, 1], [-68, 99, 1.7, .9], [-74, 112
 const GULLS: readonly Flock[] = [[-20, -30, 22, 15], [-16, 45, 30, 20], [-75, 80, 12, 28], [-52, 316, 56, 22]];
 
 /** Modelled buildings, street furniture and life for the gate, South Street and Tower Square. Needs the city's Havok world. */
-export async function createCityDressing(scene: Scene): Promise<{ casters: AbstractMesh[]; receivers: AbstractMesh[] }> {
+/** Furniture the townsfolk walk round: x, z and radius. */
+export function cityObstacles(): Obstacle[] {
+  return [...LAMPS.map(([x, z]): Obstacle => [x, z, .4]), ...CYPRESSES.map(([x, z]): Obstacle => [x, z, .7]), ...TREES.map(([x, z]): Obstacle => [x, z, 1.1]),
+    ...STALLS.map(([x, z]): Obstacle => [x, z, 1.7]), ...BENCHES.map(([x, z]): Obstacle => [x, z, 1.1]), ...CAFES.map(([x, z]): Obstacle => [x, z, 1.5]),
+    [...FOUNTAIN, 3.5], ...CARGO.map(([x, z]): Obstacle => [x, z, 1.4]), ...BOLLARDS.map(([x, z]): Obstacle => [x, z, .3])];
+}
+/** Where the townsfolk stop: two places in front of each stall, both ends of each bench, every café chair. */
+export function citySpots(): Spot[] {
+  const at = (x: number, z: number, yaw: number, u: number, v: number): PlanPoint => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, z - Math.sin(yaw) * u + Math.cos(yaw) * v];
+  const spots: Spot[] = [];
+  for (const [x, z, yaw] of STALLS) for (const u of [-.8, .8]) { const [px, pz] = at(x, z, yaw, u, 1.45); spots.push({ kind: 'stall', approach: at(x, z, yaw, u * 1.4, 2.6), x: px, z: pz, lift: 0, yaw: yaw + Math.PI }); }
+  for (const [x, z, yaw] of BENCHES) for (const u of [-.5, .5]) { const [px, pz] = at(x, z, yaw, u, .02); spots.push({ kind: 'seat', approach: at(x, z, yaw, u, 1.7), x: px, z: pz, lift: 0, yaw }); }
+  CAFES.forEach(([x, z], i) => { for (let k = 0; k < 3; k++) {
+    const a = i * .8 + k * Math.PI * 2 / 3, cx = x + Math.sin(a) * .95, cz = z + Math.cos(a) * .95;
+    spots.push({ kind: 'seat', approach: [x + Math.sin(a) * 2.1, z + Math.cos(a) * 2.1], x: cx, z: cz, lift: .03, yaw: a + Math.PI });
+  } });
+  return spots;
+}
+
+export async function createCityDressing(scene: Scene): Promise<{ casters: AbstractMesh[]; receivers: AbstractMesh[]; homes: Home[] }> {
   const all = await Promise.all((['house', 'shop', 'tower', 'gate', 'harbour-house', 'townhouse', 'villa', 'palace-wing'] as const).map(kind => loadTownModel(scene, kind)));
   const [house, shop, tower, gate, harbour, townhouse, villa, wing] = all;
-  const models: AbstractMesh[] = [], cores = createFinish();
+  const models: AbstractMesh[] = [], cores = createFinish(), homes: Home[] = [];
   CITY_LOTS.forEach((lot, i) => {
+    const before = models.length;
     if (i < 4) frontLot(models, cores, lot, house, shop);
     else if (i === 4) rowOfHouses(models, cores, lot, harbour, 10);
     else if (i === 5) rowOfHouses(models, cores, lot, townhouse, 11);
@@ -45,6 +68,11 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     else if (lot.y === 30) surround(models, cores, lot, [villa], 10);
     else if (lot.y === 12) surround(models, cores, lot, [townhouse, townhouse, villa], 10.5);
     else surround(models, cores, lot, lot.y === 2 ? [harbour] : [townhouse, harbour, townhouse], 11);
+    // Nobody lives in the palace. A door is just in front of the middle of a house's front.
+    if (lot.y !== 36) for (const house of models.slice(before) as InstancedMesh[]) {
+      const model = all.find(m => m.mesh === house.sourceMesh)!, reach = model.depth * house.scaling.z / 2 + .9;
+      homes.push({ x: house.position.x + Math.sin(house.rotation.y) * reach, z: house.position.z + Math.cos(house.rotation.y) * reach });
+    }
   });
   models.push(gate.place(0, 0, -43, 15, Math.PI));
   for (const t of CITY_TOWERS) {
@@ -164,7 +192,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   }
   const props = [...createOverlook(scene), ...createFinishMeshes(scene, 'city-props', finish, 100), ...createFinishMeshes(scene, 'city-cores', cores, 100)];
   createBoats(scene, BOATS, SEA_Y); createGulls(scene, GULLS);
-  return { casters: [...models, ...props, ...foliage, ...woods], receivers: [...all.flatMap(model => model.drawn), ...props, crown, trunk] };
+  return { homes, casters: [...models, ...props, ...foliage, ...woods], receivers: [...all.flatMap(model => model.drawn), ...props, crown, trunk] };
 }
 
 /** The fountain of the upper square. Its falling water is a ring of uneven threads, turned slowly. */
