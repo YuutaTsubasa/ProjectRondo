@@ -12,16 +12,17 @@ import { MAIN_SHAFT_TOP, createFinish, linear, opening, type CityFinish } from '
 import { createFinishMeshes } from './cityWorld';
 import { face, prism, quad, signedArea, triangles, walls, type P3, type Rgb } from './cityGeometry';
 import { loadTownModel, type TownModel } from './townModels';
-import { BOLLARDS, CAFES, CARGO, FOUNTAIN, STREET_LAMPS, STREET_TREES, hillTrees } from './cityPlaces';
+import { BOLLARDS, CAFES, CARGO, FOUNTAIN, OVERLOOK_BENCHES, OVERLOOK_CYPRESSES, OVERLOOK_LAMPS, OVERLOOK_TREES, STREET_LAMPS, STREET_TREES, hillTrees } from './cityPlaces';
+import { createOverlook } from './cityOverlook';
 
 const C = Object.fromEntries(Object.entries({ stone: '#d9cfbd', iron: '#39434c', glass: '#ffe9b8', wood: '#7d5f42', plank: '#9a7a56', blue: '#2f5f9e', white: '#ece5d7', gold: '#c39c4e', soil: '#4b3c2c', citrus: '#e59a2f', apple: '#b8402f', leaf: '#5f7d3c', sail: '#f4efe2', hull: '#5b4330', water: '#8fc3d6' }).map(([name, hex]) => [name, linear(hex)])) as Record<'stone' | 'iron' | 'glass' | 'wood' | 'plank' | 'blue' | 'white' | 'gold' | 'soil' | 'citrus' | 'apple' | 'leaf' | 'sail' | 'hull' | 'water', Rgb>;
 
 /** Places in X/Z. Everything stands clear of the walking routes. */
-const LAMPS: readonly PlanPoint[] = [[6.5, -50], [-6.5, -50], [4.6, -31], [-7, -31], [3, -8], [-8.2, -12], [-3.2, 27], [-14.2, 28], [1.6, 41], [-24.5, 43], [-2, 66], [-17, 69], ...STREET_LAMPS];
-const CYPRESSES: readonly PlanPoint[] = [[12, -47], [-12, -47], [18, -47], [-18, -47], [26, -47], [-26, -47], [5.8, -24], [-8, -24], [-.5, 31], [-15.5, 33]];
-const TREES: readonly PlanPoint[] = [[.8, 61], [-17.5, 63.5], [-21, 38.5], [2, 37.5], ...STREET_TREES];
-const STALLS: readonly (readonly [x: number, z: number, yaw: number, awning: Rgb])[] = [[5.6, -16, -Math.PI / 2, C.blue], [5.2, -11.5, -Math.PI / 2, C.gold], [-10.6, -20, Math.PI / 2, C.blue], [-19.5, 44, 2.2, C.blue]];
-const BENCHES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-3.2, 64.2, Math.PI], [-25, 55.5, Math.PI / 2], [-14.5, 22.5, Math.PI / 2]];
+const LAMPS: readonly PlanPoint[] = [[6.5, -50], [-6.5, -50], [4.6, -31], [-7, -31], [3, -8], [-8.2, -12], [-3.2, 27], [-14.2, 28], [1.6, 41], [-24.5, 43], [-2, 66], [-17, 69], ...STREET_LAMPS, ...OVERLOOK_LAMPS];
+const CYPRESSES: readonly PlanPoint[] = [[12, -47], [-12, -47], [18, -47], [-18, -47], [26, -47], [-26, -47], [5.8, -24], [-8, -24], [-.5, 31], [-15.5, 33], ...OVERLOOK_CYPRESSES];
+const TREES: readonly PlanPoint[] = [[.8, 61], [-17.5, 63.5], [-21, 38.5], [2, 37.5], ...STREET_TREES, ...OVERLOOK_TREES];
+const STALLS: readonly (readonly [x: number, z: number, yaw: number, awning: Rgb])[] = [[5.6, -16, -Math.PI / 2, C.blue], [5.2, -11.5, -Math.PI / 2, C.gold], [-10.6, -20, Math.PI / 2, C.blue], [-19.5, 44, 2.2, C.blue], [-17.5, 308, 0, C.gold]];
+const BENCHES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-3.2, 64.2, Math.PI], [-25, 55.5, Math.PI / 2], [-14.5, 22.5, Math.PI / 2], ...OVERLOOK_BENCHES];
 /** Strings of pennants over South Street: from, to and height. */
 const BUNTING: readonly (readonly [PlanPoint, PlanPoint, number])[] = [[[8.2, -29], [-10.4, -29], 6.4], [[7.4, -20], [-11.6, -20], 6.4], [[6.8, -11], [-13, -11], 6.4], [[2.4, 12], [-17, 12], 11.5], [[2, 22], [-16, 22], 11.8]];
 const BOATS: readonly (readonly [x: number, z: number, yaw: number, size: number])[] = [[-70, 60, 1.5, 1], [-68, 99, 1.7, .9], [-74, 112, 1.4, 1.1], [-96, 70, .6, 1.4], [-112, 118, 2.4, 1.3], [-185, 40, .9, 1.7], [-230, 150, 2, 1.8], [-170, -90, .3, 1.5]];
@@ -156,7 +157,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
       quad(out, [x - w, top, d], [x + w, top, d], [x + w, low, d], [x - w, low, d], [0, 0, side], color); face(out, [x - w, low, d], [x + w, low, d], [x, low - w * .8, d], [0, 0, side], color);
     }
   }
-  const props = [...createFinishMeshes(scene, 'city-props', finish, 100), ...createFinishMeshes(scene, 'city-cores', cores, 100)];
+  const props = [...createOverlook(scene), ...createFinishMeshes(scene, 'city-props', finish, 100), ...createFinishMeshes(scene, 'city-cores', cores, 100)];
   createBoats(scene); createGulls(scene);
   return { casters: [...models, ...props, ...foliage, ...woods], receivers: [...all.flatMap(model => model.drawn), ...props, crown, trunk] };
 }
@@ -281,15 +282,15 @@ function createBoats(scene: Scene): void {
   });
 }
 
-/** Gulls circling the gate, the square and the harbour. A wingbeat is the V of the wings turning over. */
+/** Gulls circling the gate, the square, the harbour and the overlook. A wingbeat is the V of the wings turning over. */
 function createGulls(scene: Scene): void {
   const finish = createFinish(), into = finish.plain, grey = linear('#c9d2d8'), tip = linear('#3c444b');
   for (const side of [-1, 1]) { quad(into, [0, 0, .16], [0, 0, -.16], [side * .5, .16, -.14], [side * .5, .16, .14], [0, 1, 0], grey); face(into, [side * .5, .16, .14], [side * .5, .16, -.14], [side * 1, .1, -.16], [0, 1, 0], tip); }
   quad(into, [0, .02, .42], [.09, 0, 0], [0, .02, -.45], [-.09, 0, 0], [0, 1, 0], C.white);
   const [template] = createFinishMeshes(scene, 'city-gull', finish);
   template.unfreezeWorldMatrix(); template.isVisible = false;
-  const flocks = [[-20, -30, 22, 15], [-16, 45, 30, 20], [-75, 80, 12, 28]] as const;
-  const gulls = Array.from({ length: 15 }, (_, i) => { const gull = template.createInstance(`city-gull-${i}`); gull.isPickable = false; return { gull, flock: flocks[i % 3], i }; });
+  const flocks = [[-20, -30, 22, 15], [-16, 45, 30, 20], [-75, 80, 12, 28], [-52, 316, 56, 22]] as const;
+  const gulls = Array.from({ length: 20 }, (_, i) => { const gull = template.createInstance(`city-gull-${i}`); gull.isPickable = false; return { gull, flock: flocks[i % 4], i }; });
   let time = 0;
   scene.onBeforeRenderObservable.add(() => {
     time += Math.min(.05, scene.getEngine().getDeltaTime() / 1000);

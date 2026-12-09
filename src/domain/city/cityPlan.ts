@@ -80,6 +80,8 @@ export const CITY_STREETS: readonly { readonly y: number; readonly half: number;
 ];
 export const CITY_SQUARES: readonly { readonly y: number; readonly outline: readonly PlanPoint[] }[] = [
   { y: 6, outline: circle(-10, 50, 16.5, 40) }, { y: 30, outline: circle(82, 120, 15, 40) },
+  // The overlook's temple floor, and the paths to it from the aqueduct and the road.
+  { y: 46, outline: circle(-46, 321, 9.4, 40) }, { y: 46, outline: [[-12, 318], [-12, 324], [-38, 324], [-38, 318]] }, { y: 46, outline: [[-24.5, 309.9], [-30.5, 306.1], [-30.5, 318], [-24.5, 318]] },
 ];
 
 /** Building plots as plain masses; `height` is above the plot. */

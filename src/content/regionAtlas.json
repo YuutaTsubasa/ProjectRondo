@@ -6,9 +6,9 @@
     "minZ": -302,
     "maxZ": 402
   },
-  "generatedAt": "2026-12-08T21:19:12.995Z",
+  "generatedAt": "2026-12-09T02:34:49.148Z",
   "orientation": "north:+Z,east:-X",
   "source": "createRegionScene",
   "image": "/maps/white-tide-atlas.png",
-  "sha256": "305aad8e9589b2b4ae5ac48c2a3dcb15776b4206a22894a91fffbc05a0348d07"
+  "sha256": "2daf992b39410669ce8d7eb778b34477db58e130add558ad9db0f051a9815329"
 }

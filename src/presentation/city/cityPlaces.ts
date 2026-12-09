@@ -31,14 +31,26 @@ const OUTER = [CITY_STREETS[2], ...CITY_STREETS.slice(4)];
 export const STREET_LAMPS: readonly PlanPoint[] = OUTER.flatMap(street => streetside(street, 8, 18, .5, .35));
 export const STREET_TREES: readonly PlanPoint[] = CITY_STREETS.slice(4).flatMap(street => streetside(street, 17, 18, 2, 1.35));
 /** Café tables with a parasol. */
-export const CAFES: readonly PlanPoint[] = [[-19.5, 25.5], [-22.3, 28.6], [-18.6, 29.6], [7.5, 33], [10.8, 35.6], [94, 107], [97.5, 110.5], [69, 131], [66, 128]];
+export const CAFES: readonly PlanPoint[] = [[-19.5, 25.5], [-22.3, 28.6], [-18.6, 29.6], [7.5, 33], [10.8, 35.6], [94, 107], [97.5, 110.5], [69, 131], [66, 128], [-13.2, 314], [-17.4, 313]];
 export const FOUNTAIN: PlanPoint = [82, 120];
 /** Crates and barrels on the quay, between the road and the water. */
 export const CARGO: readonly PlanPoint[] = [[-44.9, 57], [-44.9, 78], [-44.9, 95], [-44.9, 116]];
 /** Mooring posts along the quay's edge. */
 export const BOLLARDS: readonly PlanPoint[] = Array.from({ length: 13 }, (_, i): PlanPoint => [-45.5, 54 + i * 5.6]).filter(([x, z]) => isClear(x, z, .3) && CARGO.every(c => Math.abs(c[1] - z) > 2.2));
+/** The north overlook: a round temple in the middle, benches and telescopes along the harbour side and the sea side. */
+export const ROTUNDA: PlanPoint = [-46, 321];
+/** The middle of the wall the aqueduct's spring runs from. */
+export const SPRING: PlanPoint = [-22, 335.2];
+/** Curved beds round the temple, as angles from its middle. */
+export const FLOWER_BEDS = [1, 3, 5, 7].map(i => ({ angle: i * Math.PI / 4, half: .42, inner: 6.9, outer: 8.1 }));
+export const TELESCOPES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-42, 307.3, Math.PI], [-50, 307.3, Math.PI], [-66.8, 321, -Math.PI / 2]];
+export const FLAGS: readonly PlanPoint[] = [[-63.5, 308.5], [-66.6, 333.2]];
+export const OVERLOOK_BENCHES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-38, 309.6, Math.PI], [-46, 309.6, Math.PI], [-54, 309.6, Math.PI], [-64.2, 316.5, -Math.PI / 2], [-64.4, 325.5, -Math.PI / 2]];
+export const OVERLOOK_LAMPS: readonly PlanPoint[] = [[-33.5, 307.6], [-58.5, 307.6], [-61.5, 333.5], [-36, 334.5], [-11, 334], [-11.5, 309]];
+export const OVERLOOK_CYPRESSES: readonly PlanPoint[] = [[-41, 334.6], [-46, 334.6], [-51, 334.6], [-56, 334.6], [-28.5, 334.6], [-15.5, 334.6]];
+export const OVERLOOK_TREES: readonly PlanPoint[] = [[-34.5, 328.5], [-57.5, 328.5], [-57.5, 313.5]];
 /** Where pigeons gather. */
-export const PIGEONS: readonly PlanPoint[] = [[-5, 42], [-19, 51], [82, 111], [-45, 28]];
+export const PIGEONS: readonly PlanPoint[] = [[-5, 42], [-19, 51], [82, 111], [-45, 28], [-34, 314]];
 /** Trees on the hills round the city, in loose groups, clear of everything built: x, z and size. */
 export function hillTrees(): (readonly [x: number, z: number, size: number])[] {
   const trees: [number, number, number][] = [], free = (x: number, z: number) => !CITY_TERRACES.some(t => insideOutline(x, z, t.outline)) && !CITY_CLIFFS.some(c => insideOutline(x, z, c.foot));

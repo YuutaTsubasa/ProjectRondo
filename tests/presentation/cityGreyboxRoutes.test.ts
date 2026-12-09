@@ -5,16 +5,21 @@ import path from 'node:path';
 import HavokPhysics from '@babylonjs/havok';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { HavokPlugin } from '@babylonjs/core/Physics/v2/Plugins/havokPlugin';
 import '@babylonjs/core/Physics/joinedPhysicsEngineComponent';
 import { createCityWorld } from '../../src/presentation/city/cityWorld';
+import { createOverlook } from '../../src/presentation/city/cityOverlook';
 import { createPlayer, type Player } from '../../src/presentation/babylon/playerController';
 import type { FollowCamera } from '../../src/presentation/babylon/followCamera';
 import { spawnCentreY } from '../../src/presentation/babylon/capsule';
 import { CITY_ROUTES, citySurfaceHeight, followRoute, outsideCity, type CityRouteId } from '../../src/domain/city/cityPlan';
 
+/** Leaves paint their texture on a canvas too, and have no collision. */
+vi.mock('../../src/presentation/babylon/naturalFoliage', () => ({ createNaturalFoliage: (scene: Scene) => { const mesh = new Mesh('leaves', scene); mesh.material = new StandardMaterial('leaves', scene); return mesh; } }));
 /** The aiming reticle paints a 2D canvas, which jsdom lacks; it plays no part in movement. */
 vi.mock('../../src/presentation/babylon/homingReticle', () => ({ createHomingReticle: () => ({ showAt() {}, hide() {} }) }));
 
@@ -33,7 +38,7 @@ beforeAll(async () => {
   engine = new NullEngine(); engine.getDeltaTime = () => DT * 1000;
   scene = new Scene(engine); scene.useRightHandedSystem = true;
   scene.enablePhysics(Vector3.Zero(), new HavokPlugin(true, havok));
-  createCityWorld(scene);
+  createCityWorld(scene); createOverlook(scene);
   scene.getPhysicsEngine()!._step(DT);
   const follow = { planarBasis: () => ({ right: { x: 1, z: 0 }, forward: { x: 0, z: 1 } }) } as unknown as FollowCamera;
   const input = { axis: () => axis, consumeJump: () => false, consumeAttack: () => false, isWalkHeld: () => false, setEnabled() {}, dispose() {} };
@@ -78,6 +83,16 @@ describe('city greybox routes with the real player controller', () => {
     axis.x = 0; axis.y = -1;
     for (let i = 0; i < 180; i++) tick();
     expect(player.capsulePosition().y).toBeGreaterThan(46.5);
+  });
+
+  it('walks through the overlook temple between its columns, and is stopped by a column and a flower bed', () => {
+    const run = (x: number, z: number, dx: number, dz: number) => { player.teleport(new Vector3(x, spawnCentreY(46), z)); axis.x = dx; axis.y = dz; for (let i = 0; i < 150; i++) tick(); return player.capsulePosition(); };
+    const through = run(-34, 321, -1, 0);
+    expect(through.x).toBeLessThan(-51); expect(Math.abs(through.y - 47)).toBeLessThan(.4);
+    const a = Math.PI / 8, column = run(-46, 321, Math.cos(a), Math.sin(a));
+    expect(Math.hypot(column.x + 46, column.z - 321)).toBeLessThan(4.4);
+    const bed = run(-37, 330, -Math.SQRT1_2, -Math.SQRT1_2);
+    expect(Math.hypot(bed.x + 46, bed.z - 321)).toBeGreaterThan(8);
   });
 
   it('stands on the valley floor under the aqueduct, not on the deck above', () => {
