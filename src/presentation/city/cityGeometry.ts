@@ -220,6 +220,42 @@ function gate(into: Triangles, arch: Triangles): void {
   for (const x of [-6.05, 6.05]) prism(into, [[x - 1.45, -45.3], [x + 1.45, -45.3], [x + 1.45, -40.7], [x - 1.45, -40.7]], -1, 9, COLORS.wall, COLORS.wall);
   quad(arch, [-5.5, 7, -44.5], [5.5, 7, -44.5], [5.5, 7, -41.5], [-5.5, 7, -41.5], [0, -1, 0], COLORS.white);
   for (const [from, to] of [[-62, -8], [8, 50]]) prism(into, [[from, -44], [to, -44], [to, -42], [from, -42]], -1, 6, COLORS.white, COLORS.white);
+  ramparts(into);
+}
+
+const RAMPART = { half: 1.2, top: 9, merlon: 2.6 } as const;
+/** The meadow comes up level with the lower town, so the gate's wall runs on: into the sea, and round the quay and the lower town to the upper town's cliff. */
+function ramparts(into: Triangles): void {
+  prism(into, [[-72, -44], [-62, -44], [-62, -42], [-72, -42]], FOUNDATION_Y, 6, COLORS.white, COLORS.white);
+  // Its inner face stands on the quay's and the lower town's edges; past the last corner it runs on into the rock.
+  const edge: readonly PlanPoint[] = [[50, -44], [50, -5], [62, 44], [40, 84], [24, 118], [21.6, 123.4]];
+  const line = deckEdges(edge, RAMPART.half).map(e => e.right), faces = deckEdges(line, RAMPART.half);
+  for (let i = 1; i < line.length; i++) {
+    const a = faces[i - 1], b = faces[i];
+    prism(into, [a.left, b.left, b.right, a.right], FOUNDATION_Y, RAMPART.top, COLORS.white, COLORS.white);
+    merlons(into, a.right, b.right, a.left, RAMPART.top);
+  }
+  for (const [from, to] of [[-72, -8], [8, 51]]) merlons(into, [from, -44], [to, -44], [from, -42], 6);
+  // Towers where the wall turns and where it stands in the sea.
+  for (const [[x, z], radius, top] of [[[-72, -43], 3.6, 8.5], [line[0], 3.8, 11.5], [line[1], 3.4, 11.5], [line[3], 3.4, 11.5]] as const) {
+    prism(into, circle(x, z, radius, 20), FOUNDATION_Y, top, COLORS.white, COLORS.white);
+    // The cornice stops short of the top, so its cap never shares the tower's plane.
+    prism(into, circle(x, z, radius + .35, 20), top - .6, top - .05, COLORS.parapet, COLORS.parapet);
+    for (let k = 0; k < 10; k++) {
+      const a = k / 10 * Math.PI * 2, b = a + Math.PI * 2 / 20;
+      prism(into, [[x + Math.cos(a) * radius, z + Math.sin(a) * radius], [x + Math.cos(b) * radius, z + Math.sin(b) * radius], [x + Math.cos(b) * (radius - .5), z + Math.sin(b) * (radius - .5)], [x + Math.cos(a) * (radius - .5), z + Math.sin(a) * (radius - .5)]], top, top + .9, COLORS.white, COLORS.white);
+    }
+  }
+}
+/** Battlements along the outer face `from`-`to` of a wall top; `inner` is any point on the wall's inner side. */
+function merlons(into: Triangles, from: PlanPoint, to: PlanPoint, inner: PlanPoint, top: number): void {
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1]), dx = (to[0] - from[0]) / length, dz = (to[1] - from[1]) / length;
+  const side = Math.sign((inner[0] - from[0]) * -dz + (inner[1] - from[1]) * dx), count = Math.floor(length / RAMPART.merlon);
+  for (let i = 0; i < count; i++) {
+    const s = (length - count * RAMPART.merlon) / 2 + (i + .25) * RAMPART.merlon, e = s + RAMPART.merlon / 2;
+    const at = (u: number, v: number): PlanPoint => [from[0] + dx * u - dz * v * side, from[1] + dz * u + dx * v * side];
+    prism(into, [at(s, 0), at(e, 0), at(e, .5), at(s, .5)], top, top + .9, COLORS.white, COLORS.white);
+  }
 }
 function joined(...parts: readonly Triangles[]): Triangles {
   return { positions: parts.flatMap(p => p.positions), normals: parts.flatMap(p => p.normals), colors: parts.flatMap(p => p.colors) };
