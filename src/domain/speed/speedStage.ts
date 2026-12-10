@@ -19,6 +19,11 @@ export interface Pad { readonly s: number; readonly half: number }
 export interface Coin { readonly s: number; readonly d: number; readonly y: number }
 export interface Checkpoint { readonly s: number; readonly label: string }
 export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'homing' | 'rail';
+/** Where a stage is set: the white city's marble causeways, the meadow outside the south gate, or the sea cliffs and beach. */
+export type SpeedTheme = 'city' | 'meadow' | 'coast';
+/** The courses outside the city, which the world map and the stage list do not place yet. */
+export const OUTDOOR_COURSE_IDS = ['course-2-1', 'course-2-2', 'course-2-3', 'course-2-4', 'course-2-5'] as const;
+export type OutdoorCourseId = typeof OUTDOOR_COURSE_IDS[number];
 
 export interface SpeedLayout {
   readonly startY: number; readonly sections: readonly Section[];
@@ -26,14 +31,16 @@ export interface SpeedLayout {
   readonly springs: readonly Spring[]; readonly pads: readonly Pad[]; readonly coins: readonly Coin[]; readonly checkpoints: readonly Checkpoint[];
 }
 export interface SpeedStageText {
-  readonly id: StageId; readonly number: string; readonly title: string; readonly subtitle: string;
+  readonly id: StageId | OutdoorCourseId; readonly number: string; readonly title: string; readonly subtitle: string;
   readonly description: string; readonly objective: string; readonly tip: string;
   readonly times: readonly [number, number, number, number];
   /** A stretch of the route that goes all the way round a great tower. */
   readonly circled?: readonly [from: number, to: number];
+  /** Left out for the white city. */
+  readonly theme?: SpeedTheme;
 }
 export interface SpeedStage extends SpeedStageText, Omit<SpeedLayout, 'startY' | 'sections'> {
-  readonly length: number; readonly goal: number; readonly guards: number;
+  readonly length: number; readonly goal: number; readonly guards: number; readonly theme: SpeedTheme;
   /** One per move, at the place the stage first needs it. */
   readonly hints: readonly { readonly s: number; readonly move: Move }[];
   at(s: number): RoutePoint;
@@ -74,7 +81,8 @@ function sampleRoute({ startY, sections }: SpeedLayout): RoutePoint[] {
   return samples;
 }
 
-export function createSpeedStage(text: SpeedStageText, layout: SpeedLayout): SpeedStage {
+/** Keeps the id's own type, so a list of city courses is known to hold only stage ids. */
+export function createSpeedStage<T extends SpeedStageText>(text: T, layout: SpeedLayout): SpeedStage & Pick<T, 'id'> {
   const samples = sampleRoute(layout), length = samples.length - 1, { roads, rails, obstacles, targets, springs } = layout;
   const at = (s: number): RoutePoint => {
     const on = Math.max(0, Math.min(length, s)), i = Math.min(length - 1, Math.floor(on)), t = on - i, a = samples[i], b = samples[i + 1];
@@ -84,7 +92,7 @@ export function createSpeedStage(text: SpeedStageText, layout: SpeedLayout): Spe
   const first = (move: Move, items: readonly { readonly s: number }[], ahead = 55) => items.length ? [{ move, s: Math.min(...items.map(item => item.s)) - ahead }] : [];
   const gaps = roads.slice(0, -1).filter((r, i) => roads[i + 1].from - r.to < 40 && !springs.some(p => Math.abs(p.s - r.to) < 10)).map(r => ({ s: r.to }));
   return {
-    ...text, length, goal: length - 70, guards: targets.filter(t => t.kind === 'guard').length,
+    ...text, theme: text.theme ?? 'city', length, goal: length - 70, guards: targets.filter(t => t.kind === 'guard').length,
     roads, rails, obstacles, targets, springs, pads: layout.pads, coins: layout.coins, checkpoints: layout.checkpoints,
     hints: [
       { move: 'run' as const, s: 0 }, { move: 'boost' as const, s: 80 }, ...first('dodge', obstacles.filter(o => o.kind === 'pillar')),

@@ -1,3 +1,5 @@
+import { OUTDOOR_SPEED_STAGES } from './outdoorStages';
+import type { StageId } from '../stage/stageIds';
 import { coins, createSpeedStage, crossing, crystal, guard, high, layOut, low, pillar, railSet, spike, spring, springUp, type SpeedStage } from './speedStage';
 
 const subtitle = '白色王城 · 高速試煉';
@@ -142,9 +144,11 @@ const crown = createSpeedStage({
   { length: 220, checkpoint: [10, '王冠終庭'], coins: [[20, 17, 0]] },
 ]));
 
-export const SPEED_STAGES: readonly SpeedStage[] = [skyway, colonnade, terraces, starway, crown];
+export const SPEED_STAGES: readonly (SpeedStage & { readonly id: StageId })[] = [skyway, colonnade, terraces, starway, crown];
+export { OUTDOOR_SPEED_STAGES };
+/** Finds a course in the city or outside it. */
 export function getSpeedStage(id = 'course'): SpeedStage {
-  const stage = SPEED_STAGES.find(s => s.id === id);
+  const stage = SPEED_STAGES.find(s => s.id === id) ?? OUTDOOR_SPEED_STAGES.find(s => s.id === id);
   if (!stage) throw new Error(`Unknown stage ${id}`);
   return stage;
 }

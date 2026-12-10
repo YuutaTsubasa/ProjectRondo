@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPEED_STAGES, getSpeedStage } from '../../../src/domain/speed/speedStages';
+import { OUTDOOR_SPEED_STAGES, SPEED_STAGES, getSpeedStage } from '../../../src/domain/speed/speedStages';
 import { NO_INPUT, SPEED, createSpeedRun, restartAt, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../../src/domain/speed/speedRun';
 import { pilot } from '../../../src/domain/speed/speedPilot';
 
@@ -16,7 +16,7 @@ function play(run: SpeedRun, input: (run: SpeedRun) => SpeedInput, seconds: numb
 const trouble = (events: { event: SpeedEvent; s: number }[]) => events.filter(e => e.event === 'hurt' || e.event === 'fall');
 const at = (s: number, v = 0): SpeedRun => Object.assign(createSpeedRun(stage), { s, y: stage.at(s).y, v });
 
-describe.each(SPEED_STAGES.map(s => [s.id, s] as const))('speed stage %s', (_id, stage) => {
+describe.each([...SPEED_STAGES, ...OUTDOOR_SPEED_STAGES].map(s => [s.id, s] as const))('speed stage %s', (_id, stage) => {
   it.each([30, 60, 144])('can be run clean at %i fps, in time for the top rank', fps => {
     const run = createSpeedRun(stage), events = play(run, r => pilot(r), 150, fps);
     expect(trouble(events)).toEqual([]);
