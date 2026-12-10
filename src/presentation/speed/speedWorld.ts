@@ -1,12 +1,10 @@
 import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/instancedMesh';
-import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateLathe } from '@babylonjs/core/Meshes/Builders/latheBuilder';
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -14,47 +12,20 @@ import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { obstacleOffset, type Obstacle, type SpeedStage } from '../../domain/speed/speedStage';
 import type { Footing } from '../../domain/region/shoreMap';
 import type { SpeedRun } from '../../domain/speed/speedRun';
-import { MASONRY_METRES, createMasonry } from '../babylon/masonry';
+import { createMasonry } from '../babylon/masonry';
 import { createCrystals } from '../babylon/crystals';
-import { createArch, createArchSpandrel, createBeveledBox, createColumn, createDome } from '../palace/palaceArchitecture';
-import { createPalaceMaterials } from '../palace/palaceMaterials';
+import { createArch, createArchSpandrel, createDome } from '../palace/palaceArchitecture';
 import { createSpeedCoins } from './speedCoins';
+import { SPEED_SEA_Y, createSpeedKit, type SpeedKit } from './speedKit';
+import { dressOutdoors } from './speedOutdoors';
 import { merge } from './speedMerge';
 import { createSkyline, createTowers, type SceneryModels } from './speedScenery';
 import { createBoats, createGulls, type Boat, type Flock } from '../city/seaLife';
 
 const THICKNESS = 1.6, CHUNK = 80, BAY = 40, FOOTING = -20;
-/** The sea's surface, as speedScene lays it. */
-export const SPEED_SEA_Y = -8;
+export { SPEED_SEA_Y };
 /** The balustrade along both edges: its rail's top, and how far apart the balusters stand. */
 const RAIL = { top: 1.14, from: .42, spacing: .42, inset: .24 } as const;
-
-/** Quads that follow the route: each joins two edges given as (offset, height above the route). */
-class Strip {
-  private readonly positions: number[] = [];
-  private readonly normals: number[] = [];
-  private readonly indices: number[] = [];
-  private readonly uvs: number[] = [];
-  constructor(private readonly stage: SpeedStage) {}
-  /** `side` and `up` are the outward normal in the route's own frame. */
-  add(from: number, to: number, a: readonly [number, number], b: readonly [number, number], side: number, up: number): void {
-    const start = this.positions.length / 3, corners: Vector3[] = [], outward = new Vector3();
-    for (const s of [from, to]) for (const [d, h] of [a, b]) {
-      const at = this.stage.at(s), p = this.stage.position(s, d, at.y + h);
-      corners.push(new Vector3(p.x, p.y, p.z));
-      outward.set(-Math.cos(at.heading) * side, up, Math.sin(at.heading) * side);
-      this.uvs.push(d / MASONRY_METRES, s / MASONRY_METRES); this.positions.push(p.x, p.y, p.z); this.normals.push(outward.x, outward.y, outward.z);
-    }
-    // The same winding as palaceArchitecture's solids: front faces use the reverse cross product.
-    const front = Vector3.Dot(Vector3.Cross(corners[2].subtract(corners[0]), corners[1].subtract(corners[0])), outward) > 0;
-    this.indices.push(...(front ? [0, 1, 2, 1, 3, 2] : [0, 2, 1, 1, 2, 3]).map(i => start + i));
-  }
-  build(scene: Scene, name: string): Mesh {
-    const mesh = new Mesh(name, scene);
-    Object.assign(new VertexData(), { positions: this.positions, normals: this.normals, indices: this.indices, uvs: this.uvs }).applyToMesh(mesh);
-    return mesh;
-  }
-}
 
 export interface SpeedWorld {
   readonly receivers: readonly Mesh[];
@@ -67,36 +38,61 @@ export interface SpeedWorld {
   strike(target: number): void;
 }
 
-/** The white palace as a race: red marble is hit, blue is slid under, bright gold launches. */
+/** The course as a race: red is hit, blue is slid under, bright gold launches. Each theme dresses it its own way. */
 export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: SceneryModels): SpeedWorld {
-  const palace = createPalaceMaterials(scene), slabs = createMasonry(scene, 'paving'), blocks = createMasonry(scene, 'wall'), receivers: Mesh[] = [], casters: { s: number; mesh: Mesh }[] = [], footings: Footing[] = [];
-  const paint = (name: string, hex: string, glow: number) => {
-    const material = new PBRMaterial(`speed-${name}`, scene), color = Color3.FromHexString(hex).toLinearSpace();
-    material.albedoColor = color; material.emissiveColor = color.scale(glow); material.roughness = .5; material.metallic = 0; material.environmentIntensity = .3;
-    return material;
+  const kit = createSpeedKit(scene, stage), { palace, receivers, casters, footings, place, box } = kit, bright = kit.paint('bright', '#ffb81c', .8);
+  const obstacles = stage.theme === 'city' ? dressCity(kit, models, bright) : dressOutdoors(kit, models, bright);
+  for (const p of stage.pads) launcher(p.s, p.half, 5, .1);
+  for (const p of stage.springs) launcher(p.s, p.half, 2.4, .5);
+  function launcher(s: number, half: number, depth: number, height: number): void {
+    const width = half * 2 - 1.2, parts = [place(box(width, height, depth, bright), s, 0, height / 2)];
+    // Arrows pointing the way on.
+    for (let d = -width / 2 + 1.5; d <= width / 2 - 1.4; d += 2.4) for (const side of [-1, 1]) {
+      const arm = CreateBox('speed-arrow', { width: .3, height: .06, depth: Math.min(1.8, depth * .6) }, scene); arm.material = palace.banner;
+      place(arm, s, d + side * .5, height + .03); arm.rotation.y += side * .6; parts.push(arm);
+    }
+    // Tilted with the road, as the landing spot is.
+    const slope = -Math.atan(stage.at(s).slope);
+    for (const part of parts) part.rotation.x = slope;
+    for (const mesh of merge(`speed-launcher-${s}`, parts)) mesh.freezeWorldMatrix();
+  }
+
+  const hung = stage.targets.flatMap((t, i) => t.kind === 'crystal' ? [i] : []);
+  const crystals = createCrystals(scene, hung.map(i => { const t = stage.targets[i]; return stage.position(t.s, t.d, stage.at(t.s).y + t.y); }));
+  const jewels = hung.map((target, i) => ({ target, meshes: [`crystal_${i}`, `crystalCore_${i}`].map(name => scene.getMeshByName(name)!) }));
+  const coins = createSpeedCoins(scene, stage);
+
+  // Straight below the knight, whatever the sun does: where a jump will land.
+  const spot = CreateCylinder('speed-spot', { height: .02, diameter: 1.5, tessellation: 24 }, scene), shade = new StandardMaterial('speed-shade', scene);
+  shade.disableLighting = true; shade.emissiveColor = new Color3(.02, .03, .06); shade.alpha = .4; spot.material = shade;
+
+  return {
+    receivers, casters, footings,
+    strike(target) { crystals.flash(hung.indexOf(target)); },
+    update(run) {
+      shade.alpha = run.mode === 'ground' ? .12 : .42; spot.setEnabled(run.mode !== 'rail' && !!stage.roadAt(run.s)); place(spot, run.s, run.d, .05); spot.rotation.x = -Math.atan(stage.at(run.s).slope);
+      stage.obstacles.forEach((o, i) => { if (o.sweep) place(obstacles[i], o.s, obstacleOffset(o, run.time), 0); });
+      for (const { target, meshes } of jewels) for (const mesh of meshes) mesh.setEnabled(!run.downTargets.has(target));
+      coins.update(run);
+    },
   };
+}
+
+/** The white palace: marble causeways on viaducts over the sea, towers standing in it and the city on its island. */
+function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): Mesh[] {
+  const { scene, stage, palace, receivers, casters, footings, paint, place, box, column, strip, centre } = kit, slabs = createMasonry(scene, 'paving'), blocks = createMasonry(scene, 'wall');
   slabs.albedoColor = Color3.FromHexString('#d9d0be').toLinearSpace();
   // Piers are seen from afar, so their blocks are large.
   blocks.albedoColor = Color3.FromHexString('#d2c7b3').toLinearSpace();
   for (const texture of [blocks.albedoTexture, blocks.bumpTexture] as Texture[]) texture.uScale = texture.vScale = .25;
-  const red = paint('red', '#c8321f', .35), blue = paint('blue', '#2258d8', .45), bright = paint('bright', '#ffb81c', .8), seam = paint('seam', '#8f8a80', 0);
+  const red = paint('red', '#c8321f', .35), blue = paint('blue', '#2258d8', .45), seam = paint('seam', '#8f8a80', 0);
   // The banners were the palace's dark navy, which reads black against the sky; the lamps glow a little by day.
   const pennant = paint('pennant', '#2c64b6', .12), lamp = paint('lamp', '#ffe3a6', .9);
   /** A turned baluster, reaching from the kerb to the rail; each road chunk draws its own as thin instances. */
   const tall = RAIL.top - .1 - RAIL.from;
   const balusterShape = [[0, 0], [.1, 0], [.1, .06], [.06, .1], [.05, .18], [.1, .3], [.085, .42], [.05, .5], [.06, .56], [.1, .58], [.1, tall], [0, tall]].map(([x, y]) => new Vector3(x, y, 0));
   const baluster = (name: string) => { const mesh = CreateLathe(name, { shape: balusterShape, tessellation: 8, sideOrientation: Mesh.DOUBLESIDE }, scene); mesh.material = palace.light; mesh.isPickable = false; return mesh; };
-  /** Places a mesh on the route, turned to face along it. */
-  const place = <T extends Mesh | InstancedMesh>(mesh: T, s: number, d: number, height: number): T => {
-    const at = stage.at(s), p = stage.position(s, d, at.y + height);
-    mesh.position.set(p.x, p.y, p.z); mesh.rotation.y = at.heading; mesh.isPickable = false;
-    return mesh;
-  };
   const foot = (s: number, width: number, depth: number) => { const { x, z, heading } = stage.at(s); footings.push({ x, z, width, depth, turn: heading }); };
-  const box = (width: number, height: number, depth: number, material: PBRMaterial) => { const mesh = createBeveledBox('speed-box', { width, height, depth }, scene); mesh.material = material; return mesh; };
-  const column = (height: number, radius: number, material: PBRMaterial) => { const mesh = createColumn('speed-column', { height, radius }, scene); mesh.material = material; return mesh; };
-  const strip = (material: PBRMaterial, fill: (strip: Strip) => void) => { const result = new Strip(stage); fill(result); const mesh = result.build(scene, 'speed-strip'); mesh.material = material; return mesh; };
-  const centre = Array.from({ length: Math.ceil(stage.length / 10) }, (_, i) => ({ s: i * 10, ...stage.at(i * 10) }));
   /** Nothing else of the route passes below this part of it. */
   const clearBelow = (s: number, y: number) => { const at = stage.at(s); return !centre.some(p => Math.abs(p.s - s) > 60 && p.y < y && Math.hypot(p.x - at.x, p.z - at.z) < 18); };
 
@@ -220,7 +216,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: Scener
   createSkyline(scene, palace, centre, models, SPEED_SEA_Y);
   createSeaLife(scene, stage, centre);
 
-  const obstacles = stage.obstacles.map(o => { const mesh = createObstacle(o); place(mesh, o.s, o.d, 0); casters.push({ s: o.s, mesh }); return mesh; });
+  return stage.obstacles.map(o => { const mesh = createObstacle(o); place(mesh, o.s, o.d, 0); casters.push({ s: o.s, mesh }); return mesh; });
   function createObstacle(o: Obstacle): Mesh {
     let mesh: Mesh;
     const trim: Mesh[] = [], gild = (part: Mesh, x: number, y: number, z = 0) => { part.material = palace.gold; part.position.set(x, y, z); trim.push(part); };
@@ -239,40 +235,6 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: Scener
     if (trim.length) for (const part of merge(`speed-${o.kind}-trim`, trim)) part.parent = mesh;
     return mesh;
   }
-  for (const p of stage.pads) launcher(p.s, p.half, 5, .1);
-  for (const p of stage.springs) launcher(p.s, p.half, 2.4, .5);
-  function launcher(s: number, half: number, depth: number, height: number): void {
-    const width = half * 2 - 1.2, parts = [place(box(width, height, depth, bright), s, 0, height / 2)];
-    // Arrows pointing the way on.
-    for (let d = -width / 2 + 1.5; d <= width / 2 - 1.4; d += 2.4) for (const side of [-1, 1]) {
-      const arm = CreateBox('speed-arrow', { width: .3, height: .06, depth: Math.min(1.8, depth * .6) }, scene); arm.material = palace.banner;
-      place(arm, s, d + side * .5, height + .03); arm.rotation.y += side * .6; parts.push(arm);
-    }
-    // Tilted with the road, as the landing spot is.
-    const slope = -Math.atan(stage.at(s).slope);
-    for (const part of parts) part.rotation.x = slope;
-    for (const mesh of merge(`speed-launcher-${s}`, parts)) mesh.freezeWorldMatrix();
-  }
-
-  const hung = stage.targets.flatMap((t, i) => t.kind === 'crystal' ? [i] : []);
-  const crystals = createCrystals(scene, hung.map(i => { const t = stage.targets[i]; return stage.position(t.s, t.d, stage.at(t.s).y + t.y); }));
-  const jewels = hung.map((target, i) => ({ target, meshes: [`crystal_${i}`, `crystalCore_${i}`].map(name => scene.getMeshByName(name)!) }));
-  const coins = createSpeedCoins(scene, stage);
-
-  // Straight below the knight, whatever the sun does: where a jump will land.
-  const spot = CreateCylinder('speed-spot', { height: .02, diameter: 1.5, tessellation: 24 }, scene), shade = new StandardMaterial('speed-shade', scene);
-  shade.disableLighting = true; shade.emissiveColor = new Color3(.02, .03, .06); shade.alpha = .4; spot.material = shade;
-
-  return {
-    receivers, casters, footings,
-    strike(target) { crystals.flash(hung.indexOf(target)); },
-    update(run) {
-      shade.alpha = run.mode === 'ground' ? .12 : .42; spot.setEnabled(run.mode !== 'rail' && !!stage.roadAt(run.s)); place(spot, run.s, run.d, .05); spot.rotation.x = -Math.atan(stage.at(run.s).slope);
-      stage.obstacles.forEach((o, i) => { if (o.sweep) place(obstacles[i], o.s, obstacleOffset(o, run.time), 0); });
-      for (const { target, meshes } of jewels) for (const mesh of meshes) mesh.setEnabled(!run.downTargets.has(target));
-      coins.update(run);
-    },
-  };
 }
 
 /** Boats sailing clear of the route and its towers' places, and gulls circling over it. */
