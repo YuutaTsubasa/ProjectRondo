@@ -16,7 +16,7 @@ for the first round, one more per round up to 5, to spread reachable doors of th
 at run speed 8 m/s plus 1.5 s per stop. Grade by time ÷ par: S ≤ 1.1, A ≤ 1.3, B ≤ 1.6, else C. Doors get a beam,
 halo and envelope (`presentation/region/letterMarkers.ts`); the HUD, compass and minimap guide to the nearest
 letter; `投遞信件` delivers. The clock is the scene's `playTime()` (frame time clamped like the knight's step, stops
-while paused). Escape or pause returns the letters. The result card shows time, par, grade, postage and your
+while paused). Escape (or 返回王城南門 from the pause menu) returns the letters; a pause alone keeps the round, its clock stopped. The result card shows time, par, grade, postage and your
 order against the shortest.
 
 **Postage** is only recorded: `rondo.post.v1` (`app/postSave.ts`: rounds, total pay, grade counts, best ratio).

@@ -178,12 +178,13 @@
  function returnToWorld(){if(mode==='course'){position={...COURSE_RETURN};safePosition={...COURSE_RETURN};spawn={...COURSE_RETURN};persist();}loading=true;error='';modal=null;epoch++;mode='world';}
  function retry(){error='';loading=true;epoch++;}
  function resume(){if(!document.hidden){modal=null;}}
- function pause(){if(mode==='world'&&!loading&&!dialogue&&!modal){returnLetters();telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;modal='paused';}}
+ // A round survives a pause (the tab hidden, say): its clock reads play time, which stops with the world.
+ function pause(){if(mode==='world'&&!loading&&!dialogue&&!modal){telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;modal='paused';}}
  function closeMap(){modal=mapFromIntroduction?'expedition':null;mapFromIntroduction=false;}
  function openMap(){mapFromIntroduction=false;modal='map';}
  function track(id:RegionPlaceId){tracked=id;closeMap();inform(`追蹤 ${REGION_MAP_PLACES.find(p=>p.id===id)!.name}`);}
  function leave(){persist();onExit?.();}
- function reset(){world?.reset();position={...REGION_SPAWN};safePosition={...REGION_SPAWN};spawn={...REGION_SPAWN};persist();resume();inform('已返回王城南門');}
+ function reset(){returnLetters();world?.reset();position={...REGION_SPAWN};safePosition={...REGION_SPAWN};spawn={...REGION_SPAWN};persist();resume();inform('已返回王城南門');}
  function keydown(event:KeyboardEvent){
   if(modal==='expedition'||modal==='parlor'||modal==='mahjong'||modal==='post'||modal==='post-result')return;
   if(event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||mode!=='world'||loading||fading||dialogue||error)return;

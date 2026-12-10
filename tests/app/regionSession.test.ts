@@ -231,7 +231,7 @@ it('takes a letter round from the post office counter, guides door to door and p
  await move('post');key('e');await settle();expect(document.body.textContent).toContain('已送 1 輪');
 });
 
-it('returns the letters on Escape or a pause, paying nothing',async()=>{
+it('returns the letters on Escape, paying nothing, and keeps them through a pause',async()=>{
  const {POST_SAVE_KEY}=await import('../../src/app/postSave');
  await start();
  const world=()=>document.querySelector('[data-world-paused]')!,letters=()=>JSON.parse(world().getAttribute('data-letters')!);
@@ -241,5 +241,7 @@ it('returns the letters on Escape or a pause, paying nothing',async()=>{
  expect(letters()).toEqual([]);expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();expect(document.body.textContent).toContain('信件已退回郵局');
  expect(document.querySelector('[aria-label="暫停選單"]')).toBeNull();expect(localStorage.getItem(POST_SAVE_KEY)).toBeNull();
  await begin();button('fixture hidden').click();await settle();
- expect(letters()).toEqual([]);expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();
+ expect(letters()).toHaveLength(3);expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();
+ // Back at the gate the round is over.
+ button('返回王城南門').click();await settle();expect(letters()).toEqual([]);expect(localStorage.getItem(POST_SAVE_KEY)).toBeNull();
 });
