@@ -3,6 +3,30 @@
 Last updated: 2026-12-10. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## Outdoor stages, fishing, the knight at the net (2026-12-10)
+
+**Ten stages outside the gate.** `OUTDOOR_STAGE_IDS` (`domain/stage/stageIds.ts`) adds five 3D courses and five 2D
+stages; `regionLayout.ts`'s `OUTDOOR_STAGES` stands their hosts beside the meadow's trails (three courses and the 2D
+stages over the meadow and hills, `course-2-4`/`2-5` on the beach) and `activityHosts.ts` names them.
+- 3D `course-2-1`..`2-5` (`domain/speed/outdoorStages.ts`): `SpeedStage.theme` is `'city' | 'meadow' | 'coast'`
+  (default city, unchanged). `presentation/speed/speedOutdoors.ts`, `speedKit.ts` and `speedGround.ts` dress the
+  road, obstacles, ground and backdrop; `getSpeedStage` finds both sets.
+- 2D `palace-2-1`..`2-5`: ProjectAlmost World 2 (emerald-sanctuary) at the same pinned commit as World 1, saved as
+  `public/palace/stage-2-*.json`. New in `palaceRun.ts`: moving platforms (time-driven from `elapsed`, carry and push)
+  and floor thorns (guard-like damage). `PalaceStage.theme` picks the forest look (`palaceSanctuary.ts`). Heights
+  are measured from each stage's own spawn surface. Three source checkpoints respawned inside thorns; the
+  conversion moves those respawns clear. Guards, coins and beacons keep the palace look.
+- Previews in the stage catalog still use the city pictures.
+
+**Fishing.** A jetty (`domain/fishing/jetty.ts`, counted in `regionHeight`) runs out from the cove's fishing
+shelter; `釣魚 · 潮音海灣` at its end starts `presentation/region/coveFishing.ts`. Rules in `domain/fishing/fishing.ts`
+(pure, seeded): hold to charge, release to cast, press on the bite, hold to reel under a tension limit. Eight fish,
+rarer further out; the catch log is `rondo.fishing.v1` (`app/fishingSave.ts`), apart from region progress. The device
+hub has a `fish` mode (A on the pad, one touch button).
+
+**Volleyball** is played by a second knight (`loadKnight` + `driveKnightAnimation` fed by the match), loaded on
+first play; the near townsperson stands in until it has.
+
 ## Townsfolk, a picture-book meadow and beach volleyball (2026-12-10)
 
 **Townsfolk.** `domain/city/cityWalks.ts` is a 1 m walk grid over the city's terraces and decks (lots, furniture and

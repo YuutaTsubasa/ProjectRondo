@@ -1,4 +1,4 @@
-import type { ExtraStageId } from '../stage/stageIds';
+import type { CityStageId, ExtraStageId, OutdoorStageId } from '../stage/stageIds';
 import { CITY_BOUNDS, CITY_MARKERS, cityLocation, citySurfaceHeight, cityTerrainHeight, outsideCity } from '../city/cityPlan';
 import { FIELD_EDGE_Z, MEADOW_BOUNDS, MEADOW_SITES, meadowHeight } from './meadow';
 import { JETTY_DECK_Y, onJetty } from '../fishing/jetty';
@@ -22,7 +22,7 @@ export const REGION_SPAWN_FACING = { x: 0, z: 1 } as const;
 /** On Tower Square, beside the skyway host. */
 export const COURSE_RETURN = { x: -20.5, y: 7.3, z: 57 } as const;
 
-const DESCRIPTIONS: Record<'course' | 'palace' | ExtraStageId, string> = {
+const DESCRIPTIONS: Record<CityStageId, string> = {
   palace: '港口南端的碼頭邊，通向白色宮殿的古代引水道。',
   course: '白塔廣場東北角，通往王宮高塔間的空中迴廊。',
   'palace-1-2': '成員街坡道旁的內廊入口，借助懸浮核心穿越中庭。',
@@ -34,8 +34,25 @@ const DESCRIPTIONS: Record<'course' | 'palace' | ExtraStageId, string> = {
   'course-5': '王宮正門前，挑戰窄橋、守衛與天廊交織的王冠巡禮。',
   'palace-1-5': '王宮北側的露臺，通往空中花園的長程巡檢路線。',
 };
+/**
+ * Outside the gate, beside the trails but clear of them, of the viewpoints, the court and the jetty: three
+ * courses and the forest stages over the meadow and the hills, two courses along the beach above the sea.
+ */
+const OUTDOOR_STAGES: readonly (readonly [OutdoorStageId, string, number, number, string])[] = [
+  ['course-2-1', '青草丘道', 8, -92, '南門外的大路旁，順著起伏的草原小路先把速度跑起來。'],
+  ['course-2-2', '石環高原', 40, -92, '往西風山脊的小路邊，穿過一圈圈立石與會移動的石柱。'],
+  ['course-2-3', '瞭望山脊', 70, -178, '裂谷遺跡北側，踩著彈簧登上山脊，再沿稜線滑軌衝下。'],
+  ['course-2-4', '潮音海岸', -60, -118, '沙灘北端，沿著海灣的水晶星橋與滑軌一路繞過海岸。'],
+  ['course-2-5', '燈塔斷崖', -63, -222, '沙灘南端的斷崖邊，草原最長的一條路，終點是燈塔。'],
+  ['palace-2-1', '荊棘石階', -12, -140, '白石環南邊的林道入口，穿過荊棘叢生的石階。'],
+  ['palace-2-2', '藤蔓渡台', 28, -162, '大路東側的樹林邊，搭上來回移動的藤蔓渡台。'],
+  ['palace-2-3', '荊棘奔路', 75, -230, '南境瞭望台北邊的林間小路，一路奔過荊棘與守衛。'],
+  ['palace-2-4', '樹冠升降', 130, -120, '西風山脊南坡的高處，乘著升降台爬上樹冠。'],
+  ['palace-2-5', '聖林試煉', 8, -205, '草原南方的深林入口，串起整座聖林的長程試煉。'],
+];
 export const REGION_PLACES: readonly RegionPlace[] = [
-  ...CITY_MARKERS.flatMap(({ id, name, x, z }): RegionPlace[] => id === 'parlor' ? [] : [{ id, name, x, z, kind: 'expedition', description: DESCRIPTIONS[id] }]),
+  ...CITY_MARKERS.flatMap(({ id, name, x, z }): RegionPlace[] => id === 'parlor' || !(id in DESCRIPTIONS) ? [] : [{ id, name, x, z, kind: 'expedition', description: DESCRIPTIONS[id as CityStageId] }]),
+  ...OUTDOOR_STAGES.map(([id, name, x, z, description]): RegionPlace => ({ id, name, x, z, kind: 'expedition', description })),
   { id: 'homecoming', name: '白塔廣場', x: -14.6, z: 40, kind: 'vista', description: '王城正中央的廣場，往哪裡走都會經過。' },
   { id: 'signal', name: '白石環', ...MEADOW_SITES.signal, kind: 'vista', description: '南門外草原上的一圈白石柱，風很大，草很軟。' },
   { id: 'ridge', name: '西風山脊', ...MEADOW_SITES.ridge, kind: 'vista', description: '循著緩坡登高，眺望城牆、草海與遠洋。' },
