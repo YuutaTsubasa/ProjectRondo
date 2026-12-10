@@ -81,6 +81,8 @@ export interface RegionScene {
   /** Fishes from the end of the cove's jetty, reporting the gauges, until called with null. */
   fish(onView: ((view: FishingView) => void) | null): void;
   getLocationLabel(): string;
+  /** Draws the whole continent at once, for baking the map from above. */
+  revealContinent(): void;
   setObjective(id: string | null): void;
   dispose(): void;
 }
@@ -247,6 +249,7 @@ export async function createRegionScene(
     keepCameraClear(scene, rig.follow.camera, () => !view && !volley.playing && !fishing.playing);
     const region: RegionScene = {
       scene, player: rig.player, follow: rig.follow, audio, reset, teleport, lookThrough, playVolleyball, restartVolleyball: () => { if (volley.playing && volleyListener) volley.start(volleyListener); }, fish,
+      revealContinent: () => continent.revealAll(),
       getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
       suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); fishing.suspend(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },

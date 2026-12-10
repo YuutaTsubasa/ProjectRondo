@@ -4,6 +4,7 @@
  import type {RegionPoint} from '../../domain/region/regionObjectives';
  import {minimapOffset} from '../hud/hudNavigation';
  import atlas from '../../content/regionAtlas.json';
+ import continent from '../../content/continentAtlas.json';
  let {position,heading=0,playerHeading=180,navigationId}:{position:RegionPoint;heading?:number;playerHeading?:number;navigationId:string|null}=$props();
  const id=$props.id();
  const zoom=1.7;
@@ -20,6 +21,8 @@
    <circle r="76" class="water"/>
    <g transform={`scale(${zoom}) translate(${position.x} ${position.z})`}>
     {#if !atlasFailed}
+     <!-- The whole continent, coarser, under the city's own map. -->
+     <image class="atlas-photo" href={`${continent.image}?v=${continent.sha256.slice(0,12)}`} x={-continent.bounds.maxX} y={-continent.bounds.maxZ} width={continent.bounds.maxX-continent.bounds.minX} height={continent.bounds.maxZ-continent.bounds.minZ}/>
      <image class="atlas-photo" href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={-atlas.bounds.maxX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ} onerror={()=>atlasFailed=true}/>
     {:else}<g transform="scale(-1 -1)">
     <path d="M210 400H-96V300L-72 205-46 125V50L-60-22-80-63-73-166-83-225-67-275-20-300H210Z" class="land"/>

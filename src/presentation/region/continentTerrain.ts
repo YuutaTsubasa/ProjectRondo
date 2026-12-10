@@ -55,7 +55,7 @@ const MEADOW_GRASS = new Color3(.42, .69, .28), EMBER = new Color3(.62, .22, .12
 const ramp = (value: number) => Math.max(0, Math.min(1, value));
 
 function groundColor(x: number, z: number, y: number): Color3 {
-  const weights = landWeights(x, z), stripe = (Math.sin(x * .07 + Math.sin(z * .05) * 2) + 1) / 2;
+  const weights = landWeights(x, z), stripe = .5 + (Math.sin(x * .031 + Math.sin(z * .019) * 1.7) + Math.sin(z * .027 - x * .013 + 1.3) * .8) / 3.6;
   let color = new Color3(0, 0, 0);
   for (const id of Object.keys(weights) as LandId[]) color = color.add(Color3.Lerp(PALETTE[id].low, PALETTE[id].high, stripe).scale(weights[id]));
   // Bare rock high up, snow on the tops except the volcano's warm ash cone; the crater glows.
@@ -177,6 +177,8 @@ export interface ContinentTerrain {
   /** Builds, shows and makes solid the ground near this point; hides what is far. Call every frame. */
   update(x: number, z: number): void;
   readonly chunkCount: number;
+  /** Draws every chunk and keeps it shown, for baking the map from above. */
+  revealAll(): void;
 }
 
 export function createContinentTerrain(scene: Scene, start: { x: number; z: number }): ContinentTerrain {
@@ -192,7 +194,7 @@ export function createContinentTerrain(scene: Scene, start: { x: number; z: numb
   const build = (chunk: Chunk) => { chunk.ground = buildGround(scene, chunk, material); chunk.dressing = dress(chunk, props); };
   // Solid ground under the player from the first frame, wherever they arrive.
   for (const chunk of chunks) if (distance(chunk, start.x, start.z) < SOLID) { build(chunk); chunk.body = new PhysicsAggregate(chunk.ground!, PhysicsShapeType.MESH, { mass: 0, friction: .8 }, scene); }
-  let since = 1;
+  let since = 1, revealed = false;
   scene.onDisposeObservable.add(() => { for (const c of chunks) c.body?.dispose(); });
   return {
     chunkCount: chunks.length,
@@ -210,10 +212,11 @@ export function createContinentTerrain(scene: Scene, start: { x: number; z: numb
       let next: Chunk | null = null, nearest = Infinity;
       for (const chunk of chunks) {
         const d = distance(chunk, x, z);
-        if (chunk.ground) show(chunk, d < KEEP);
+        if (chunk.ground) show(chunk, revealed || d < KEEP);
         else if (d < DRAW && d < nearest) { next = chunk; nearest = d; }
       }
       if (next) build(next);
     },
+    revealAll() { revealed = true; for (const chunk of chunks) { if (!chunk.ground) build(chunk); show(chunk, true); } },
   };
 }

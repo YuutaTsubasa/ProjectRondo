@@ -21,7 +21,8 @@ it('selects from the location list and displays real progress without tracking',
  expect(document.querySelector('[data-location-detail]')?.textContent).toContain('接待員 · 汐亞');expect(track).not.toHaveBeenCalled();
  expect(document.querySelector('[aria-label="探索紀錄"]')?.textContent).toContain('1 / 5');
  expect(document.querySelector('[aria-label="探索紀錄"]')?.textContent).toContain('0 / 20');
- expect(document.querySelector('image')?.getAttribute('href')).toContain('/maps/white-tide-atlas.png');
+ expect(document.querySelector('image')?.getAttribute('href')).toContain('/maps/continent-atlas.png'); // the continent under the city
+ expect(document.querySelector('image[href*="white-tide-atlas"]')).not.toBeNull();
  }finally{await unmount(app);document.body.innerHTML='';}
 });
 it('supports zoom, current position and marker visibility without changing progress',async()=>{
@@ -44,7 +45,7 @@ it('closes once after its outro and consumes Escape before the world sees it',as
 });
 it('keeps markers available when the captured atlas fails to load',async()=>{
  const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:0,y:1.3,z:0},onTrack:vi.fn(),onClose:vi.fn()}});
- try{flushSync();document.querySelector('[data-region-atlas] image')!.dispatchEvent(new Event('error'));flushSync();expect(document.querySelector('.fallback')).not.toBeNull();expect(document.querySelector('[aria-label="選取潮音海灣"]')).not.toBeNull();
+ try{flushSync();document.querySelector('[data-region-atlas] image[href*="white-tide-atlas"]')!.dispatchEvent(new Event('error'));flushSync();expect(document.querySelector('.fallback')).not.toBeNull();expect(document.querySelector('[aria-label="選取潮音海灣"]')).not.toBeNull();
  const initialWidth=Number(document.querySelector('[data-region-atlas]')!.getAttribute('viewBox')!.split(' ')[2]);
  const plus=document.querySelector<HTMLButtonElement>('[aria-label="放大地圖"]')!;for(let i=0;i<30;i++)plus.click();flushSync();expect(Number(document.querySelector('[data-region-atlas]')!.getAttribute('viewBox')!.split(' ')[2])).toBeCloseTo(initialWidth/3.5);
  }finally{await unmount(app);document.body.innerHTML='';}
