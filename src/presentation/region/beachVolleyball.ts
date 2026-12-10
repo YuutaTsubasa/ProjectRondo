@@ -100,6 +100,7 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
   const isKey = (keys: readonly string[], key: string) => keys.includes(key);
   const keydown = (event: KeyboardEvent) => {
     if (!playing || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof Element && event.target.closest('button,input,select,textarea')) return; // The overlay's buttons keep their keys.
     const key = event.key.toLowerCase();
     if (!Object.values(KEYS).some(keys => isKey(keys, key))) return;
     event.preventDefault();
@@ -127,7 +128,7 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
   };
   const cue = (event: VolleyEvent) => {
     if (event.type === 'hit' || event.type === 'spike' || event.type === 'jump' || event.type === 'land' || event.type === 'score' || event.type === 'whistle') onCue(event.type);
-    else if (event.type === 'over') onCue('win');
+    else if (event.type === 'over' && event.side === 0) onCue('win'); // The fanfare is for your win; a loss has had its point's chime.
   };
   const report = () => {
     if (!listener) return;

@@ -30,8 +30,11 @@ function createPool(scene: Scene, mesh: Mesh, count: number, fall: number, grow:
     clear() { for (const bit of bits) bit.life = 0; },
     update(dt: number) {
       bits.forEach((bit, i) => {
+        // A spent piece is drawn at size zero once, then left alone until it is emitted again.
+        if (bit.life <= 0 && bit.size === 0) return;
         bit.life = Math.max(0, bit.life - dt);
-        bit.move.y -= fall * dt; bit.at.addInPlace(bit.move.scale(dt));
+        if (bit.life === 0) bit.size = 0;
+        bit.move.y -= fall * dt; bit.move.scaleAndAddToRef(dt, bit.at);
         // A piece swells, then shrinks away to nothing.
         const t = bit.life / bit.span, size = bit.size * Math.min(1, t * 2.5) * (1 + (1 - t) * grow);
         if (stretch) { along.copyFrom(bit.move).normalize(); Quaternion.FromUnitVectorsToRef(Vector3.LeftHandedForwardReadOnly, along, turn); scale.set(size, size, size * 9); } else scale.setAll(size);

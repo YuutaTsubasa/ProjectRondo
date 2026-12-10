@@ -248,8 +248,10 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: Scener
       const arm = CreateBox('speed-arrow', { width: .3, height: .06, depth: Math.min(1.8, depth * .6) }, scene); arm.material = palace.banner;
       place(arm, s, d + side * .5, height + .03); arm.rotation.y += side * .6; parts.push(arm);
     }
+    // Tilted with the road, as the landing spot is.
     const slope = -Math.atan(stage.at(s).slope);
-    for (const mesh of merge(`speed-launcher-${s}`, parts)) if (!slope) mesh.freezeWorldMatrix();
+    for (const part of parts) part.rotation.x = slope;
+    for (const mesh of merge(`speed-launcher-${s}`, parts)) mesh.freezeWorldMatrix();
   }
 
   const hung = stage.targets.flatMap((t, i) => t.kind === 'crystal' ? [i] : []);

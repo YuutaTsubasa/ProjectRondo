@@ -133,8 +133,8 @@ export async function createRegionScene(
     rig.shadows.generator.bias = .002; rig.shadows.generator.normalBias = .01;
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
-    rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters);
-    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes, ...folk.meshes, ...volley.casters], 70);
+    rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters, ...folk.meshes, ...volley.casters); // These move, so they always cast; hidden ones draw nothing.
+    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes], 70);
     rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers, ...volley.receivers);
     createPigeons(scene, () => rig.player.capsulePosition());
     createClouds(scene);
@@ -163,7 +163,7 @@ export async function createRegionScene(
     const playVolleyball = (onState: ((state: VolleyState) => void) | null) => {
       if (disposed || (!onState && !volley.playing)) return;
       volleyListener = onState;
-      if (onState) { view?.dispose(); view = null; volley.start(onState); } else volley.stop();
+      if (onState) { lookThrough(null); volley.start(onState); } else volley.stop();
       // The knight steps aside while two of the townsfolk play: the near one is yours.
       rig.holdMovement(!!onState); rig.follow.setView(onState ? volley.view : null); rig.player.root.setEnabled(!onState);
     };

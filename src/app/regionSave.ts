@@ -4,7 +4,7 @@ import type {RegionPoint} from '../domain/region/regionObjectives';
 export const REGION_SAVE_KEY='rondo.first-region.v1';
 export interface RegionSave {readonly progress:RegionProgress;readonly position:RegionPoint}
 /** Saves written before the world was turned to match the atlas have no `eastX` and keep east at +X.
- * The version stays 1 so an older build still loads the progress. */
+ * The version stays 1; an older build reads these saves as empty (no `chapter`, newer discoveries). */
 const EAST_X=-1;
 /** The replanned city. A position saved in the old town means nothing in it, so those resume at the gate. */
 const CITY=2;

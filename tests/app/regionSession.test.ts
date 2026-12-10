@@ -184,3 +184,12 @@ it('looks through an overlook telescope without pausing the world, and leaves it
  // A hidden tab pauses, and the pause takes the player off the telescope first.
  key('e');await settle();button('fixture hidden').click();await settle();expect(world().getAttribute('data-telescope')).toBe('');expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();
 });
+
+it('plays beach volleyball from behind the baseline, leaves it with Escape, and a pause takes the player off the court',async()=>{
+ await start();await move('court');expect(button('打排球 · 潮音沙灘')).toBeTruthy();
+ const world=()=>document.querySelector('[data-world-paused]')!;
+ key('e');await settle();expect(world().getAttribute('data-volleyball')).toBe('true');expect(document.querySelector('[aria-label="沙灘排球"]')).not.toBeNull();
+ key('Escape');await settle();expect(world().getAttribute('data-volleyball')).toBe('false');expect(document.querySelector('[aria-label="暫停選單"]')).toBeNull();
+ key('e');await settle();button('fixture hidden').click();await settle();
+ expect(world().getAttribute('data-volleyball')).toBe('false');expect(document.querySelector('[aria-label="沙灘排球"]')).toBeNull();expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();
+});
