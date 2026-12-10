@@ -6,18 +6,25 @@ import { ShaderMaterial } from '@babylonjs/core/Materials/shaderMaterial';
 
 /** Fade actual building height, including far bases viewed from elevated terraces. */
 export class PalaceHeightMist extends MaterialPluginBase {
-  constructor(material: PBRMaterial) { super(material, 'PalaceHeightMist', 200, {}, true, true); }
+  private readonly mist: string;
+  /** `mist` is a linear RGB triple as GLSL literals, e.g. '.49,.65,.76'. */
+  constructor(material: PBRMaterial, mist = '.49,.65,.76') { super(material, 'PalaceHeightMist', 200, {}, true, true); this.mist = mist; }
   getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType !== 'fragment') return null;
     return { CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: `
       float palaceMist = 1.0 - smoothstep(-8.5, -1.5, vPositionW.y);
-      finalColor.rgb = mix(finalColor.rgb, vec3(.49,.65,.76), palaceMist);
+      finalColor.rgb = mix(finalColor.rgb, vec3(${this.mist}), palaceMist);
     ` };
   }
 }
 
+/** Cloud sea under the palace; a green-gold forest-floor haze under the sanctuary. */
+export interface PalaceMistPalette { readonly low: string; readonly high: string }
+export const PALACE_CLOUD_SEA: PalaceMistPalette = { low: '.39,.55,.68', high: '.58,.73,.82' };
+export const SANCTUARY_FOREST_HAZE: PalaceMistPalette = { low: '.26,.38,.27', high: '.5,.62,.45' };
+
 /** Opaque cloud sea hides every foundation below it; no gameplay collision or shadows. */
-export function createPalaceLowMist(scene: Scene) {
+export function createPalaceLowMist(scene: Scene, palette: PalaceMistPalette = PALACE_CLOUD_SEA) {
   const material = new ShaderMaterial('palaceLowMist', scene, {
     vertexSource: `precision highp float;
       attribute vec3 position;
@@ -42,7 +49,7 @@ export function createPalaceLowMist(scene: Scene) {
         float billow=noise(p)*.65+noise(p*2.1+3.7)*.25+noise(p*4.3)*.1;
 
         // Linear scene color: the shared ACES pipeline grades mist with the architecture.
-        vec3 shade=mix(vec3(.39,.55,.68),vec3(.58,.73,.82),billow);
+        vec3 shade=mix(vec3(${palette.low}),vec3(${palette.high}),billow);
         // The side camera stays at z=25. Fade before the far clip, avoiding a hard horizon seam.
         float horizon=1.0-smoothstep(100.0,350.0,25.0-mistPosition.z);
         gl_FragColor=vec4(shade,horizon);
