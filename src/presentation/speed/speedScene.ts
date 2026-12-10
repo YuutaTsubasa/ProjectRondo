@@ -7,7 +7,10 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CAPSULE_HALF } from '../babylon/capsule';
+import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 import { createClouds } from '../babylon/clouds';
+import { createWind } from '../babylon/wind';
 import { applyClearDay } from '../babylon/clearDay';
 import { createEnvironment } from '../babylon/environment';
 import { driveKnightAnimation, loadKnight } from '../babylon/knight';
@@ -36,6 +39,21 @@ const rise = (height: number) => height < 3 ? height * .5 : height - 1.5;
 /** Only what stands near the knight casts: casters all along the route would stretch the shadow map until nothing shows. */
 const CAST = { behind: 60, ahead: 130, every: 20 } as const;
 const LEAN = { slide: 1, boost: -.32, run: -.12 } as const;
+
+/**
+ * Out of the city the air is clearer, to see the hills or the sea a long way off, and shade takes the colour
+ * of what it lies on: grass on the meadow, sand on the coast. The grass moves in the wind.
+ */
+function dressOutdoorDay(scene: Scene, camera: TargetCamera, theme: 'meadow' | 'coast'): void {
+  createWind(scene);
+  // The land runs on to the horizon: the city's sky dome and far plane would cut the hills off in ragged lines.
+  camera.maxZ = 3200;
+  for (const name of ['sky', 'clouds']) scene.getMeshByName(name)!.scaling.setAll(6);
+  scene.fogDensity = theme === 'meadow' ? .0011 : .001;
+  const ambient = scene.getLightByName('ambient') as HemisphericLight, sun = scene.getLightByName('sun') as DirectionalLight;
+  ambient.groundColor = theme === 'meadow' ? new Color3(.46, .56, .38) : new Color3(.66, .62, .52);
+  sun.diffuse = theme === 'meadow' ? new Color3(1, .96, .84) : new Color3(1, .97, .88);
+}
 
 /** A ring of constant size on screen. The game's own reticle has thin lines that vanish at the 20 m these dashes start from. */
 function createAim(scene: Scene) {
@@ -74,9 +92,10 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     // As in the region: clears the stripes the shared bias leaves on stone.
     shadows.generator.bias = .002; shadows.generator.normalBias = .01;
     shadows.receive(...world.receivers);
-    const middle = stage.at(stage.length / 2), sea = createTownSea(scene, createFootingMap(world.footings));
+    const middle = stage.at(stage.length / 2), sea = createTownSea(scene, world.footings.length ? createFootingMap(world.footings) : undefined);
     sea.position.set(middle.x, SPEED_SEA_Y, middle.z); sea.scaling.set(3, 1, 3);
     createClouds(scene); createAtmosphere(scene, camera); applyClearDay(scene, sun); scene.fogDensity = .0014;
+    if (stage.theme !== 'city') dressOutdoorDay(scene, camera, stage.theme);
 
     let run = createSpeedRun(stage);
     const root = new TransformNode('player', scene), aim = createAim(scene);
