@@ -22,7 +22,8 @@ vi.mock('../../src/presentation/city/cityCamera', () => ({ keepCameraClear: vi.f
 vi.mock('../../src/presentation/region/regionTerrain', () => ({ createRegionTerrain: () => ({ ground: {} }) }));
 vi.mock('../../src/presentation/region/regionScenery', () => ({ createRegionScenery: () => ({ casters: [], receivers: [], cameraSolids: [] }) }));
 vi.mock('../../src/presentation/region/stageHost', () => ({ createStageHosts: async () => ({ meshes: [], update() {} }) }));
-vi.mock('../../src/presentation/city/cityFolk', () => ({ createCityFolk: () => ({ meshes: [], update() {} }) }));
+vi.mock('../../src/presentation/city/cityFolk', () => ({ createCityFolk: () => ({ meshes: [], update() {} }), createCityWalkGrid: () => ({}) }));
+vi.mock('../../src/presentation/town/postFrontage', () => ({ createPostFrontage: async () => ({ casters: [] }) }));
 vi.mock('../../src/presentation/city/folkFigure', () => ({ loadFolkModels: async () => [] }));
 vi.mock('../../src/presentation/region/beachVolleyball', () => ({ createBeachVolleyball: () => ({ casters: [], receivers: [], view: {}, playing: false, start() {}, stop() {}, suspend() {}, update() {} }) }));
 vi.mock('../../src/presentation/region/coveFishing', () => ({ createCoveFishing: () => ({ casters: [], receivers: [], view: {}, playing: false, start() {}, stop() {}, suspend() {}, update() {} }) }));
