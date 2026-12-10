@@ -32,7 +32,7 @@ it('builds a flat supported street with a bounded seafront and finite scenery',(
   const support=scene.getMeshByName('town-ground-collider')!;support.computeWorldMatrix(true);
   expect(support.getBoundingInfo().boundingBox.maximumWorld.y).toBeCloseTo(0);
   expect(support.getBoundingInfo().boundingBox.minimumWorld.z).toBeLessThan(TOWN_SPAWN.z-6.5);
-  expect(scenery.cameraSolids.some(b=>b.min.x>35)).toBe(true);
+  expect(scenery.cameraSolids.some(b=>b.max.x< -35)).toBe(true);
   expect(scene.getMeshByName('town-sea')).not.toBeNull();
   expect(scene.meshes.filter(m=>m.name.startsWith('town-ridge-'))).toHaveLength(2);
   expect(scenery.receivers.length).toBeGreaterThan(0);
@@ -58,13 +58,13 @@ it('integrates gate solids without adding a wall across the portal',()=>{
 it('keeps the plaza-to-seafront arcade route free of whole-building colliders and street furniture',()=>{
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
  try{
-  const assets=[18,24,30].map((x,i)=>({id:'sea-arcade-'+i,kind:'arcade' as const,root:new TransformNode('arcade-'+i,scene),meshes:[],bounds:{min:new Vector3(x-2.8,0,21.58),max:new Vector3(x+2.8,6,26.42)}}));
+  const assets=[-18,-24,-30].map((x,i)=>({id:'sea-arcade-'+i,kind:'arcade' as const,root:new TransformNode('arcade-'+i,scene),meshes:[],bounds:{min:new Vector3(x-2.8,0,21.58),max:new Vector3(x+2.8,6,26.42)}}));
   const scenery=createTownScenery(scene,assets);
   for(const asset of assets){
    expect(scene.getMeshByName(asset.id+'-collider')).toBeNull();
    expect(scene.meshes.some(m=>m.name.startsWith(asset.id+'-collider-')&&!m.isVisible)).toBe(true);
   }
-  for(let x=14;x<=36;x+=.25){
+  for(let x=-36;x<=-14;x+=.25){
    expect(scenery.cameraSolids.some(b=>b.min.x<=x+.6&&b.max.x>=x-.6&&b.min.y<2.4&&b.max.y>0&&b.min.z<=24.6&&b.max.z>=23.4)).toBe(false);
   }
   // Lamp poles are visual-only, but may not appear inside this path either.
@@ -73,7 +73,7 @@ it('keeps the plaza-to-seafront arcade route free of whole-building colliders an
    const positions=mesh.getVerticesData('position')!;
    for(let i=0;i<positions.length;i+=3){
     const [x,y,z]=positions.slice(i,i+3);
-    expect(x>14&&x<36&&y>.3&&y<3.5&&z>23.3&&z<24.7).toBe(false);
+    expect(x>-36&&x<-14&&y>.3&&y<3.5&&z>23.3&&z<24.7).toBe(false);
    }
   }
  }finally{scene.dispose();engine.dispose();}

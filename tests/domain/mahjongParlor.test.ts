@@ -1,26 +1,21 @@
 import {describe,expect,it} from 'vitest';
-import {TOWN_BUILDINGS} from '../../src/domain/town/townLayout';
+import {CITY_LOTS,insideOutline} from '../../src/domain/city/cityPlan';
 import {isRegionPositionSafe,regionHeight} from '../../src/domain/region/regionLayout';
 import {nearbyRegionPlace} from '../../src/domain/region/regionObjectives';
 import {
- PARLOR_HOUSE_ID,PARLOR_ENTRANCE,PARLOR_RETURN,PARLOR_ROOM,PARLOR_SPAWN,PARLOR_EXIT,PARLOR_HOST,PARLOR_TABLES,
+ PARLOR_FRONT,PARLOR_DOOR_GAP,PARLOR_ENTRANCE,PARLOR_RETURN,PARLOR_ROOM,PARLOR_SPAWN,PARLOR_EXIT,PARLOR_HOST,PARLOR_TABLES,
  parlorChairs,nearbyParlorSpot,outsideParlor,parlorTalk,PARLOR_TALKS,
  PARLOR_ORIGIN,PARLOR_ARRIVAL,toParlorRoom,fromParlorRoom,inParlor,
 } from '../../src/domain/town/mahjongParlor';
 
-const house=TOWN_BUILDINGS.find(b=>b.id===PARLOR_HOUSE_ID)!;
 const inRoom=(x:number,z:number,margin=0)=>x>=PARLOR_ROOM.minX+margin&&x<=PARLOR_ROOM.maxX-margin&&z>=PARLOR_ROOM.minZ+margin&&z<=PARLOR_ROOM.maxZ-margin;
 
-describe('the mahjong parlor entrance on Ivory Street',()=>{
- it('belongs to an existing street-facing townhouse',()=>{
-  expect(house.kind).toBe('house');
-  // East houses face the street (-x); the entrance stands between the facade and the sidewalk.
-  expect(Math.sign(house.x)).toBe(1);
-  expect(PARLOR_ENTRANCE.x).toBeLessThan(house.x-3.6);
-  expect(PARLOR_ENTRANCE.x).toBeGreaterThan(6.3);
-  expect(Math.abs(PARLOR_ENTRANCE.z-house.z)).toBeLessThan(1);
+describe('the mahjong parlor entrance on South Street',()=>{
+ it('stands just outside the wall of a street block',()=>{
+  const out=(d:number)=>CITY_LOTS.some(lot=>insideOutline(PARLOR_ENTRANCE.x+PARLOR_FRONT.x*d,PARLOR_ENTRANCE.z+PARLOR_FRONT.z*d,lot.outline));
+  expect(out(-PARLOR_DOOR_GAP-.05)).toBe(true);expect(out(-PARLOR_DOOR_GAP+.05)).toBe(false);expect(out(.8)).toBe(false);
  });
- it('returns the player to safe town ground within reach of the door',()=>{
+ it('returns the player to safe ground within reach of the door',()=>{
   expect(isRegionPositionSafe(PARLOR_RETURN)).toBe(true);
   expect(PARLOR_RETURN.y-regionHeight(PARLOR_RETURN.x,PARLOR_RETURN.z)).toBeCloseTo(1.3);
   expect(nearbyRegionPlace(PARLOR_RETURN,[PARLOR_ENTRANCE],regionHeight)?.id).toBe('parlor');
@@ -84,10 +79,10 @@ describe('talking to 一目元',()=>{
 });
 
 describe('the parlor inside the region world',()=>{
- it('sits outside every region and town position, so the two never overlap',()=>{
+ it('sits behind the western ridges, outside every region position, so the two never overlap',()=>{
   const corners=[[PARLOR_ROOM.minX,PARLOR_ROOM.minZ],[PARLOR_ROOM.maxX,PARLOR_ROOM.maxZ]].map(([x,z])=>fromParlorRoom({x,y:1.2,z}));
   for(const c of corners)expect(isRegionPositionSafe(c)).toBe(false);
-  expect(PARLOR_ORIGIN.x+PARLOR_ROOM.minX).toBeGreaterThan(85+100);
+  expect(PARLOR_ORIGIN.x+PARLOR_ROOM.minX).toBeGreaterThan(35+255+65+35);
  });
  it('converts between room and world coordinates',()=>{
   const p={x:1,y:2,z:3};

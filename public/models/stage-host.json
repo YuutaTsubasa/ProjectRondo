@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "sourceFile": "host-idle.glb",
+  "sourceSha256": "01e9d9cda407fd9b176efb39655c6830e68228505b3f86d134ebf09a22872109",
+  "outputSha256": "d70a9a388649c820f1aeecc914fcc32a99e70da9acb6d3bafc3e8b8ac426af8a",
+  "outputBytes": 750744,
+  "textures": [
+    {
+      "name": "model_normal",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "name": "model_basecolor",
+      "width": 1024,
+      "height": 1024
+    }
+  ]
+}

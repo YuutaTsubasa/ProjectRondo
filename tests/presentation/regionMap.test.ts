@@ -15,11 +15,11 @@ it('previews a keyboard-selected landmark before explicitly tracking it',async()
 });
 
 it('selects from the location list and displays real progress without tracking',async()=>{
- const track=vi.fn();const app=mount(RegionMap,{target:document.body,props:{progress:{...createRegionProgress(),chapter:'relay',discoveries:['ridge'],completedExpeditions:[]},position:{x:0,y:1.3,z:-35},onTrack:track,onClose:vi.fn()}});
+ const track=vi.fn();const app=mount(RegionMap,{target:document.body,props:{progress:{...createRegionProgress(),discoveries:['ridge'],completedExpeditions:[]},position:{x:0,y:1.3,z:-35},onTrack:track,onClose:vi.fn()}});
  try{flushSync();const list=document.querySelector('[aria-label="地點導覽"]');expect(list).not.toBeNull();
  list!.querySelector<HTMLButtonElement>('[data-place="palace"]')!.click();flushSync();
  expect(document.querySelector('[data-location-detail]')?.textContent).toContain('接待員 · 汐亞');expect(track).not.toHaveBeenCalled();
- expect(document.querySelector('[aria-label="探索紀錄"]')?.textContent).toContain('1 / 3');
+ expect(document.querySelector('[aria-label="探索紀錄"]')?.textContent).toContain('1 / 5');
  expect(document.querySelector('[aria-label="探索紀錄"]')?.textContent).toContain('0 / 10');
  expect(document.querySelector('image')?.getAttribute('href')).toContain('/maps/white-tide-atlas.png');
  }finally{await unmount(app);document.body.innerHTML='';}
@@ -28,7 +28,7 @@ it('supports zoom, current position and marker visibility without changing progr
  const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:16,y:1.3,z:-74},onTrack:vi.fn(),onClose:vi.fn()}});
  try{flushSync();const atlas=document.querySelector('[data-region-atlas]')!;const initial=atlas.getAttribute('viewBox');
  document.querySelector<HTMLButtonElement>('[aria-label="放大地圖"]')!.click();flushSync();expect(atlas.getAttribute('viewBox')).not.toBe(initial);
- document.querySelector<HTMLButtonElement>('[aria-label="回到目前位置"]')!.click();flushSync();const box=atlas.getAttribute('viewBox')!.split(' ').map(Number);expect(box[0]+box[2]/2).toBeCloseTo(16);expect(box[1]+box[3]/2).toBeCloseTo(74);
+ document.querySelector<HTMLButtonElement>('[aria-label="回到目前位置"]')!.click();flushSync();const box=atlas.getAttribute('viewBox')!.split(' ').map(Number);expect(box[0]+box[2]/2).toBeCloseTo(-16);expect(box[1]+box[3]/2).toBeCloseTo(74);
  document.querySelector<HTMLButtonElement>('[aria-label="顯示地圖標記"]')!.click();flushSync();expect(document.querySelector('[aria-label="選取潮音海灣"]')).toBeNull();expect(document.querySelector('[aria-label="悠太翼目前位置"]')).not.toBeNull();
  }finally{await unmount(app);document.body.innerHTML='';}
 });
@@ -55,7 +55,7 @@ it('fits the complete captured city in the initial overview and restores it afte
  const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:0,y:1.3,z:0},onTrack:vi.fn(),onClose:vi.fn()}});
  try{
   flushSync();const map=document.querySelector('[data-region-atlas]')!;
-  const coversBounds=()=>{const [x,y,w,h]=map.getAttribute('viewBox')!.split(' ').map(Number);expect(x).toBeLessThanOrEqual(metadata.bounds.minX);expect(x+w).toBeGreaterThanOrEqual(metadata.bounds.maxX);expect(y).toBeLessThanOrEqual(-metadata.bounds.maxZ);expect(y+h).toBeGreaterThanOrEqual(-metadata.bounds.minZ);};
+  const coversBounds=()=>{const [x,y,w,h]=map.getAttribute('viewBox')!.split(' ').map(Number);expect(x).toBeLessThanOrEqual(-metadata.bounds.maxX);expect(x+w).toBeGreaterThanOrEqual(-metadata.bounds.minX);expect(y).toBeLessThanOrEqual(-metadata.bounds.maxZ);expect(y+h).toBeGreaterThanOrEqual(-metadata.bounds.minZ);};
   coversBounds();const initial=map.getAttribute('viewBox');
   document.querySelector<HTMLButtonElement>('[aria-label="放大地圖"]')!.click();
   document.querySelector<HTMLButtonElement>('[data-place="course-4"]')!.click();flushSync();expect(map.getAttribute('viewBox')).not.toBe(initial);
@@ -63,16 +63,13 @@ it('fits the complete captured city in the initial overview and restores it afte
  }finally{await unmount(app);document.body.innerHTML='';}
 });
 
-it('uses the active city journey objective for selection, quest marker and tracking',async()=>{
- const track=vi.fn(),objectiveOverride={title:'留下來的聲音',detail:'找到住宅區的風鈴。',placeId:'city-residential'};
- const props={progress:{...createRegionProgress(),chapter:'complete' as const,completedExpeditions:['course','palace'] as const},position:{x:-30,y:1.3,z:76},objectiveOverride,onTrack:track,onClose:vi.fn()};
- const app=mount(RegionMap,{target:document.body,props});
- try{
-  flushSync();expect(document.querySelector('[data-location-detail]')?.textContent).toContain('白石巷的風鈴');
-  expect(document.querySelector('.chapter')?.textContent).toContain(objectiveOverride.title);
-  expect(document.querySelector('[aria-label="選取白石巷的風鈴"] .quest')).not.toBeNull();
-  document.querySelector<HTMLButtonElement>('[aria-label="追蹤白石巷的風鈴"]')!.click();expect(track).toHaveBeenCalledWith('city-residential');
+it('shows exploration without a default quest',async()=>{const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:0,y:1.3,z:-35},onTrack:vi.fn(),onClose:vi.fn()}});try{flushSync();expect(document.querySelector('.chapter')?.textContent).toContain('自由探索白色王城');expect(document.querySelector('.quest')).toBeNull();expect(document.querySelector('[data-location-detail]')?.textContent).toContain('白塔廣場');}finally{await unmount(app);document.body.innerHTML='';}});
+
+it('lists the parlor as a place to track that counts for no record',async()=>{
+ const track=vi.fn();const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:0,y:1.3,z:-35},onTrack:track,onClose:vi.fn()}});
+ try{flushSync();document.querySelector<HTMLButtonElement>('[data-place="parlor"]')!.click();flushSync();
+ expect(document.querySelector('[data-location-detail]')?.textContent).toContain('店家');
+ expect(document.querySelector('[role=progressbar]')?.getAttribute('aria-valuemax')).toBe('15');
+ document.querySelector<HTMLButtonElement>('[aria-label="追蹤白石台麻館"]')!.click();expect(track).toHaveBeenCalledWith('parlor');
  }finally{await unmount(app);document.body.innerHTML='';}
 });
-
-it('shows exploration without a default quest and labels optional stories',async()=>{const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:0,y:1.3,z:-35},onTrack:vi.fn(),onClose:vi.fn()}});try{flushSync();expect(document.querySelector('.chapter')?.textContent).toContain('自由探索白色王城');expect(document.querySelector('.quest')).toBeNull();expect(document.querySelector('[data-location-detail]')?.textContent).toContain('自由選看');}finally{await unmount(app);document.body.innerHTML='';}});

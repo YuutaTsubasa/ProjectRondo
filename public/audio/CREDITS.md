@@ -149,3 +149,10 @@ Eight isolated takes, 48 kHz stereo PCM16, silence-trimmed with 2 ms entry and 1
 tail fades and approximately -3 dBTP peak headroom. No pitch or time stretching.
 Reproduce with `python tools/audio/build-sword-samples.py <source.mp3>`.
 Source SHA-256, exact cuts and gains: `docs/audio/sword-samples.json`.
+
+## Mahjong parlor (2026-12-09)
+
+`music/parlor_title.ogg` is the title-screen song of the owner's TaiwanMahjong (虛擬台麻館), and `sfx/mahjong-*.wav` are
+its tile, call and win sounds. MIT, same author. That game synthesises them live with VirtualCore's `synth.js`; here they were
+rendered offline at 48 kHz in Chromium. The song is the second of three passes, so note tails wrap (20.87 s, 1,001,739 frames),
+raised 4.5 dB to sit with the town music. The effects are mono, peak -3 dBFS.

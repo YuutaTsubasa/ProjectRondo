@@ -1,32 +1,33 @@
 <script lang="ts">
  import {inputStatus} from '../input/deviceInput';
  import InputHint from '../input/InputHint.svelte';
- import {REGION_PLACES,REGION_TRAILS,type RegionPlaceId} from '../../domain/region/regionLayout';
+ import {REGION_MAP_PLACES,REGION_TRAILS,type RegionPlaceId} from '../../domain/region/regionLayout';
  import type {RegionPoint} from '../../domain/region/regionObjectives';
  import atlas from '../../content/regionAtlas.json';
  import {visibleAtlasLabels} from './atlasLabels';
  let {position,selectedId,objectiveId,visited,onSelect}:{position:RegionPoint;selectedId:RegionPlaceId;objectiveId:string|null;visited:(id:string)=>boolean;onSelect:(id:RegionPlaceId)=>void}=$props();
- const overviewX=(atlas.bounds.minX+atlas.bounds.maxX)/2,overviewY=-(atlas.bounds.minZ+atlas.bounds.maxZ)/2;
+ // SVG x runs east (-X in the world) and SVG y runs south (-Z).
+ const overviewX=-(atlas.bounds.minX+atlas.bounds.maxX)/2,overviewY=-(atlas.bounds.minZ+atlas.bounds.maxZ)/2;
  // Keep the map's portrait proportions while fitting the full capture, including the northern city.
  const overviewHeight=Math.max(atlas.bounds.maxZ-atlas.bounds.minZ+24,(atlas.bounds.maxX-atlas.bounds.minX+24)*390/330);
  const overviewWidth=overviewHeight*330/390;
  let zoom=$state(1),cx=$state(overviewX),cy=$state(overviewY),markers=$state(true),failed=$state(false);
  let surface:SVGSVGElement;
  let drag:{id:number;x:number;y:number;cx:number;cy:number}|undefined;
- const labelled=$derived(visibleAtlasLabels(REGION_PLACES,selectedId,objectiveId,zoom));
- const markerPlaces=$derived([...REGION_PLACES.filter(p=>p.id!==selectedId),...REGION_PLACES.filter(p=>p.id===selectedId)]);
+ const labelled=$derived(visibleAtlasLabels(REGION_MAP_PLACES,selectedId,objectiveId,zoom));
+ const markerPlaces=$derived([...REGION_MAP_PLACES.filter(p=>p.id!==selectedId),...REGION_MAP_PLACES.filter(p=>p.id===selectedId)]);
  const width=$derived(overviewWidth/zoom),height=$derived(overviewHeight/zoom);
  const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
  export function changeZoom(amount:number){zoom=clamp(zoom+amount,1,3.5);}
- export function currentPosition(){cx=position.x;cy=-position.z;}
+ export function currentPosition(){cx=-position.x;cy=-position.z;}
  export function overview(){zoom=1;cx=overviewX;cy=overviewY;}
  export function toggleMarkers(){markers=!markers;}
- export function focusPlace(id:RegionPlaceId){const p=REGION_PLACES.find(p=>p.id===id);if(p){cx=p.x;cy=-p.z;}}
+ export function focusPlace(id:RegionPlaceId){const p=REGION_MAP_PLACES.find(p=>p.id===id);if(p){cx=-p.x;cy=-p.z;}}
  function down(e:PointerEvent){if(e.button!==0||(e.target as Element).closest('[role="button"]'))return;surface.focus();drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx,cy};surface.setPointerCapture(e.pointerId);}
- function move(e:PointerEvent){if(!drag||drag.id!==e.pointerId)return;const r=surface.getBoundingClientRect(),scale=Math.min(r.width/width,r.height/height);if(!scale)return;cx=clamp(drag.cx-(e.clientX-drag.x)/scale,atlas.bounds.minX,atlas.bounds.maxX);cy=clamp(drag.cy-(e.clientY-drag.y)/scale,-atlas.bounds.maxZ,-atlas.bounds.minZ);}
+ function move(e:PointerEvent){if(!drag||drag.id!==e.pointerId)return;const r=surface.getBoundingClientRect(),scale=Math.min(r.width/width,r.height/height);if(!scale)return;cx=clamp(drag.cx-(e.clientX-drag.x)/scale,-atlas.bounds.maxX,-atlas.bounds.minX);cy=clamp(drag.cy-(e.clientY-drag.y)/scale,-atlas.bounds.maxZ,-atlas.bounds.minZ);}
  function up(e:PointerEvent){if(drag?.id!==e.pointerId)return;drag=undefined;if(surface.hasPointerCapture(e.pointerId))surface.releasePointerCapture(e.pointerId);}
  function wheel(e:WheelEvent){e.preventDefault();changeZoom(e.deltaY<0?.2:-.2);}
- function key(e:KeyboardEvent){const step=20/zoom;if(e.key==='ArrowLeft')cx=clamp(cx-step,atlas.bounds.minX,atlas.bounds.maxX);else if(e.key==='ArrowRight')cx=clamp(cx+step,atlas.bounds.minX,atlas.bounds.maxX);else if(e.key==='ArrowUp')cy=clamp(cy-step,-atlas.bounds.maxZ,-atlas.bounds.minZ);else if(e.key==='ArrowDown')cy=clamp(cy+step,-atlas.bounds.maxZ,-atlas.bounds.minZ);else return;e.preventDefault();e.stopPropagation();}
+ function key(e:KeyboardEvent){const step=20/zoom;if(e.key==='ArrowLeft')cx=clamp(cx-step,-atlas.bounds.maxX,-atlas.bounds.minX);else if(e.key==='ArrowRight')cx=clamp(cx+step,-atlas.bounds.maxX,-atlas.bounds.minX);else if(e.key==='ArrowUp')cy=clamp(cy-step,-atlas.bounds.maxZ,-atlas.bounds.minZ);else if(e.key==='ArrowDown')cy=clamp(cy+step,-atlas.bounds.maxZ,-atlas.bounds.minZ);else return;e.preventDefault();e.stopPropagation();}
  function markerKey(e:KeyboardEvent,id:RegionPlaceId){if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();onSelect(id);}}
 </script>
 <div class="atlas-wrap">
@@ -34,20 +35,20 @@
  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
  <svg bind:this={surface} data-region-atlas class="atlas" viewBox={`${cx-width/2} ${cy-height/2} ${width} ${height}`} role="application" aria-roledescription="可縮放地圖" aria-label="白色王城與周邊地圖，方向鍵移動" tabindex="0" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={()=>drag=undefined} onwheel={wheel} onkeydown={key}>
   <rect x="-1000" y="-1000" width="2000" height="2000" class="ocean"/>
-  {#if !failed}<image class="capture" href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={atlas.bounds.minX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ} onerror={()=>failed=true}/>
-  {:else}<g class="fallback"><path d="M-130-57H40V63L73 166 83 225 67 275 20 290H-130Z"/>{#each REGION_TRAILS as trail}<polyline points={trail.map(([x,z])=>`${x},${-z}`).join(' ')}/>{/each}</g>{/if}
-  <g class="routes" aria-hidden="true">{#each REGION_TRAILS as trail}<polyline points={trail.map(([x,z])=>`${x},${-z}`).join(' ')}/>{/each}</g>
+  {#if !failed}<image class="capture" href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={-atlas.bounds.maxX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ} onerror={()=>failed=true}/>
+  {:else}<g class="fallback"><path d="M-210-400H96V-300L72-205 46-125V-50L60 22 80 63 73 166 83 225 67 275 20 290H-210Z"/>{#each REGION_TRAILS as trail}<polyline points={trail.map(([x,z])=>`${-x},${-z}`).join(' ')}/>{/each}</g>{/if}
+  <g class="routes" aria-hidden="true">{#each REGION_TRAILS as trail}<polyline points={trail.map(([x,z])=>`${-x},${-z}`).join(' ')}/>{/each}</g>
   {#if markers}{#each markerPlaces as place}
-   <g class="marker" class:compact={!labelled.has(place.id)} class:selected={selectedId===place.id} class:visited={visited(place.id)} transform={`translate(${place.x} ${-place.z}) scale(${1/zoom})`} role="button" tabindex="0" aria-label={`選取${place.name}`} aria-pressed={selectedId===place.id} onclick={()=>onSelect(place.id)} onkeydown={e=>markerKey(e,place.id)}>
+   <g class="marker" class:compact={!labelled.has(place.id)} class:selected={selectedId===place.id} class:visited={visited(place.id)} transform={`translate(${-place.x} ${-place.z}) scale(${1/zoom})`} role="button" tabindex="0" aria-label={`選取${place.name}`} aria-pressed={selectedId===place.id} onclick={()=>onSelect(place.id)} onkeydown={e=>markerKey(e,place.id)}>
     <rect class="hit" x="-12" y="-14" width={labelled.has(place.id)?85:24} height="28"/>
     <path class="label-bg" d="M3-7H69L74 0 69 7H3Z"/>
     <path class="halo" d="M0-12 12 0 0 12-12 0Z"/><path class="shell" d="M0-8 8 0 0 8-8 0Z"/>
-    {#if place.kind==='expedition'}<path class="glyph" d="M-3 3v-4q3-5 6 0v4M-5 3H5"/>{:else if place.kind==='vista'}<path class="glyph" d="m-4 3 3-6 3 4 2-3 2 5Z"/>{:else}<path class="glyph" d="M0-4v5M0 3v1"/>{/if}
+    {#if place.kind==='expedition'}<path class="glyph" d="M-3 3v-4q3-5 6 0v4M-5 3H5"/>{:else if place.kind==='vista'}<path class="glyph" d="m-4 3 3-6 3 4 2-3 2 5Z"/>{:else}<path class="glyph" d="M-3-4.5H3V4.5H-3ZM0-2.5v5"/>{/if}
     <text x="14" y="2.7">{place.name}</text>
     {#if objectiveId===place.id}<path class="quest" d="m-3-17 3 3 3-3"/>{/if}
    </g>
   {/each}{/if}
-  <g class="player" transform={`translate(${position.x} ${-position.z}) scale(${1/zoom})`} aria-label="悠太翼目前位置"><circle r="10"/><path d="M0-7 5 6 0 3-5 6Z"/></g>
+  <g class="player" transform={`translate(${-position.x} ${-position.z}) scale(${1/zoom})`} aria-label="悠太翼目前位置"><circle r="10"/><path d="M0-7 5 6 0 3-5 6Z"/></g>
  </svg>
  <div class="north" aria-hidden="true">N<span>↑</span></div>
  <div class="zoom"><button onclick={()=>changeZoom(.25)} aria-label="放大地圖">＋</button><span>{Math.round(zoom*100)}%</span><button onclick={()=>changeZoom(-.25)} aria-label="縮小地圖">−</button></div>

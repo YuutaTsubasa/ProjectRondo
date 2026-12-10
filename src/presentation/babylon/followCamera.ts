@@ -180,6 +180,15 @@ export const DEFAULT_CAMERA_CONFIG: FollowCameraConfig = {
   descentFollow: false,
 };
 
+/** Takes the camera over from following the player, and gets the look and zoom input meanwhile. */
+export interface CameraView {
+  /** Radians, as an ordinary look would turn. */
+  turn(right: number, up: number): void;
+  /** Multiplies the magnification. */
+  zoom(factor: number): void;
+  place(camera: TargetCamera, dt: number): void;
+}
+
 export interface FollowCamera {
   readonly camera: TargetCamera;
   /** Flattened, normalized camera right/forward on the X/Z plane, for camera-relative input. */
@@ -208,8 +217,11 @@ export interface FollowCamera {
    *
    * `heading`, when given, also turns the camera to that yaw (same convention as `initialYaw`), for
    * a teleport that should arrive looking a particular way, such as walking through a door.
+   * `tilt` likewise sets the pitch (same convention as `initialPitch`).
    */
-  snap(heading?: number): void;
+  snap(heading?: number, tilt?: number): void;
+  /** Hands the camera to `view`, or back to following, where it left off, with null. */
+  setView(view: CameraView | null): void;
   /** Removes the per-frame placement subscription and the canvas pointer listeners. The camera
    *  itself goes with the scene. */
   dispose(): void;
@@ -222,7 +234,7 @@ export function createFollowCamera(
   groundHeight: GroundHeight,
   descentFollow: boolean,
   initialYaw = 0,
-  framing: Partial<Pick<FollowCameraConfig, 'distance' | 'height' | 'aimHeight' | 'initialPitch'>> = {},
+  framing: Partial<Pick<FollowCameraConfig, 'distance' | 'height' | 'aimHeight' | 'initialPitch' | 'nearPlane'>> = {},
 ): FollowCamera {
   const config: FollowCameraConfig = { ...DEFAULT_CAMERA_CONFIG, ...framing, descentFollow };
   // Tune live from the console, e.g. `cameraConfig.aimHeight = 0.1`. Changes apply next frame.
@@ -234,12 +246,15 @@ export function createFollowCamera(
   let pitch = config.initialPitch;
   let enabled = true;
   let smoothDistance = config.distance;
+  let view: CameraView | null = null;
+  const followFov = camera.fov;
   const onWheel = (event:WheelEvent) => {
     const input=deviceInput.getState();
     if(!enabled||!input.playing||!input.camera||event.ctrlKey||event.metaKey||!Number.isFinite(event.deltaY))return;
     event.preventDefault();deviceInput.claim('keyboard');
     const pixels=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?canvas.clientHeight||800:1);
-    config.distance=clampZoom(config.distance*Math.exp(Math.max(-240,Math.min(240,pixels))*.0015));
+    const factor=Math.exp(Math.max(-240,Math.min(240,pixels))*.0015);
+    if(view)view.zoom(1/factor);else config.distance=clampZoom(config.distance*factor);
   };
   canvas.addEventListener('wheel',onWheel,{passive:false});
 
@@ -247,6 +262,7 @@ export function createFollowCamera(
   const onMouseMove = (e: MouseEvent) => {
     if (!enabled) return;
     if (document.pointerLockElement !== canvas) return;
+    if (view) { view.turn(e.movementX * config.sensitivity, -e.movementY * config.sensitivity); return; }
     yaw -= e.movementX * config.sensitivity;
     pitch = Math.min(config.maxPitch, Math.max(config.minPitch, pitch - e.movementY * config.sensitivity));
   };
@@ -266,6 +282,15 @@ export function createFollowCamera(
    * teleport-sized step — is what `lastTargetY` carries into the next frame.
    */
   const place = (dt: number) => {
+    if (view) {
+      if (enabled) {
+        const look = deviceInput.look(dt), zoom = deviceInput.cameraZoom(dt);
+        if (look.x || look.y) view.turn(look.x, -look.y);
+        if (zoom) view.zoom(Math.exp(-zoom * .3));
+      }
+      view.place(camera, dt);
+      return;
+    }
     if(enabled){const look=deviceInput.look(dt);yaw-=look.x;pitch=Math.min(config.maxPitch,Math.max(config.minPitch,pitch-look.y));}
     if(enabled){
       const zoom=deviceInput.cameraZoom(dt);
@@ -342,8 +367,9 @@ export function createFollowCamera(
     // frame is drawn. The descent history goes with it: a respawn moves the target by tens of units
     // in one frame, and reading that as a speed would engage the descent term on a cut. Nothing here
     // waits for a later frame, so nothing here depends on which observer runs first.
-    snap: (heading?: number) => {
+    snap: (heading?: number, tilt?: number) => {
       if (heading !== undefined && Number.isFinite(heading)) yaw = heading;
+      if (tilt !== undefined && Number.isFinite(tilt)) pitch = Math.min(config.maxPitch, Math.max(config.minPitch, tilt));
       // Forced, and the fix does not work without it: Babylon caches a node's world matrix per
       // RENDER ID, and `getAbsolutePosition` returns that cache. The observer above has already read
       // the target this frame, so the write `Player.teleport` makes in a later observer is invisible
@@ -355,6 +381,7 @@ export function createFollowCamera(
       lastTargetY = null;
       place(0);
     },
+    setView: next => { view = next; if (!next) { camera.fov = followFov; smoothY = null; lastTargetY = null; place(0); } },
     setEnabled: (value: boolean) => {
       enabled = value;
       if(!value)config.distance=smoothDistance;

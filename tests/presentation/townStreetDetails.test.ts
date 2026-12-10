@@ -10,7 +10,7 @@ vi.mock('@babylonjs/core/Physics/v2/physicsAggregate',()=>({PhysicsAggregate:cla
 it('keeps every journey stop and the connecting exploration walk clear at player height',()=>{
  const route=CITY_EXPLORATION_ROUTE;
  expect(route,'an authored journey walk must connect the four stops').toBeDefined();
- for(const stop of [[-30,76],[-10,130],[-10,188],[-74,52]])expect(route).toContainEqual(stop);
+ for(const stop of [[30,76],[10,130],[10,188],[74,52]])expect(route).toContainEqual(stop);
  const engine=new NullEngine(),scene=new Scene(engine);
  try{
   const solids=[...createTownDistricts(scene).cameraSolids,...createTownTerraces(scene).cameraSolids];
@@ -25,7 +25,7 @@ it('keeps every journey stop and the connecting exploration walk clear at player
     previous=y;
    }
   }
-  for(const [x,z] of [[-30,76],[-10,130],[-10,188],[-74,52]]){
+  for(const [x,z] of [[30,76],[10,130],[10,188],[74,52]]){
    const y=townSurfaceHeight(x,z)!;
    expect(solids.some(b=>x>b.min.x-2&&x<b.max.x+2&&z>b.min.z-2&&z<b.max.z+2&&y+1>b.min.y&&y+1<b.max.y),'blocked stop '+[x,z]).toBe(false);
   }

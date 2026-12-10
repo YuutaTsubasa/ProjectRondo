@@ -1,7 +1,215 @@
 # ProjectRondo — Developer Handoff
 
-Last updated: 2026-10-11. Purpose: everything the next machine / developer / Claude session needs to
+Last updated: 2026-12-10. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
+
+## Townsfolk, a picture-book meadow and beach volleyball (2026-12-10)
+
+**Townsfolk.** `domain/city/cityWalks.ts` is a 1 m walk grid over the city's terraces and decks (lots, furniture and
+steps over .6 m are blocked) with A* and path straightening. `domain/city/townsfolk.ts` houses two to eight people in
+each house (`createCityDressing` now returns `homes`, the front steps; the palace has none). A few at a time, at most 64,
+leave by the door for a stall, a bench end, a café chair (`citySpots()`) or a stroll past other houses, stay a while, and
+walk home and go in. `presentation/city/cityFolk.ts` draws the nearest 16 of each of the stage hosts' two models within
+the camera's range. Poses come from `folkFigure.ts`: the idle animation when standing, and bones turned about the body's
+left-right axis for the walk and the seat (the rest pose is the idle's first frame). Not checked: weak GPUs.
+
+**Meadow.** `regionTerrain.ts` colours run from cool hollows to warm yellow-green rises with a light dirt path.
+`meadowDressing.ts` replaces the 80 copies of one boulder with 13 outcrops of five seeded, mossy stone shapes plus
+pebbles (thin instances, sphere bodies for the big ones), four-colour flower drifts and round bushes. Trees stand in
+groves with bright crowns and light bark.
+
+**Beach volleyball.** `domain/volleyball/beachMatch.ts` ports 虛擬排球王's engine (`Virtual/VirtualVolleyball`,
+`volleyball-core/src/game.rs`, read only) to three axes in its own units (px, 1/60 s frames, 60 px a metre), with
+invisible side walls as the original has end walls; `beachAi.ts` ports its computer player. `beachCourt.ts` puts the
+court at (-66, -150), long axis north–south, near side south; the meadow scatter keeps off it. Behind the near baseline
+the prompt `打排球 · 潮音沙灘` starts a match to 11 (`RegionSession` → `RegionWorld` → `regionScene.playVolleyball`):
+the knight is hidden, the camera is a `CameraView` behind the baseline, `VolleyballOverlay.svelte` shows the score and
+keys (WASD, Space jump, J hit; Esc leaves, Enter replays). On a pad the hub's `volley` mode makes A jump, X/B hit,
+Start leave; on touch `TouchControls` shows 擊球 and 跳 and a 離開 button. Not done:
+character choice, difficulty choice (normal), sounds of its own (stage and jump cues stand in).
+
+## Stage dressing (2026-12-09)
+
+`speedWorld.ts` dresses all five 3D stages the same way. Road edges carry a stone balustrade: one turned baluster drawn as
+thin instances per 80 m road chunk (made fresh per chunk; a `clone()` of the template drew nothing), with gaps at the
+posts and the checkpoint gates. Every post hangs a lantern over the road and every other one a bright blue banner (the
+palace navy read black). Viaduct and rail piers have stone bases at the waterline, `SPEED_SEA_Y`. Boats and gulls come
+from `city/seaLife.ts`, shared with the city. Not checked: weaker GPUs and phones.
+
+Second pass, same day: rail piers are 3 m square under a deep cross-beam. `speedScenery.ts` holds the sea towers and the
+distant city. Towers come in three kinds, square (the modelled crown), round (a little domed temple of columns) and
+octagonal bastion (a square upper stage, smaller crown), at varied sizes. The white royal city stands on a terraced
+island at least 340 m off the route, where `cityPlace` finds the route looking most often; it is houses, villas, towers
+and palace wings from `public/town`, round a great dome. It loads three more town models per stage. Its island has no
+foam: the shore map would have to grow to reach it. `speedMerge.ts` holds the per-material merge both files use.
+
+## Playable mahjong in 白石台麻館 (2026-12-09)
+
+- After the introduction, 一目元 offers 打麻將 or 聊天. The table is Taiwanese 16-tile mahjong, one round, no time limits; leaving
+  early discards the game, and nothing is saved or rewarded. 一目元 plays the other three hands with its tentacles.
+- `src/vendor/taiwan-mahjong` is the owner's TaiwanMahjong rules engine and bots (Rust to WASM, MIT; its README has the
+  version). Only the engine, the title song and three sounds come from there, none of its characters or art.
+- `presentation/parlor/MahjongTable.svelte` is the table, `mahjongGame.ts` the engine wrapper, `domain/town/mahjongTable.ts` names
+  and scoring text. The room plays TaiwanMahjong's title song (`music.parlor`; see `public/audio/CREDITS.md`).
+
+## City surfaces, street life and cliffs (2026-12-09)
+
+- The owner's two visual issues, flickering roads and gaps between walls, are fixed. Decks are drawn 2 cm above their collision and
+  their level ends are laid on top like a street; the region camera's near plane is .15, for depth precision.
+  `cityOverlap.test.ts` fails when two differently coloured floors share a plane.
+- Houses have a stone core (`core` in `cityDressing.ts`): the models' side walls stand back from their eaves, and the
+  townhouse's and the gate's are not closed. Each also has a stone foot, as the models have no underside and some stand out over a
+  terrace wall. At sharp lot corners `surround` keeps houses further from the corner; the two sharpest villa lots had their points cut off.
+- `cityPlaces.ts` says where the outer streets' furniture goes; lamps and trees are worked out along each street. `cityPigeons.ts`:
+  pigeons that fly off when the player comes near.
+- `cityCliffs.ts` draws the cliffs as rock over the smooth collision faces. High retaining walls have buttresses (`cityGeometry.ts`,
+  with collision). The hills have blended ground colours and 110 instanced trees.
+- Pier decks are laid with boards and stand on piles. Stage hosts turn towards a player within 6 m.
+- The 3D stages' piers and towers meet the sea in foam: `createFootingMap` in `shoreMap.ts`, from the `footings` of `speedWorld.ts`.
+- The 3D stages' guards breathe, and flail when hit (`speedGuards.ts` poses them from the run's own clock).
+- The distant ridges are unlit silhouettes without fog, and run down into the sea at both ends. The sea runs on behind them; the map
+  baker cuts it back.
+- The north overlook is furnished (`cityOverlook.ts`, places in `cityPlaces.ts`): a domed temple with a wind rose on its floor, the
+  aqueduct's spring, telescopes, flower beds and flags. These collide with their drawn meshes.
+- The telescopes can be looked through (2026-12-09): 觀看 within 2.2 m (`domain/city/telescopes.ts`), E, Escape, B or the touch
+  button leaves. `telescopeView.ts` takes the follow camera over (`FollowCamera.setView`), so mouse, sticks, triggers, wheel and
+  touch turn and zoom it as they would the camera; WASD and the left stick turn it too. The player stands still (`holdMovement`),
+  the world goes on. While looking, shadows reach 420 m, every caster casts and stage hosts show from further away.
+  Two face the harbour, one three sails out at sea that were added for it.
+- 白石台麻館 is on the maps and can be tracked (`REGION_MAP_PLACES`, `REGION_TARGETS`). It counts for no record.
+- The atlas was re-baked. The parlor's signs use a subset of Noto Serif TC Black (`public/fonts/rondo-sign-serif-900.woff2`).
+
+## Sea, sunlight and shadows (2026-12-08)
+
+- `townSea.ts` draws the sea in one opaque pass: rippled sky and sun reflections, pale shallows and foam. The region passes it
+  `createShoreMap()` (distance to the coast, one cell per metre, from `isLand` in `cityPlan.ts`).
+- Stone used to take most of its light from the environment map, which also fills shade, so shadows barely showed.
+  `balanceLight` in `regionScene.ts` moves that share to the sun. Paving is a little darker for the same reason.
+- The region and the 3D stages use shadow bias .002 and normal bias .01; the shared values striped the paving and lost leg shadows.
+- The meadow's coast now falls away with the city's at z = -63. Before, its edge hung over the sea and showed a black underside.
+
+## Modelled stage hosts (2026-12-08)
+
+All ten stage hosts are rigged characters with an idle animation, placed by `createStageHosts` in `stageHost.ts`; the block figures
+are gone. There are two models, a man in blue and a woman in teal, five posts each: `uniform` in `src/content/activityHosts.ts`
+picks one. Made from generated reference images with Tripo HD v3.5, Tripo's biped rig and its `idle` preset;
+`tools/npc-model/README.md` says how to repack them. Their materials glow faintly with their own texture in a warm tint
+(`warmUp` in `stageHost.ts`, 2026-12-09), as the cool sky light had turned their peach skin grey; `balanceLight` leaves them
+alone. The silver hair reads a light ash blond as a result.
+
+## The whole city is modelled (2026-12-08)
+
+Four more buildings, made through the Magnific connector (reference image, then Tripo P1): `harbour-house`, `townhouse`,
+`villa`, `palace-wing`. `tools/town/import-glb.py` packs them; their notes are in `public/town/README.md`. `cityDressing`
+places them on every lot past South Street: `rowOfHouses` on the two narrow lots, `surround` on the rest and the palace.
+`cityBuildings` now only generates the lots' inner roofs, the palace core and the main tower's shaft. Collision and routes are
+unchanged. Buildings switch to a light copy 75 m from the camera. Not checked: weaker GPUs and phones.
+
+## Quality slice: south gate to stage 1 (2026-12-08)
+
+The standard for the rest of the game, and the start of the G-EIGHT demo: south gate, South Street, white tower square,
+the host of 白宮天廊, the stage.
+
+- `babylon/clearDay.ts`: one weather for the region and the high-speed stages, after the title painting. It enlarges the
+  sky domes to 1.4 km, so keep a camera's `maxZ` above that.
+- `babylon/masonry.ts`: generated wall, paving and slate stonework. UVs are metres / `MASONRY_METRES`.
+- City: `cityGeometry` still supplies collision. `cityBuildings` draws the houses and palace, `cityDressing` places the
+  owner's Tripo buildings (`public/town`) on `MODELLED_LOTS`, the gate and the towers, and adds lamps, trees, stalls,
+  benches, bunting, boats and gulls. `/tools/greybox` still shows the plain plan.
+- The parlor marker moved 1.8 m so its sign hangs over a modelled door.
+- `nearCasters` limits shadow casting to scenery near the player.
+- Stages: `speedEffects` (wind, dust, sparks, hit-stop, camera shake, pad rumble; no shake under reduced motion) and
+  `speedStance` (slide and rail poses laid over the playing clip).
+
+Checked in the real game with the dev server: new game, walked from the gate to the host with key input, the stage's
+autopilot to the results (44.38 s, no hits or falls). The atlas and the stage picture were recaptured. Not checked: a real
+gamepad's rumble, weaker GPUs, stages 2-5 by eye. Still placeholder: the guards' single pose, the
+cliffs.
+
+## The five 3D stages are high-speed stages (2026-12-08)
+
+The user approved the feel of a greybox test stage, so `course` to `course-5` were rebuilt that way. The old
+platforming courses, their physics scene and the test page are gone; older notes below about them are history.
+
+- The design reference is SilverKnight (the user's choice): its speeds and button layout, no code or assets.
+- `domain/speed` is the whole simulation. The knight moves in route space: `s` along the centreline, `d` to
+  the right of it, `y` world height. There is no physics engine, so the side of the road always holds and only
+  gaps can be fallen into. All tuning is in `SPEED`.
+- Stages are in `speedStages.ts`. Stage 1 is the approved route, in absolute distances. The others are lists of
+  pieces with distances from each piece's own start, which `layOut` turns into the same form.
+- `speedPilot.ts` plays every stage in the tests, with the boost (41 to 54 s) and without. Run `tests/domain/speed`
+  after moving anything. In a dev build `course.autopilot(true)` in the console plays the stage on screen.
+- `CourseSession` owns records and menus, `presentation/speed` the scene. Only scenery near the knight casts
+  shadows: casters along the whole route stretch the shadow map until nothing shows.
+- A pad or touch button that is held comes from `deviceInput.held()`, for scenes that register with `speed`.
+- Best times from the old layouts are dropped: the 3D stages record under `<id>:speed`.
+- The knight has no slide or rail clip yet; the model is only tilted.
+- Edits in this worktree did not always reach a running dev server. Restart it to see them.
+
+## The replanned city is the playable city (2026-12-07)
+
+`createRegionScene` builds the greybox city (`createCityWorld(scene, false)`) where the old town stood. The
+old town's code is left only for the standalone `TownSession`.
+
+- `domain/region/meadow.ts` is the field and knows nothing of the city; `cityPlan.ts` builds on it and
+  `regionLayout.ts` on both. Stage hosts stand at `CITY_MARKERS`.
+- City surfaces stack, so pass the player's height: `regionHeight(x, z, y)`, `regionLocation(x, y, z)`.
+- NEW GAME starts outside the south gate facing the city.
+- A fall into the sea returns to a foothold about a second back, not to the gate.
+- Saves gain `city: 2`. A save without it keeps meadow positions; old-town positions resume at the gate.
+- The camera avoids walls with a physics ray (`cityCamera.ts`) instead of a list of boxes.
+- The parlor door is on South Street. Its room is at x 500, z -150, behind the western ridges. It must stay
+  near y 0: the follow camera has a fixed minimum height.
+- The atlas was re-baked. Re-bake it whenever the city changes.
+
+## No story, free exploration (2026-12-07)
+
+The user dropped the AI-written script. NEW GAME now puts the player straight into the world with no
+dialogue and no required order. Sections below that describe the chapter 潮聲未到的午後, the four city
+story scenes, objectives, the relay or the water restoration are history.
+
+- Region progress is only `discoveries` (five vistas) and `completedExpeditions`. An old save's
+  `chapter` is dropped on load; its records are kept.
+- 白石環 (`signal`) and 白塔廣場 (`homecoming`) are vistas. The aqueduct water always flows.
+- In the region only the 一目元 talks open dialogue. Stage hosts still greet. `intro.dlg` belongs to the
+  old hub (`GameSession`).
+- Do not write new story until the user has approved a short sample of its tone.
+
+## East is -X (2026-12-07)
+
+The region (field, town, palace, greybox) is turned so that facing north (+Z) puts east and the sea on
+the screen's right, like the city plan, the atlas and the title art. Scenes are right-handed, so
+**east is -X**. The world data holds the turned coordinates; nothing is rendered mirrored. Coordinates in
+older sections of this file still use east = +X: negate their x.
+
+- `compassHeading(x, z)` in `hudNavigation.ts` is the one place that turns a direction into a bearing.
+  The old compass and minimap put east on the opposite side from the screen; they now agree with it.
+- Maps draw at SVG x = -world x. The atlas PNG is unchanged; only its bounds in `regionAtlas.json` moved,
+  and the bake no longer flips the canvas.
+- Saves stay `version: 1` and gain `eastX: -1`. A save without it has its position x negated on load.
+- `createEnvironment(scene, sunFrom)`: region, town and greybox pass -1 so the sun stays on the sea side.
+- Side names inside the parlor room are the room's own, not the world's compass.
+
+## White City greybox (2026-12-07)
+
+A walkable greybox of the replanned city, for judging size, slopes, sightlines and running feel before
+any buildings are made. The game uses the same city; the preview with autopilot and an overhead view is
+dev-only at `/tools/greybox/city.html`, and silent.
+
+- `domain/city/cityPlan.ts` holds every coordinate. `citySurfaceHeight(x, z, ceiling)` answers for
+  stacked surfaces (the aqueduct and the valley under it), which `townSurfaceHeight` cannot, and
+  `outsideCity` clears the 98 m tower.
+- `presentation/city/` builds the meshes, the Havok bodies and the preview scene. Stairs are drawn as
+  treads over a smooth collision slope.
+- `tests/presentation/cityGreyboxRoutes.test.ts` runs the real player controller from the south gate to
+  the palace (37.9 s) and round the loop (108.4 s).
+- Plan changes: member terrace's east edge moved 8-10 m east so its street sits on it; a gate slope joins
+  0 m to the 2 m quay; lots trimmed off the roads; the lot west of the gate street is 6 m tall so the
+  main tower shows from the gate; piers slope down to -1 m because the sea stays at -3.5 m, where the
+  field's shoreline needs it.
+- The north overlook is at 46 m (30 m in the plan) so it sees the whole harbour. Its road climbs by
+  switchbacks with level turns, the aqueduct rises 9% towards it, and it has a see-through railing: a solid
+  parapet hid the harbour at any height.
 
 ## Review follow-up (2026-10-11)
 
@@ -101,7 +309,7 @@ Final automated verification: 1,000 tests across 162 files pass; production buil
 
 User refinement: remove the lower-right keyboard hints and repeated location captions; compact the task block to a bold actionable heading, secondary instruction and distance. `regionHudCopy.ts` supplies short objective instructions and selected landmarks get their own tracking copy. `HudIdentity` places the existing Rondo logo and real local HH:mm time at lower left, updating at minute boundaries and cleaning its timer/listener. No simulated in-game time is claimed.
 
-`tools/maps/bake-region.html` loads the actual region, freezes simulation, hides the avatar/sky/clouds/fog, and captures a 1024px orthographic atlas. North/east orientation is tested, including the right-handed camera's horizontal export mirror. Download PNG + JSON and run `tools/maps/install-region-map.py`; it validates size/bounds, installs public/maps/white-tide-atlas.png plus src/content/regionAtlas.json and computes a cache-busting SHA-256. See tools/maps/README.md. A real capture is installed. RegionMinimap uses it at neighborhood scale with live markers and a vector fallback on load failure; no second render camera runs during gameplay.
+`tools/maps/bake-region.html` loads the actual region, freezes simulation, hides the avatar/sky/clouds/fog, and captures a 1024px orthographic atlas. North/east orientation is tested. Download PNG + JSON and run `tools/maps/install-region-map.py`; it validates size/bounds, installs public/maps/white-tide-atlas.png plus src/content/regionAtlas.json and computes a cache-busting SHA-256. See tools/maps/README.md. A real capture is installed. RegionMinimap uses it at neighborhood scale with live markers and a vector fallback on load failure; no second render camera runs during gameplay.
 
 Waves now have translucent midnight-blue bodies, blue-white filaments, and softer side masks beneath the white edge glyphs. The lower-right HUD remains hidden for now. Validation: projection/receipt, clock midnight/disposal, region HUD and session tests pass; typecheck and production build pass. No commit/push requested.
 
@@ -1005,7 +1213,7 @@ The middle east townhouse on Ivory Street (`east-house-1`) is now enterable as *
 
 The first member character, **一目元** (member01, a floating one-eyed jellyfish), hovers in the aisle seat of the back table. `public/models/ichimoku-gen.glb` is a derivative of the ProjectVtuber VRM made by `tools/npc-model/import.mjs` (see its README); the VRM itself stays outside this repository. `ichimokuGen.ts` drives a procedural idle (float, rippling tentacles, eye following the player within the VRM look-at range, blink). Talking (**交談**) plays `content/dialogue/parlor/*.dlg`: an introduction on the first talk, then three rotating topics. Talks never change chapter progress; the count is kept separately in LocalStorage `rondo.parlor.v1`.
 
-Not done: no playable mahjong (the Virtual series web game may later be embedded through an arcade cabinet), no map/atlas marker for the parlor, and the furniture is procedural. Codex reference images for Tripo replacements (table, chair, signboard) are outside the repo in `Data\20_Assets\Art\2026-11-02_rondo-mahjong-parlor-tripo-refs`. The member's terms currently cover the Virtual series, streams and related content; confirm Rondo use before a public deploy.
+Mahjong is playable since 2026-12-09 (see the top of this file). Not done: no map/atlas marker for the parlor, and the furniture is procedural. Codex reference images for Tripo replacements (table, chair, signboard) are outside the repo in `Data\20_Assets\Art\2026-11-02_rondo-mahjong-parlor-tripo-refs`. The member's terms currently cover the Virtual series, streams and related content; confirm Rondo use before a public deploy.
 
 ## 2026-11-02 — H01(Small Eyes)-B01 player and side-plate motion
 

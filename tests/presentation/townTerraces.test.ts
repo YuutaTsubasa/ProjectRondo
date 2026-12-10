@@ -18,7 +18,7 @@ it('uses the rendered ascent as physical support and leaves the whole walking ro
    const [ax,az]=TERRACE_ROUTE[i-1],[bx,bz]=TERRACE_ROUTE[i];
    for(let t=0;t<=1;t+=.04){
     const x=ax+(bx-ax)*t,z=az+(bz-az)*t,y=townSurfaceHeight(x,z)!;
-    if(x>=-32)continue;
+    if(x<=32)continue;
     const ray=new Ray(new Vector3(x,y+2,z),new Vector3(0,-1,0),3);
     const hits=surfaces.map(m=>{m.computeWorldMatrix(true);return ray.intersectsMesh(m,false);}).filter(hit=>hit.hit);
     expect(hits.some(h=>Math.abs(h.pickedPoint!.y-y)<.01),[x,z].join(',')).toBe(true);
@@ -32,7 +32,7 @@ it('uses the rendered ascent as physical support and leaves the whole walking ro
 it('keeps the camera boom outside the raised deck when looking west from the old town',()=>{
  const engine=new NullEngine(),scene=new Scene(engine);scene.useRightHandedSystem=true;
  try{
-  const {cameraSolids}=createTownTerraces(scene),target=new Vector3(-38,1.3,49),desired=new Vector3(-45.4954,12.6,49);
+  const {cameraSolids}=createTownTerraces(scene),target=new Vector3(38,1.3,49),desired=new Vector3(45.4954,12.6,49);
   const adjusted=townCameraPosition(target,desired,cameraSolids);
   expect(Vector3.Distance(target,adjusted)).toBeLessThan(Vector3.Distance(target,desired)-.5);
   const delta=adjusted.subtract(target),ray=new Ray(target,delta.normalizeToNew(),delta.length());

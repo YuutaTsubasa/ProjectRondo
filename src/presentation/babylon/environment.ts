@@ -36,8 +36,9 @@ function skyGradientTexture(scene: Scene): DynamicTexture {
 }
 
 /** Builds the outdoor atmosphere: gradient skydome, a directional sun, and a dim ambient fill.
+ *  `sunFrom` is the X side the light comes from; the region passes -1, its eastern sea.
  *  The sun's shadow generator lives in `shadows.ts` — it needs the camera, which does not exist yet. */
-export function createEnvironment(scene: Scene): Environment {
+export function createEnvironment(scene: Scene, sunFrom: -1 | 1 = 1): Environment {
   // Skydome: a large inward-facing sphere, unlit, infinitely far so it stays put as the camera moves.
   const sky = CreateSphere('sky', { diameter: 1000, sideOrientation: Mesh.BACKSIDE }, scene);
   sky.infiniteDistance = true;
@@ -68,8 +69,8 @@ export function createEnvironment(scene: Scene): Environment {
   ambient.groundColor = Color3.FromHexString(HORIZON_HEX).scale(AMBIENT_GROUND_SCALE);
 
   // Sun: an angled directional light that casts shadows.
-  const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, -0.5), scene);
-  sun.position = new Vector3(30, 60, 30);
+  const sun = new DirectionalLight('sun', new Vector3(-0.5 * sunFrom, -1, -0.5), scene);
+  sun.position = new Vector3(30 * sunFrom, 60, 30);
   sun.intensity = 1.02;
   sun.diffuse = new Color3(1, 0.97, 0.88);
 

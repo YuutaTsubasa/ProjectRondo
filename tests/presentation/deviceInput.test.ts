@@ -71,3 +71,13 @@ it('ignores trigger drift at rest so the camera does not creep',()=>{
  h.poll(pad(),0);h.poll(resting(.06),10);expect(h.cameraZoom(.05)).toBe(0);
  h.poll(resting(.6),20);expect(h.cameraZoom(.05)).toBeGreaterThan(0);rig.dispose();
 });
+
+it('volleyball: A jumps, X or B hits, Start leaves, while the explorer shares the pad',()=>{
+ const h=createDeviceHub(),actions:string[]=[],ui:string[]=[];h.onAction(a=>actions.push(a));h.onUi(a=>ui.push(a));
+ const rig=h.registerGameplay(true,true),court=h.registerGameplay(false,false,false,false,true);rig.setEnabled(true);court.setEnabled(true);
+ expect(h.getState().volley).toBe(true);
+ h.poll(pad(),0);h.poll(pad([0]),10);expect(actions).toEqual(['jump']);expect(h.held().has('jump')).toBe(true);
+ h.poll(pad(),20);h.poll(pad([2]),30);h.poll(pad(),40);h.poll(pad([1]),50);expect(actions).toEqual(['jump','attack','attack']);expect(ui).toEqual([]);
+ h.poll(pad(),60);h.poll(pad([9]),70);expect(ui).toEqual(['pause']);
+ court.setEnabled(false);expect(h.getState().volley).toBe(false);rig.dispose();court.dispose();
+});

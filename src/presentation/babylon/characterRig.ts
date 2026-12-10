@@ -32,7 +32,7 @@ export interface CharacterRigOptions {
   /** Initial heading around the player; existing levels retain zero. */
   readonly initialYaw?: number;
     readonly interact?: boolean;
-  readonly cameraFraming?: Partial<Pick<FollowCameraConfig, 'distance' | 'height' | 'aimHeight' | 'initialPitch'>>;
+  readonly cameraFraming?: Partial<Pick<FollowCameraConfig, 'distance' | 'height' | 'aimHeight' | 'initialPitch' | 'nearPlane'>>;
 }
 
 export interface CharacterRig {
@@ -50,6 +50,8 @@ export interface CharacterRig {
    * the reason and what the player does instead.
    */
   suspendInput(on: boolean): void;
+  /** Stops (on=true) only the character's own input, so something else can use the camera. */
+  holdMovement(on: boolean): void;
   /**
    * Releases everything the rig holds that is not the scene's — see {@link releaseRig}, which is
    * literally this function: a finished rig and a rig that threw halfway through being built are
@@ -209,9 +211,11 @@ async function buildCharacterRig(
     airtime: (2 * player.config.jumpSpeed) / player.config.gravity,
   }));
 
+  let suspended = true, held = false;
   return {
     follow, shadows, player, knight, readMotion,
-    suspendInput: (on: boolean) => { input.setEnabled(!on); follow.setEnabled(!on); },
+    suspendInput: (on: boolean) => { suspended = on; input.setEnabled(!on && !held); follow.setEnabled(!on); },
+    holdMovement: (on: boolean) => { held = on; input.setEnabled(!suspended && !on); },
     // The same call the `catch` above makes, over the same `pieces` — a finished rig and a rejected
     // one cannot be released in two different orders, for `levelTeardown.ts`'s reason.
     dispose: () => releaseRig(pieces),

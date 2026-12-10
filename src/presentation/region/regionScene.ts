@@ -1,3 +1,7 @@
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {waitForAudioReadiness} from '../audio/audioReadiness';
 import {createRegionObjectiveMarker} from './regionObjectiveMarker';
 import type { Engine } from '@babylonjs/core/Engines/engine';
@@ -5,8 +9,9 @@ import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { HavokPlugin } from '@babylonjs/core/Physics/v2/Plugins/havokPlugin';
 import '@babylonjs/core/Physics/joinedPhysicsEngineComponent';
-import { REGION_SPAWN, isRegionPositionSafe, regionHeight, regionLocation } from '../../domain/region/regionLayout';
+import { REGION_SPAWN, REGION_SPAWN_FACING, isRegionPositionSafe, regionHeight, regionLocation } from '../../domain/region/regionLayout';
 import { regionMusicScene } from '../../domain/region/regionMusic';
+import { CAPSULE_HALF } from '../babylon/capsule';
 import { createCharacterRig } from '../babylon/characterRig';
 import type { Player } from '../babylon/playerController';
 import type { FollowCamera } from '../babylon/followCamera';
@@ -16,18 +21,37 @@ import { createAtmosphere } from '../babylon/postProcessing';
 import { createClouds } from '../babylon/clouds';
 import { createWind } from '../babylon/wind';
 import { createShadows } from '../babylon/shadows';
+import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
 import { loadHavok } from '../babylon/havokModule';
 import { disposeLevel, type LevelParts } from '../babylon/levelTeardown';
 import { exposeDevHandle } from '../babylon/devHandles';
 import { createHubAudio, type HubAudio } from '../audio/hubAudio';
-import { createTownAssets } from '../town/townAssets';
-import { createTownScenery } from '../town/townScenery';
+import { keepCameraClear } from '../city/cityCamera';
+import { createCityWorld } from '../city/cityWorld';
+import { createCityDressing } from '../city/cityDressing';
+import { createPigeons } from '../city/cityPigeons';
+import { createNearCasters } from '../babylon/nearCasters';
+import { applyClearDay } from '../babylon/clearDay';
 import { createParlorFrontage } from '../town/parlorFrontage';
 import { createParlorInterior } from '../parlor/parlorInterior';
-import { inParlor, PARLOR_NAME } from '../../domain/town/mahjongParlor';
-import { townCameraPosition } from '../town/townCamera';
+import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongParlor';
 import { createRegionTerrain } from './regionTerrain';
 import { createRegionScenery } from './regionScenery';
+import { createStageHosts } from './stageHost';
+import { createCityFolk } from '../city/cityFolk';
+import { loadFolkModels } from '../city/folkFigure';
+import { createBeachVolleyball, type VolleyCue, type VolleyState } from './beachVolleyball';
+import { BEACH_COURT, COURT_FLOOR } from '../../domain/volleyball/beachCourt';
+
+const COURT_CENTRE = new Vector3(BEACH_COURT.x, COURT_FLOOR, BEACH_COURT.z);
+import type { SoundCue } from '../../domain/audio/soundCue';
+
+const VOLLEY_SOUNDS: Record<VolleyCue, SoundCue> = { hit: 'stage.hit', spike: 'sword.swing', jump: 'jump.takeoff', land: 'jump.land', score: 'stage.coin', win: 'stage.goal', whistle: 'ui.confirm' };
+import { createTelescopeView } from './telescopeView';
+import { deviceInput } from '../input/deviceInput';
+
+/** Metres from the camera that shadows reach, on foot and through a telescope. */
+const SHADOW_REACH = 105, TELESCOPE_SHADOW_REACH = 420;
 
 export interface RegionScene {
   readonly scene: Scene;
@@ -38,96 +62,157 @@ export interface RegionScene {
   reset(): void;
   /** Moves the player within this world (for example through the parlor door) and snaps the camera behind them. */
   teleport(point: { x: number; y: number; z: number }, facing: { x: number; z: number }): void;
+  /** Looks through an overlook telescope (its place in TELESCOPES) until called with null. The world goes on; the player stands still. */
+  lookThrough(telescope: number | null): void;
+  /** Plays beach volleyball on the meadow's court, reporting the score, until called with null. */
+  playVolleyball(onState: ((state: VolleyState) => void) | null): void;
+  /** Starts the volleyball match over. */
+  restartVolleyball(): void;
   getLocationLabel(): string;
-  setWaterRestored(on: boolean): void;
   setObjective(id: string | null): void;
   dispose(): void;
 }
 
-/** A single physics world connects town, meadow, ridgeline and coast. The session owns expeditions. */
+/**
+ * Balances sun and shade. The environment map reaches shade as much as sunlight, so stone lit mostly by it shows no
+ * shadows: its share goes to the sun, and the ambient light drops. Standard materials get no environment light, so
+ * a flat fill keeps their shade from turning black. Call after applyClearDay.
+ */
+function balanceLight(scene: Scene, meshes: readonly AbstractMesh[]): void {
+  scene.getLightByName('ambient')!.intensity = .36;
+  scene.ambientColor = new Color3(.34, .38, .44);
+  for (const material of new Set(meshes.map(mesh => mesh.material))) {
+    if (material instanceof PBRMaterial) { material.directIntensity = 2; material.environmentIntensity *= .2; }
+    else if (material instanceof StandardMaterial) material.ambientColor = material.diffuseColor;
+  }
+}
+
+/** A single physics world connects city, meadow, ridgeline and coast. The session owns expeditions. */
 export async function createRegionScene(
   engine: Engine,
   canvas: HTMLCanvasElement,
   spawn: { x: number; y: number; z: number } = REGION_SPAWN,
-  /** World X/Z direction the player faces on arrival; the camera starts behind it. Defaults to south. */
-  facing: { x: number; z: number } = { x: 0, z: -1 },
+  /** World X/Z direction the player faces on arrival; the camera starts behind it. Defaults to north. */
+  facing: { x: number; z: number } = REGION_SPAWN_FACING,
 ): Promise<RegionScene> {
   const scene = new Scene(engine), parts: LevelParts = {};
   try {
     scene.useRightHandedSystem = true;
-    const { sun } = createEnvironment(scene);
-    sun.intensity = 2.5;
-    scene.getLightByName('ambient')!.intensity = .38;
+    const { sun } = createEnvironment(scene, -1);
     scene.enablePhysics(Vector3.Zero(), new HavokPlugin(true, await loadHavok()));
-    const assets = await createTownAssets(scene);
-    const town = createTownScenery(scene, assets, { southExitWidth: 12, backdrop: false, sea: false });
+    const city = createCityWorld(scene, false);
+    const dressing = await createCityDressing(scene);
     const parlorFrontage = await createParlorFrontage(scene);
     const parlor = await createParlorInterior(scene);
     const terrain = createRegionTerrain(scene);
     createWind(scene);
     const scenery = createRegionScenery(scene);
+    const stageHosts = await createStageHosts(scene);
+    const folkModels = await loadFolkModels(scene);
+    const folk = createCityFolk(scene, dressing.homes, folkModels);
+    let playCue: (cue: SoundCue) => void = () => {};
+    const volley = createBeachVolleyball(scene, folkModels, cue => playCue(VOLLEY_SOUNDS[cue]));
     const objectiveMarker = createRegionObjectiveMarker(scene);
     const initial = isRegionPositionSafe(spawn) ? spawn : REGION_SPAWN;
-    const arrival = initial === spawn ? facing : { x: 0, z: -1 }, arrivalYaw = Math.atan2(-arrival.x, -arrival.z);
+    const arrival = initial === spawn ? facing : REGION_SPAWN_FACING, arrivalYaw = Math.atan2(-arrival.x, -arrival.z);
+    let playerY = initial.y;
     const rig = await createCharacterRig(scene, {
       canvas,
-      makeShadows: camera => createShadows(sun, camera, { maxZ: 105, cascades: 3 }),
-      groundHeight: (x, z) => isRegionPositionSafe({ x, y: 1, z }) ? regionHeight(x, z) : inParlor({ x, y: 1.2, z }) ? 0 : null,
+      makeShadows: camera => createShadows(sun, camera, { maxZ: SHADOW_REACH, cascades: 3 }),
+      groundHeight: (x, z) => inParlor({ x, y: PARLOR_ORIGIN.y + 1.2, z }) ? PARLOR_ORIGIN.y : isRegionPositionSafe({ x, y: 1, z }) ? regionHeight(x, z, playerY + 1) : null,
       spawn: new Vector3(initial.x, initial.y, initial.z),
       crystals: createCrystals(scene, []),
       initialYaw: arrivalYaw,
       interact: true,
-      cameraFraming: { distance: 7.5, height: 1.8, initialPitch: -.035 },
+      // Depth precision falls with the near plane: any closer and distant streets flicker. The camera keeps .3 m off walls.
+      cameraFraming: { distance: 7.5, height: 1.8, initialPitch: -.035, nearPlane: .15 },
       descentFollow: false,
     });
     parts.rig = rig;
+    // Measured on the city's paving and walls: free of acne, and legs keep their shadow, which the shared normal bias thins away.
+    rig.shadows.generator.bias = .002; rig.shadows.generator.normalBias = .01;
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
-    const buildings = assets.flatMap(asset => asset.meshes);
-    rig.shadows.cast(...town.casters, ...scenery.casters, ...parlorFrontage.casters, ...parlor.casters, ...buildings);
-    rig.shadows.receive(terrain.ground, ...town.receivers, ...scenery.receivers, ...parlor.receivers, ...buildings);
+    rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters, ...folk.meshes, ...volley.casters); // These move, so they always cast; hidden ones draw nothing.
+    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes], 70);
+    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers, ...volley.receivers);
+    createPigeons(scene, () => rig.player.capsulePosition());
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
-    scene.fogDensity = .0016;
-    const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:['music.town','music.meadow']});
+    applyClearDay(scene, sun);
+    balanceLight(scene, [terrain.ground, ...city.receivers, ...dressing.casters, ...dressing.receivers, ...scenery.receivers]);
+    scene.fogDensity = .0013;
+    const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:['music.town','music.meadow','music.parlor']});
     parts.audio = audio;
-    let musicScene = regionMusicScene(initial.z);
+    playCue = cue => audio.play(cue);
+    let musicZone = regionMusicScene(initial.z), musicScene: 'town' | 'meadow' | 'parlor' = musicZone;
     audio.setMusicScene(musicScene);
-    const cameraSolids = [...town.cameraSolids, ...scenery.cameraSolids, ...parlor.cameraSolids];
-    let disposed = false;
+    let disposed = false, suspended = true, view: ReturnType<typeof createTelescopeView> | null = null;
+    const viewInput = deviceInput.registerGameplay(true, true, false, true);
+    scene.onDisposeObservable.add(() => { view?.dispose(); viewInput.dispose(); });
+    const lookThrough = (telescope: number | null) => {
+      if (disposed || (telescope === null && !view)) return;
+      view?.dispose(); view = telescope === null ? null : createTelescopeView(telescope);
+      if (!view) viewInput.setEnabled(false);
+      rig.holdMovement(!!view); rig.follow.setView(view);
+      if (view) viewInput.setEnabled(!suspended);
+      // The whole city is in view, through a frustum narrow enough to keep its shadows sharp.
+      if (rig.shadows.generator instanceof CascadedShadowGenerator) rig.shadows.generator.shadowMaxZ = view ? TELESCOPE_SHADOW_REACH : SHADOW_REACH;
+    };
+    let volleyListener: ((state: VolleyState) => void) | null = null;
+    const playVolleyball = (onState: ((state: VolleyState) => void) | null) => {
+      if (disposed || (!onState && !volley.playing)) return;
+      volleyListener = onState;
+      if (onState) { lookThrough(null); volley.start(onState); } else volley.stop();
+      // The knight steps aside while two of the townsfolk play: the near one is yours.
+      rig.holdMovement(!!onState); rig.follow.setView(onState ? volley.view : null); rig.player.root.setEnabled(!onState);
+    };
+    // The two last footholds, a second apart: a fall returns to the older one, clear of the edge.
+    const start = new Vector3(initial.x, initial.y, initial.z);
+    let footholds = [start, start], sinceFoothold = 0;
     const teleport = (point: { x: number; y: number; z: number }, facing: { x: number; z: number }) => {
       if (disposed) return;
-      rig.player.teleport(new Vector3(point.x, point.y, point.z));
+      const to = new Vector3(point.x, point.y, point.z);
+      rig.player.teleport(to); playerY = to.y;
+      if (!inParlor(to)) footholds = [to, to];
       rig.player.motion = { ...rig.player.motion, facing: { x: facing.x, y: facing.z } };
       const yaw = Math.atan2(-facing.x, -facing.z);
       rig.player.root.rotation.y = yaw;
       rig.follow.snap(yaw); scene.resetLastAnimationTimeFrame();
     };
-    const reset = () => teleport(REGION_SPAWN, { x: 0, z: -1 });
+    const reset = () => teleport(REGION_SPAWN, REGION_SPAWN_FACING);
     let seconds = 0;
     scene.onBeforeRenderObservable.add(() => {
       const position = rig.player.capsulePosition();
-      if (!isRegionPositionSafe(position) && !inParlor(position)) reset();
-      seconds += Math.min(.05, engine.getDeltaTime() / 1000);
+      const dt = Math.min(.05, engine.getDeltaTime() / 1000);
+      playerY = position.y; seconds += dt; sinceFoothold += dt;
+      if (!inParlor(position)) {
+        if (!isRegionPositionSafe(position)) { rig.player.teleport(footholds[0]); playerY = footholds[0].y; rig.follow.snap(); }
+        else if (sinceFoothold > 1) {
+          const ground = regionHeight(position.x, position.z, position.y);
+          if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
+        }
+      }
+      castNear(volley.playing ? COURT_CENTRE : position, !!view); stageHosts.update(position, dt); folk.update(dt); volley.update(dt);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
-      const nextMusicScene = regionMusicScene(rig.player.root.position.z, musicScene);
+      const indoors = inParlor(position);
+      // The room sits far outside the city, so its own z says nothing about the zone.
+      if (!indoors) musicZone = regionMusicScene(rig.player.root.position.z, musicZone);
+      const nextMusicScene = indoors ? 'parlor' : musicZone;
       if (nextMusicScene !== musicScene) {
         musicScene = nextMusicScene;
         audio.setMusicScene(musicScene);
       }
-      const camera = rig.follow.camera, target = camera.getTarget();
-      camera.position.copyFrom(townCameraPosition(target, camera.position, cameraSolids));
-      camera.setTarget(target);
     });
+    keepCameraClear(scene, rig.follow.camera, () => !view && !volley.playing);
     const region: RegionScene = {
-      scene, player: rig.player, follow: rig.follow, audio, reset, teleport,
-      getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.root.position.z),
-      suspendInput: on => { if (!disposed) rig.suspendInput(on); },
+      scene, player: rig.player, follow: rig.follow, audio, reset, teleport, lookThrough, playVolleyball, restartVolleyball: () => { if (volley.playing && volleyListener) volley.start(volleyListener); },
+      getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
+      suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
-      setWaterRestored: on => { if (!disposed) scenery.setWaterRestored(on); },
       dispose: () => { if (disposed) return; disposed = true; disposeLevel(scene, parts); },
     };
-    exposeDevHandle(scene, 'region', region); exposeDevHandle(scene, 'regionAssets', assets);
+    exposeDevHandle(scene, 'region', region);
     exposeDevHandle(scene, 'shadows', rig.shadows);
     await waitForAudioReadiness(()=>audio.whenReady());
     return region;

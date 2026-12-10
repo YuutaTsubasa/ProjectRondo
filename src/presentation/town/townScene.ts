@@ -29,7 +29,7 @@ export async function createTownScene(engine:Engine,canvas:HTMLCanvasElement):Pr
  const scene=new Scene(engine);const parts:LevelParts={};
  try{
   scene.useRightHandedSystem=true;
-  const {sun}=createEnvironment(scene);
+  const {sun}=createEnvironment(scene,-1);
   // Broad white paving needs a stronger directional/ambient ratio than the grassy hub.
   sun.intensity=3;scene.getLightByName('ambient')!.intensity=.3;
   scene.enablePhysics(Vector3.Zero(),new HavokPlugin(true,await loadHavok()));

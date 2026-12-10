@@ -116,7 +116,7 @@ it('requires confirmation for new game, backs up progress and preserves it until
  await render();button('進入主選單').click();await settle();button('開始遊戲').click();await settle();
  expect(load).not.toHaveBeenCalled();key('Escape');await settle();expect(localStorage.getItem(REGION_SAVE_KEY)).toBe(saved);
  button('開始遊戲').click();await settle();await confirmNew();
- expect(load).toHaveBeenCalledWith('region');expect(localStorage.getItem(REGION_SAVE_KEY+'.backup')).toBe(saved);expect(readRegionSave(localStorage).progress.chapter).toBe('signal');
+ expect(load).toHaveBeenCalledWith('region');expect(localStorage.getItem(REGION_SAVE_KEY+'.backup')).toBe(saved);expect(readRegionSave(localStorage).position.z).toBe(-54);
 });
 it('continues saved progress through LOAD GAME',async()=>{
  const saved=JSON.stringify({version:1,progress:{version:1,chapter:'signal',discoveries:[],completedExpeditions:[]},position:{x:0,y:1.3,z:-35}});

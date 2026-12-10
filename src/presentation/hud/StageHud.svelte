@@ -5,20 +5,23 @@
  import HudIdentity from './HudIdentity.svelte';
  import LocationMarquee from './LocationMarquee.svelte';
  import {projectStagePoint,stageHeading,type StagePoint} from './stageNavigation';
- let {number,title,objective,detail,elapsed,stats,player,facing,target,route,platforms=[],sideView=false,statusLabel,statusValue,statusMax,notice='',onPause}: {
+ let {number,title,objective,detail,elapsed,stats,player,facing,target,route,platforms=[],sideView=false,statusLabel,statusValue,statusMax,notice='',mapScale=1,abilities=[{icon:'sword',key:'J',label:'揮劍 / 空中盾衝'},{icon:'jump',key:'SPACE',label:'跳躍 / 二段跳'}],onPause}: {
   number:string;title:string;objective:string;detail:string;elapsed:number;
   stats:{label:string;value:string;icon:'coin'|'gate'|'guard'|'retry'}[];
   player:StagePoint;facing:StagePoint;target:StagePoint;route:StagePoint[];
   platforms?:{x:number;y:number;width:number;height:number}[];sideView?:boolean;
   statusLabel:string;statusValue:number;statusMax:number;notice?:string;onPause:()=>void;
+  /** Below 1 the radar covers more ground. */
+  mapScale?:number;abilities?:{icon:string;key:string;label:string}[];
  }=$props();
  const uid=$props.id();
  let displayedNotice=$state('');
  $effect(()=>{if(notice)displayedNotice=notice;});
  const clock=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,Math.floor(s)%60].map(v=>String(v).padStart(2,'0')).join(':');
- let marker=$derived(projectStagePoint(target,player,true));
+ const local=(p:StagePoint)=>({x:player.x+(p.x-player.x)*mapScale,y:player.y+(p.y-player.y)*mapScale});
+ let marker=$derived(projectStagePoint(local(target),player,true));
  let distance=$derived(Math.round(Math.hypot(target.x-player.x,target.y-player.y)));
- let path=$derived(route.map(p=>{const q=projectStagePoint(p,player);return `${q.x},${q.y}`;}).join(' '));
+ let path=$derived(route.map(p=>{const q=projectStagePoint(local(p),player);return `${q.x},${q.y}`;}).join(' '));
  let ratio=$derived(Math.max(0,Math.min(100,statusValue/Math.max(1,statusMax)*100)));
  function pauseKey(e:KeyboardEvent){if(e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)onPause();}}
  function messageFade(node:Element){return fade(node,{duration:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:350});}
@@ -31,6 +34,8 @@
  {:else if kind==='retry'}<path d="M4 9a8 8 0 1 1 0 7M4 3v6h6"/>
  {:else if kind==='sword'}<path d="m12 2 7 3v6c0 5-7 10-7 10S5 16 5 11V5Z" opacity=".55"/><path d="M4 3 8 5l10 13M20 3l-4 2L6 18M3 21l4-4m14 4-4-4M3 15l6 5m12-5-6 5"/><path d="m12 7 1.4 3.6L17 12l-3.6 1.4L12 17l-1.4-3.6L7 12l3.6-1.4Z" fill="currentColor" stroke="none"/>
  {:else if kind==='jump'}<circle cx="14" cy="4" r="1.6" fill="currentColor" stroke="none"/><path d="m12 8 3 4 5 1M6 9l5-2 2 4-4 5-4 3m7-6 4 4-1 5" stroke-width="1.8"/><path d="M2 6c-2 7 2 15 11 16M3 3l-1 3 4-1" opacity=".6"/>
+ {:else if kind==='boost'}<path d="m3 5 7 7-7 7M9 5l7 7-7 7M15 5l7 7-7 7" stroke-width="1.8"/>
+ {:else if kind==='slide'}<circle cx="6" cy="9" r="1.8" fill="currentColor" stroke="none"/><path d="m7 13 6 2 8 2M9 13l4 5M2 21h20M15 4h7M17 8h5" stroke-width="1.8"/>
  {:else}<path d="m12 2 10 10-10 10L2 12Zm0 6 4 4-4 4-4-4Z"/>{/if}
  </svg>
 {/snippet}
@@ -86,7 +91,7 @@
    <div class="status-foot" aria-hidden="true"><span class="status-rule"></span></div>
   </div>
  </section>
- <div class="actions" aria-label="關卡操作提示"><div class="ability"><span class="ability-icon">{@render symbol('sword')}</span><kbd><InputHint label="J" gameplay/></kbd><small>揮劍 / 空中盾衝</small></div><div class="ability"><span class="ability-icon">{@render symbol('jump')}</span><kbd><InputHint label="SPACE" gameplay/></kbd><small>跳躍 / 二段跳</small></div></div>
+ <div class="actions" aria-label="關卡操作提示">{#each abilities as a}<div class="ability"><span class="ability-icon">{@render symbol(a.icon)}</span><kbd><InputHint label={a.key} gameplay/></kbd><small>{a.label}</small></div>{/each}</div>
 </div>
 <style>
  .stage-hud{position:fixed;inset:0;pointer-events:none;color:#f1f4fc;font:400 14px/1.5 var(--font-body);text-shadow:0 1px 3px #051225a0;--u:clamp(.72px,.05981cqw,1.15px);--edge:calc(56 * var(--u));background:radial-gradient(ellipse at 0 0,#0b1c354a,transparent 40%);animation:hud-in .4s ease both;font-synthesis:none}

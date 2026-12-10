@@ -9,8 +9,7 @@ export function atlasCaptureBounds():AtlasBounds {
  const cx=(REGION_BOUNDS.minX+REGION_BOUNDS.maxX)/2,cz=(REGION_BOUNDS.minZ+REGION_BOUNDS.maxZ)/2;
  return {minX:cx-side/2,maxX:cx+side/2,minZ:cz-side/2,maxZ:cz+side/2};
 }
-/** North (+Z) is at the top. A right-handed overhead view is mirrored horizontally
- * when exported so east (+X) agrees with the HUD's world-to-map projection. */
+/** North (+Z) is at the top and east (-X) on the right, as on the HUD maps. */
 export function createAtlasCamera(scene:Scene,bounds:AtlasBounds):TargetCamera {
  const cx=(bounds.minX+bounds.maxX)/2,cz=(bounds.minZ+bounds.maxZ)/2;
  const camera=new TargetCamera('atlas-capture',new Vector3(cx,360,cz),scene);

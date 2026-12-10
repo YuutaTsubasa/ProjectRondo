@@ -12,7 +12,7 @@ if size!=(1024,1024) or meta.get('size')!=1024:raise SystemExit('Expected a 1024
 b=meta['bounds']
 if not all(isinstance(b.get(k),(float,int)) and math.isfinite(b[k]) for k in ('minX','maxX','minZ','maxZ')):raise SystemExit('Invalid bounds')
 if b['maxX']<=b['minX'] or abs((b['maxX']-b['minX'])-(b['maxZ']-b['minZ']))>0.001:raise SystemExit('Atlas must have square world pixels')
-if meta.get('orientation')!='north:+Z,east:+X':raise SystemExit('Unexpected orientation')
+if meta.get('orientation')!='north:+Z,east:-X':raise SystemExit('Unexpected orientation')
 root=Path(__file__).resolve().parents[2]
 output=root/'public/maps/white-tide-atlas.png';output.parent.mkdir(exist_ok=True)
 receipt={k:meta[k] for k in ('size','bounds','generatedAt','orientation','source')}

@@ -64,3 +64,12 @@
   font-display: swap;
   src: url('/fonts/rondo-chapter-serif-600.woff2') format('woff2');
 }
+
+/* Noto Serif TC Black for painted signs: only the parlor signs' characters and ASCII. */
+@font-face {
+  font-family: 'Rondo Sign Serif';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('/fonts/rondo-sign-serif-900.woff2') format('woff2');
+}
