@@ -24,8 +24,9 @@ invisible side walls as the original has end walls; `beachAi.ts` ports its compu
 court at (-66, -150), long axis north–south, near side south; the meadow scatter keeps off it. Behind the near baseline
 the prompt `打排球 · 潮音沙灘` starts a match to 11 (`RegionSession` → `RegionWorld` → `regionScene.playVolleyball`):
 the knight is hidden, the camera is a `CameraView` behind the baseline, `VolleyballOverlay.svelte` shows the score and
-keys (WASD, Space jump, J hit; Esc leaves, Enter replays). Not done: gamepad and touch buttons for jump and hit (the
-stick moves), character choice, difficulty choice (normal), sounds of its own (stage and jump cues stand in).
+keys (WASD, Space jump, J hit; Esc leaves, Enter replays). On a pad the hub's `volley` mode makes A jump, X/B hit,
+Start leave; on touch `TouchControls` shows 擊球 and 跳 and a 離開 button. Not done:
+character choice, difficulty choice (normal), sounds of its own (stage and jump cues stand in).
 
 ## Stage dressing (2026-12-09)
 
