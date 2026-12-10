@@ -40,6 +40,7 @@ import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongP
 import { createRegionTerrain } from './regionTerrain';
 import { createContinentTerrain } from './continentTerrain';
 import { createContinentTowns } from './continentTowns';
+import { onContinent } from '../../domain/continent/continent';
 import { createContinentSignposts } from './continentSignposts';
 import { createRegionScenery } from './regionScenery';
 import { createStageHosts } from './stageHost';
@@ -160,7 +161,7 @@ export async function createRegionScene(
     const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:['music.town','music.meadow','music.parlor']});
     parts.audio = audio;
     playCue = cue => audio.play(cue);
-    let musicZone = regionMusicScene(initial.z), musicScene: 'town' | 'meadow' | 'parlor' = musicZone;
+    let musicZone = onContinent(initial.x, initial.z) ? 'meadow' as const : regionMusicScene(initial.z), musicScene: 'town' | 'meadow' | 'parlor' = musicZone;
     audio.setMusicScene(musicScene);
     let disposed = false, suspended = true, view: ReturnType<typeof createTelescopeView> | null = null;
     const viewInput = deviceInput.registerGameplay(true, true, false, true);
@@ -236,7 +237,7 @@ export async function createRegionScene(
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       const indoors = inParlor(position);
       // The room sits far outside the city, so its own z says nothing about the zone.
-      if (!indoors) musicZone = regionMusicScene(rig.player.root.position.z, musicZone);
+      if (!indoors) musicZone = onContinent(rig.player.root.position.x, rig.player.root.position.z) ? 'meadow' : regionMusicScene(rig.player.root.position.z, musicZone); // the wilds beyond take the meadow's music until they have their own
       const nextMusicScene = indoors ? 'parlor' : musicZone;
       if (nextMusicScene !== musicScene) {
         musicScene = nextMusicScene;
