@@ -43,7 +43,7 @@
     <rect class="hit" x="-12" y="-14" width={labelled.has(place.id)?85:24} height="28"/>
     <path class="label-bg" d="M3-7H69L74 0 69 7H3Z"/>
     <path class="halo" d="M0-12 12 0 0 12-12 0Z"/><path class="shell" d="M0-8 8 0 0 8-8 0Z"/>
-    {#if place.kind==='expedition'}<path class="glyph" d="M-3 3v-4q3-5 6 0v4M-5 3H5"/>{:else if place.kind==='vista'}<path class="glyph" d="m-4 3 3-6 3 4 2-3 2 5Z"/>{:else}<path class="glyph" d="M-3-4.5H3V4.5H-3ZM0-2.5v5"/>{/if}
+    {#if place.kind==='expedition'}<path class="glyph" d="M-3 3v-4q3-5 6 0v4M-5 3H5"/>{:else if place.kind==='vista'}<path class="glyph" d="m-4 3 3-6 3 4 2-3 2 5Z"/>{:else if place.kind==='post'}<path class="glyph" d="M-4.5-3H4.5V3.5H-4.5ZM-4.5-3 0 .5 4.5-3"/>{:else}<path class="glyph" d="M-3-4.5H3V4.5H-3ZM0-2.5v5"/>{/if}
     <text x="14" y="2.7">{place.name}</text>
     {#if objectiveId===place.id}<path class="quest" d="m-3-17 3 3 3-3"/>{/if}
    </g>
