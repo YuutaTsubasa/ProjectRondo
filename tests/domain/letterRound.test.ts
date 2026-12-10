@@ -11,7 +11,7 @@ import {
 
 /** Front steps of real city houses, as `createCityDressing` reports them, plus two that no letter can reach. */
 const HOMES: readonly Home[] = [
-  { x: 7.6, z: -31.49 }, { x: 7.2, z: -26.29 }, { x: 6.4, z: -15.89 }, { x: 31.2, z: -21 }, { x: -34.2, z: -21.4 }, { x: -22.5, z: -7.8 },
+  { x: 1.31, z: 22.33 }, { x: 7.2, z: -26.29 }, { x: 6.4, z: -15.89 }, { x: 31.2, z: -21 }, { x: -34.2, z: -21.4 }, { x: -22.5, z: -7.8 },
   { x: -13.49, z: 2.41 }, { x: 3.31, z: 8.33 }, { x: 24.81, z: 27.2 }, { x: -38.17, z: 96.22 }, { x: -29.78, z: 77.56 }, { x: -16.28, z: 101.03 },
   { x: 4.5, z: 102.8 }, { x: 12.56, z: 128.38 }, { x: -0.56, z: 144.8 }, { x: -47.87, z: 199.2 }, { x: -7.71, z: 215.78 }, { x: 103.8, z: 103.52 },
   { x: 59.2, z: 127 }, { x: -134, z: 48 },
@@ -22,9 +22,11 @@ const town = { homes: HOMES, grid };
 const AVOID = [POST_OFFICE, PARLOR_ENTRANCE];
 
 describe('the post office', () => {
-  it('serves at the shop door on South Street, on the walk grid at street level', () => {
+  it('serves at the shop door at the top of South Street, on the walk grid at street level', () => {
     expect(Math.abs(regionHeight(POST_OFFICE.x, POST_OFFICE.z) - POST_OFFICE.y)).toBeLessThan(.05);
-    expect(grid.nearest(POST_OFFICE.x, POST_OFFICE.z, 1.6)).not.toBeNull();
+    const step = grid.nearest(POST_OFFICE.x, POST_OFFICE.z, 1.6)!;
+    // Joined to the rest of the city, not a pocket beside a stair: the gate, the harbour, the upper town.
+    for (const [x, z] of [[0, -50], [-41, 80], [76, 110]]) expect(grid.path(step, grid.nearest(x, z, 5)!)).not.toBeNull();
     expect(nearPostCounter({ x: POST_OFFICE.x - 1.5, y: POST_OFFICE.y + 1.2, z: POST_OFFICE.z })).toBe(true);
     expect(nearPostCounter({ x: POST_OFFICE.x - 3, y: POST_OFFICE.y + 1.2, z: POST_OFFICE.z })).toBe(false);
     expect(nearPostCounter({ x: POST_OFFICE.x, y: POST_OFFICE.y + 6, z: POST_OFFICE.z })).toBe(false);

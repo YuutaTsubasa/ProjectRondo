@@ -26,7 +26,6 @@ export interface LetterTown {
 /** An order to visit the addresses in (indices into the round's addresses), and its walking length in metres. */
 export interface Route { readonly order: readonly number[]; readonly length: number }
 export type LetterGrade = 'S' | 'A' | 'B' | 'C';
-export const LETTER_GRADES: readonly LetterGrade[] = ['S', 'A', 'B', 'C'];
 
 export interface LetterRound {
   readonly addresses: readonly Address[];
