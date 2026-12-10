@@ -206,3 +206,40 @@ it('fishes off the end of the jetty, logs each catch, and Escape puts the rod aw
  key('e');await settle();button('fixture hidden').click();await settle();
  expect(world().getAttribute('data-fishing')).toBe('false');expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();
 });
+
+it('takes a letter round from the post office counter, guides door to door and pays on the last letter',async()=>{
+ const {POST_SAVE_KEY}=await import('../../src/app/postSave');
+ await start();await move('post');expect(button('送信 · 白石郵政')).toBeTruthy();
+ const world=()=>document.querySelector('[data-world-paused]')!,letters=()=>JSON.parse(world().getAttribute('data-letters')!);
+ key('e');await settle();expect(document.querySelector('[role=dialog][aria-label="白石郵政櫃台"]')).not.toBeNull();expect(document.body.textContent).toContain('3 封信');
+ button('開始送信').click();await settle();
+ expect(world().getAttribute('data-world-paused')).toBe('false');expect(letters()).toHaveLength(3);
+ // The HUD stays up while walking the round, with its own overlay and guidance to a letter.
+ expect(document.querySelector('.hud')).not.toBeNull();expect(document.querySelector('.hud')!.closest('[hidden]')).toBeNull();
+ expect(document.querySelector('[aria-label="送信進度"]')).not.toBeNull();expect(document.querySelector('[aria-label="剩餘信件 3 封，共 3 封"]')).not.toBeNull();
+ expect(document.querySelector('.mission h1')?.textContent).toMatch(/^前往.+ \d+ 號$/);
+ for(const left of [2,1]){
+  await move('next letter');const deliver=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')?.startsWith('投遞信件 · '));expect(deliver).toBeTruthy();
+  key('e');await settle();expect(letters()).toHaveLength(left);expect(document.body.textContent).toContain(`還有 ${left} 封`);
+ }
+ await move('next letter');key('e');await settle();
+ expect(letters()).toEqual([]);expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();
+ const card=document.querySelector('[role=dialog][aria-labelledby]')!;expect(card.textContent).toContain('送信完成');expect(card.textContent).toContain('最短路線');expect(card.textContent).toMatch(/郵資\+\d+/);
+ expect(world().getAttribute('data-world-paused')).toBe('true');
+ const book=JSON.parse(localStorage.getItem(POST_SAVE_KEY)!);expect(book.rounds).toBe(1);expect(book.pay).toBeGreaterThan(0);
+ button('收下郵資').click();await settle();expect(document.body.textContent).not.toContain('送信完成');expect(world().getAttribute('data-world-paused')).toBe('false');
+ await move('post');key('e');await settle();expect(document.body.textContent).toContain('已送 1 輪');
+});
+
+it('returns the letters on Escape or a pause, paying nothing',async()=>{
+ const {POST_SAVE_KEY}=await import('../../src/app/postSave');
+ await start();
+ const world=()=>document.querySelector('[data-world-paused]')!,letters=()=>JSON.parse(world().getAttribute('data-letters')!);
+ const begin=async()=>{await move('post');key('e');await settle();button('開始送信').click();await settle();expect(letters()).toHaveLength(3);};
+ await begin();await move('next letter');key('e');await settle();expect(letters()).toHaveLength(2);
+ key('Escape');await settle();
+ expect(letters()).toEqual([]);expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();expect(document.body.textContent).toContain('信件已退回郵局');
+ expect(document.querySelector('[aria-label="暫停選單"]')).toBeNull();expect(localStorage.getItem(POST_SAVE_KEY)).toBeNull();
+ await begin();button('fixture hidden').click();await settle();
+ expect(letters()).toEqual([]);expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();
+});

@@ -15,7 +15,7 @@ import { CAPSULE_HALF } from '../babylon/capsule';
 import { createCharacterRig } from '../babylon/characterRig';
 import { driveKnightAnimation, loadKnight } from '../babylon/knight';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { Player } from '../babylon/playerController';
+import { MAX_DT as PLAYER_MAX_DT, type Player } from '../babylon/playerController';
 import type { FollowCamera } from '../babylon/followCamera';
 import { createCrystals } from '../babylon/crystals';
 import { createEnvironment } from '../babylon/environment';
@@ -35,6 +35,8 @@ import { createPigeons } from '../city/cityPigeons';
 import { createNearCasters } from '../babylon/nearCasters';
 import { applyClearDay } from '../babylon/clearDay';
 import { createParlorFrontage } from '../town/parlorFrontage';
+import { createPostFrontage } from '../town/postFrontage';
+import { createLetterMarkers } from './letterMarkers';
 import { createParlorInterior } from '../parlor/parlorInterior';
 import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongParlor';
 import { createRegionTerrain } from './regionTerrain';
@@ -44,7 +46,9 @@ import { onContinent } from '../../domain/continent/continent';
 import { createContinentSignposts } from './continentSignposts';
 import { createRegionScenery } from './regionScenery';
 import { createStageHosts } from './stageHost';
-import { createCityFolk } from '../city/cityFolk';
+import { createCityFolk, createCityWalkGrid } from '../city/cityFolk';
+import type { Home } from '../../domain/city/townsfolk';
+import type { WalkGrid } from '../../domain/city/cityWalks';
 import { loadFolkModels } from '../city/folkFigure';
 import { createBeachVolleyball, type VolleyCue, type VolleyState } from './beachVolleyball';
 import { BEACH_COURT, COURT_FLOOR } from '../../domain/volleyball/beachCourt';
@@ -68,6 +72,9 @@ export interface RegionScene {
   readonly player: Player;
   readonly follow: FollowCamera;
   readonly audio: HubAudio;
+  /** The houses' front steps, and the walk grid the townsfolk use: the letter round picks and times its houses from these. */
+  readonly homes: readonly Home[];
+  readonly walkGrid: WalkGrid;
   suspendInput(on: boolean): void;
   reset(): void;
   /** Moves the player within this world (for example through the parlor door) and snaps the camera behind them. */
@@ -84,6 +91,13 @@ export interface RegionScene {
   /** Draws the whole continent at once, for baking the map from above. */
   revealContinent(): void;
   setObjective(id: string | null): void;
+  /**
+   * Seconds of play so far: frame time clamped as the knight's own step is, so a slow machine's clock runs no
+   * faster than its knight. Stops while paused. The letter round is timed with it.
+   */
+  playTime(): number;
+  /** Marks the doors still waiting for a letter; an empty list clears them. */
+  showLetters(doors: readonly { readonly x: number; readonly y: number; readonly z: number }[]): void;
   dispose(): void;
 }
 
@@ -117,17 +131,18 @@ export async function createRegionScene(
     const city = createCityWorld(scene, false);
     const dressing = await createCityDressing(scene);
     const parlorFrontage = await createParlorFrontage(scene);
+    const postFrontage = await createPostFrontage(scene);
     const parlor = await createParlorInterior(scene);
     const terrain = createRegionTerrain(scene);
     createWind(scene);
     const scenery = createRegionScenery(scene);
     const stageHosts = await createStageHosts(scene);
     const folkModels = await loadFolkModels(scene);
-    const folk = createCityFolk(scene, dressing.homes, folkModels);
+    const walkGrid = createCityWalkGrid(), folk = createCityFolk(scene, dressing.homes, folkModels, walkGrid);
     let playCue: (cue: SoundCue) => void = () => {};
     const volley = createBeachVolleyball(scene, folkModels, cue => playCue(VOLLEY_SOUNDS[cue]));
     const fishing = createCoveFishing(scene, cue => playCue(FISHING_SOUNDS[cue]));
-    const objectiveMarker = createRegionObjectiveMarker(scene);
+    const objectiveMarker = createRegionObjectiveMarker(scene), letterMarkers = createLetterMarkers(scene);
     const initial = isRegionPositionSafe(spawn) ? spawn : REGION_SPAWN;
     const arrival = initial === spawn ? facing : REGION_SPAWN_FACING, arrivalYaw = Math.atan2(-arrival.x, -arrival.z);
     let playerY = initial.y;
@@ -151,7 +166,7 @@ export async function createRegionScene(
     rig.shadows.generator.bias = .002; rig.shadows.generator.normalBias = .01;
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
-    rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters, ...folk.meshes, ...volley.casters, ...fishing.casters); // These move, so they always cast; hidden ones draw nothing.
+    rig.shadows.cast(...parlorFrontage.casters, ...postFrontage.casters, ...parlor.casters, ...folk.meshes, ...volley.casters, ...fishing.casters); // These move, so they always cast; hidden ones draw nothing.
     const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes], 70);
     rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers, ...volley.receivers, ...fishing.receivers);
     createPigeons(scene, () => rig.player.capsulePosition());
@@ -223,11 +238,12 @@ export async function createRegionScene(
       rig.follow.snap(yaw); scene.resetLastAnimationTimeFrame();
     };
     const reset = () => teleport(REGION_SPAWN, REGION_SPAWN_FACING);
-    let seconds = 0;
+    let seconds = 0, playSeconds = 0;
     scene.onBeforeRenderObservable.add(() => {
       const position = rig.player.capsulePosition();
       const dt = Math.min(.05, engine.getDeltaTime() / 1000);
       playerY = position.y; seconds += dt; sinceFoothold += dt;
+      playSeconds += Math.min(engine.getDeltaTime() / 1000, PLAYER_MAX_DT);
       if (!inParlor(position)) {
         if (!isRegionPositionSafe(position)) { rig.player.teleport(footholds[0]); playerY = footholds[0].y; rig.follow.snap(); }
         else if (sinceFoothold > 1) {
@@ -248,11 +264,13 @@ export async function createRegionScene(
     });
     keepCameraClear(scene, rig.follow.camera, () => !view && !volley.playing && !fishing.playing);
     const region: RegionScene = {
-      scene, player: rig.player, follow: rig.follow, audio, reset, teleport, lookThrough, playVolleyball, restartVolleyball: () => { if (volley.playing && volleyListener) volley.start(volleyListener); }, fish,
+      scene, player: rig.player, follow: rig.follow, audio, homes: dressing.homes, walkGrid, reset, teleport, lookThrough, playVolleyball, restartVolleyball: () => { if (volley.playing && volleyListener) volley.start(volleyListener); }, fish,
       revealContinent: () => continent.revealAll(),
       getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
       suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); fishing.suspend(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
+      playTime: () => playSeconds,
+      showLetters: doors => { if (!disposed) letterMarkers.show(doors); },
       dispose: () => { if (disposed) return; disposed = true; disposeLevel(scene, parts); },
     };
     exposeDevHandle(scene, 'region', region);

@@ -7,7 +7,7 @@ vi.mock('../../src/presentation/region/regionScene',()=>({createRegionScene:fake
 vi.mock('@babylonjs/core/Engines/engine',()=>({Engine:class{runRenderLoop(fn:()=>void){fake.frame=fn;}getDeltaTime(){return 16;}resize(){fake.resize();}dispose(){fake.dispose();}}}));
 let app:ReturnType<typeof mount>|undefined;
 const settle=async()=>{flushSync();await new Promise(r=>setTimeout(r,0));flushSync();};
-const level=()=>({scene:{whenReadyAsync:vi.fn().mockResolvedValue(undefined),render:vi.fn(),resetLastAnimationTimeFrame:vi.fn()},player:{capsulePosition:()=>({x:0,y:1.3,z:-35})},audio:{play:vi.fn(),setMusicScene:vi.fn()},getLocationLabel:()=> '白色王城',setObjective:vi.fn(),suspendInput:vi.fn(),reset:vi.fn(),dispose:vi.fn()});
+const level=()=>({scene:{whenReadyAsync:vi.fn().mockResolvedValue(undefined),render:vi.fn(),resetLastAnimationTimeFrame:vi.fn()},player:{capsulePosition:()=>({x:0,y:1.3,z:-35})},audio:{play:vi.fn(),setMusicScene:vi.fn()},getLocationLabel:()=> '白色王城',setObjective:vi.fn(),showLetters:vi.fn(),suspendInput:vi.fn(),reset:vi.fn(),dispose:vi.fn()});
 afterEach(async()=>{if(app)await unmount(app);app=undefined;document.body.innerHTML='';vi.clearAllMocks();vi.restoreAllMocks();vi.useRealTimers();});
 it('loads suspended for dialogue and skips stale frame after resuming',async()=>{
  const scene=level(),ready=vi.fn();fake.build.mockResolvedValue(scene);
@@ -98,6 +98,16 @@ it('places the selected mission marker before the initial paused backdrop is dra
  scene.setObjective.mockImplementation(()=>order.push('target'));scene.scene.render.mockImplementation(()=>order.push('render'));
  app=mount(RegionWorld,{target:document.body,props:{paused:true,targetId:'palace',onReady:vi.fn(),onFailure:vi.fn(),onPosition:vi.fn(),onPause:vi.fn()}});
  await settle();expect(scene.setObjective).toHaveBeenCalledWith('palace');expect(order.indexOf('target')).toBeLessThan(order.indexOf('render'));
+});
+it('marks the letter doors it is given and lends the round its houses, walk grid and play clock',async()=>{
+ const homes=[{x:3,z:4}],walkGrid={},scene={...level(),homes,walkGrid,playTime:vi.fn().mockReturnValue(12.5)};fake.build.mockResolvedValue(scene);
+ let letters=[{x:3,y:6,z:4}];
+ const component=mount(RegionWorld,{target:document.body,props:{paused:false,get letters(){return letters;},onReady:vi.fn(),onFailure:vi.fn(),onPosition:vi.fn(),onPause:vi.fn()}});app=component;await settle();
+ expect(scene.showLetters).toHaveBeenLastCalledWith([{x:3,y:6,z:4}]);
+ const world=component as unknown as {letterTown:()=>unknown;playTime:()=>number};
+ expect(world.letterTown()).toEqual({homes,grid:walkGrid});expect(world.playTime()).toBe(12.5);
+ letters=[];await unmount(component);app=mount(RegionWorld,{target:document.body,props:{paused:false,letters,onReady:vi.fn(),onFailure:vi.fn(),onPosition:vi.fn(),onPause:vi.fn()}});await settle();
+ expect(scene.showLetters).toHaveBeenLastCalledWith([]);
 });
 it('teleports within the built world and discards the stale frame',async()=>{
  const scene={...level(),teleport:vi.fn()};fake.build.mockResolvedValue(scene);

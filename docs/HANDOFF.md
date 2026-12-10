@@ -1,7 +1,27 @@
 # ProjectRondo — Developer Handoff
 
-Last updated: 2026-12-10. Purpose: everything the next machine / developer / Claude session needs to
+Last updated: 2026-12-11. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
+
+## 白石郵政 letter round (2026-12-11)
+
+**Post office.** 白石郵政 keeps the corner shop at the top of South Street, west side, just below Tower Square:
+`POST_OFFICE` (1.31, 6, 22.33) in `domain/post/postOffice.ts`, facing `POST_FRONT` (east). `presentation/town/
+postFrontage.ts` hangs the signboard, a red pillar box and a counter desk on that shop; the sign font subset now
+includes 郵政. It is a map place (`'post'` in `regionLayout.ts`, trackable; minimap, atlas and map list know it).
+
+**Round.** `送信 · 白石郵政` at the counter offers a round (`domain/post/letterRound.ts`, pure, seeded): 3 letters
+for the first round, one more per round up to 5, to spread reachable doors of the 179 homes on the walk grid
+(`createCityWalkGrid`, shared with the folk). Par = the shortest open route over the walk grid (all orders tried)
+at run speed 8 m/s plus 1.5 s per stop. Grade by time ÷ par: S ≤ 1.1, A ≤ 1.3, B ≤ 1.6, else C. Doors get a beam,
+halo and envelope (`presentation/region/letterMarkers.ts`); the HUD, compass and minimap guide to the nearest
+letter; `投遞信件` delivers. The clock is the scene's `playTime()` (frame time clamped like the knight's step, stops
+while paused). Escape or pause returns the letters. The result card shows time, par, grade, postage and your
+order against the shortest.
+
+**Postage** is only recorded: `rondo.post.v1` (`app/postSave.ts`: rounds, total pay, grade counts, best ratio).
+There is no wallet yet; when one exists it should absorb this total once and then credit rounds directly.
+Par is uncalibrated against real play (only scripted runs that teleport, which get S trivially).
 
 ## Outdoor stages, fishing, the knight at the net (2026-12-10)
 

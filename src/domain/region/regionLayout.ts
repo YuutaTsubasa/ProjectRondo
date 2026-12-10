@@ -3,17 +3,18 @@ import { CITY_BOUNDS, CITY_MARKERS, cityLocation, citySurfaceHeight, cityTerrain
 import { FIELD_EDGE_Z, MEADOW_BOUNDS, MEADOW_SITES, meadowHeight } from './meadow';
 import { JETTY_DECK_Y, onJetty } from '../fishing/jetty';
 import { continentHeight, continentLocation, onContinent } from '../continent/continent';
+import { POST_OFFICE, POST_OFFICE_NAME } from '../post/postOffice';
 
 /** The city's southern edge: north of it is the city, south of it is the meadow. */
 export const REGION_TOWN_EDGE_Z = FIELD_EDGE_Z;
 
-export type RegionPlaceId = 'signal' | 'course' | 'palace' | 'homecoming' | 'ridge' | 'cove' | 'watch' | 'parlor' | ExtraStageId;
+export type RegionPlaceId = 'signal' | 'course' | 'palace' | 'homecoming' | 'ridge' | 'cove' | 'watch' | 'parlor' | 'post' | ExtraStageId;
 export interface RegionPlace {
   readonly id: RegionPlaceId;
   readonly name: string;
   readonly x: number;
   readonly z: number;
-  readonly kind: 'expedition' | 'vista' | 'parlor';
+  readonly kind: 'expedition' | 'vista' | 'parlor' | 'post';
   readonly description: string;
 }
 export const REGION_BOUNDS = { minX: CITY_BOUNDS.minX, maxX: CITY_BOUNDS.maxX, minZ: MEADOW_BOUNDS.minZ, maxZ: CITY_BOUNDS.maxZ } as const;
@@ -69,10 +70,12 @@ export const REGION_INTERACTION_PLACES: readonly RegionPlace[] = REGION_PLACES.m
 });
 /** The parlor is entered by its door, so it has no beacon and counts for no record: it is only on the maps. */
 const PARLOR_PLACE: RegionPlace = { ...CITY_MARKERS.filter(m => m.id === 'parlor').map(({ name, x, z }) => ({ name, x, z }))[0], id: 'parlor', kind: 'parlor', description: '南門街上的台灣麻將館。想歇腳或打一圈，推門進去就好。' };
+/** Like the parlor, the post office is served at its door and is only on the maps. */
+const POST_PLACE: RegionPlace = { id: 'post', name: POST_OFFICE_NAME, x: POST_OFFICE.x, z: POST_OFFICE.z, kind: 'post', description: '南門街坡頂的轉角郵局，再往前就是白塔廣場。在櫃台領信，送到城裡的人家，送得越順郵資越多。' };
 /** What the maps show and can track. */
-export const REGION_MAP_PLACES: readonly RegionPlace[] = [...REGION_PLACES, PARLOR_PLACE];
+export const REGION_MAP_PLACES: readonly RegionPlace[] = [...REGION_PLACES, PARLOR_PLACE, POST_PLACE];
 /** Where guidance to a tracked place leads. */
-export const REGION_TARGETS: readonly RegionPlace[] = [...REGION_INTERACTION_PLACES, PARLOR_PLACE];
+export const REGION_TARGETS: readonly RegionPlace[] = [...REGION_INTERACTION_PLACES, PARLOR_PLACE, POST_PLACE];
 /** Every branch connects to the main southern road. */
 export const REGION_TRAILS: readonly (readonly (readonly [number, number])[])[] = [
   [[0, REGION_TOWN_EDGE_Z], [0, -82], [0, -118], [18, -145], [64, -170], [62, -208], [50, -250]],
