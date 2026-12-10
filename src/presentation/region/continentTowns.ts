@@ -45,16 +45,16 @@ export function createContinentTowns(scene: Scene): { readonly meshes: readonly 
         return;
       }
       if (id === 'ice-town' && !post) {
-        const dome = CreateSphere('dome', { diameter: 7.5, segments: 10, slice: .5 }, scene); at(dome, lot, 0); add(dome, '#f1f6fb'); solid(dome, PhysicsShapeType.SPHERE);
+        const dome = CreateSphere('dome', { diameter: 7.5, segments: 10, slice: .5 }, scene); at(dome, lot, 0); add(dome, '#dfe9f2'); solid(dome, PhysicsShapeType.SPHERE);
         const door = CreateBox('door', { width: 2, height: 2.4, depth: 2.4 }, scene); at(door, lot, 1.2); door.locallyTranslate(new Vector3(0, 0, 3.4)); add(door, '#dbe8f3');
         return;
       }
       // Boxy houses: timber in the hot spring town, mud brick at the oasis, and every post office.
       const width = post ? 8 : 7, depth = post ? 6.5 : 6, wall = post ? 5 : 4.5;
-      const walls = { 'hot-spring': '#9a6a45', oasis: '#e2c79a', 'fairy-village': '#efe3c4', 'ice-town': '#e9eef3' }[id];
+      const walls = { 'hot-spring': '#9a6a45', oasis: '#d6a266', 'fairy-village': '#efe3c4', 'ice-town': '#e9eef3' }[id];
       const house = CreateBox('house', { width, height: wall, depth }, scene); at(house, lot, wall / 2); add(house, post ? '#f2ece0' : walls); solid(house, PhysicsShapeType.BOX);
       if (id === 'oasis' && !post) {
-        const parapet = CreateBox('parapet', { width: width + .4, height: .5, depth: depth + .4 }, scene); at(parapet, lot, wall + .25); add(parapet, '#d4b585');
+        const parapet = CreateBox('parapet', { width: width + .4, height: .5, depth: depth + .4 }, scene); at(parapet, lot, wall + .25); add(parapet, '#c48f55');
       } else {
         const roof = CreateBox('roof', { width: width / Math.SQRT2 + .3, height: width / Math.SQRT2 + .3, depth: depth + .6 }, scene);
         at(roof, lot, wall); roof.rotation.z = Math.PI / 4; add(roof, post ? '#c0392b' : id === 'hot-spring' ? '#4b3a32' : '#6b7d8f');
@@ -94,7 +94,7 @@ export function createContinentTowns(scene: Scene): { readonly meshes: readonly 
             leaf.position.set(px + Math.sin(k * 1.26) * 1.3, y + 7, pz + Math.cos(k * 1.26) * 1.3); add(leaf, '#4c8a3a');
           }
         }
-        const palace = CreateBox('palace', { width: 26, height: 10, depth: 16 }, scene); palace.position.set(t.x, y + 5, t.z + t.radius * .35 + 14); add(palace, '#ead6ad'); solid(palace, PhysicsShapeType.BOX);
+        const palace = CreateBox('palace', { width: 26, height: 10, depth: 16 }, scene); palace.position.set(t.x, y + 5, t.z + t.radius * .35 + 14); add(palace, '#e0bf86'); solid(palace, PhysicsShapeType.BOX);
         const dome = CreateSphere('palace-dome', { diameter: 13, segments: 12, slice: .5 }, scene); dome.position.set(t.x, y + 10, t.z + t.radius * .35 + 14); add(dome, '#e9b949', .1);
       } else {
         // A tower of blue ice in the square.

@@ -3,6 +3,8 @@ import {
   CONTINENT_BOUNDS, CONTINENT_ROADS, LANDS, TOWNS, continentHeight, continentLocation, inCore, landAt, nearestRoad, onContinent, townGround,
 } from '../../src/domain/continent/continent';
 import { TOWN_POST_OFFICES, townLots } from '../../src/domain/continent/towns';
+import { SIGNPOSTS } from '../../src/domain/continent/signposts';
+import { regionPathDistance } from '../../src/domain/region/regionLayout';
 import { MEADOW_PASSES, meadowHeight } from '../../src/domain/region/meadow';
 import { isRegionPositionSafe, regionHeight, regionLocation } from '../../src/domain/region/regionLayout';
 import { cityTerrainHeight } from '../../src/domain/city/cityPlan';
@@ -84,5 +86,16 @@ describe('the continent beyond the meadow', () => {
     expect(isRegionPositionSafe(ground(300, -300))).toBe(true);
     expect(isRegionPositionSafe(ground(CONTINENT_BOUNDS.maxX + 50, 0))).toBe(false);
     expect(isRegionPositionSafe(ground(0, CONTINENT_BOUNDS.minZ - 50))).toBe(false);
+  });
+
+  it('stands a signpost beside the road wherever the roads part, never on it', () => {
+    for (const post of SIGNPOSTS) {
+      const road = Math.min(nearestRoad(post.x, post.z).distance, regionPathDistance(post.x, post.z));
+      expect(road, `${post.x},${post.z}`).toBeGreaterThan(3.5);
+      expect(road, `${post.x},${post.z}`).toBeLessThan(12);
+      expect(post.boards.length).toBeGreaterThan(0);
+      for (const town of TOWNS) for (const lot of townLots(town)) expect(Math.hypot(lot.x - post.x, lot.z - post.z), `${post.x},${post.z} by a house`).toBeGreaterThan(6);
+      for (const board of post.boards) expect(board.toward.every(Number.isFinite)).toBe(true);
+    }
   });
 });

@@ -40,6 +40,7 @@ import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongP
 import { createRegionTerrain } from './regionTerrain';
 import { createContinentTerrain } from './continentTerrain';
 import { createContinentTowns } from './continentTowns';
+import { createContinentSignposts } from './continentSignposts';
 import { createRegionScenery } from './regionScenery';
 import { createStageHosts } from './stageHost';
 import { createCityFolk } from '../city/cityFolk';
@@ -129,6 +130,7 @@ export async function createRegionScene(
     let playerY = initial.y;
     const continent = createContinentTerrain(scene, initial);
     createContinentTowns(scene);
+    createContinentSignposts(scene);
     const rig = await createCharacterRig(scene, {
       canvas,
       makeShadows: camera => createShadows(sun, camera, { maxZ: SHADOW_REACH, cascades: 3 }),

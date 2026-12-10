@@ -117,9 +117,9 @@ function wildHeight(x: number, z: number, roadDistance: number): number {
   const sorted = LANDS.map(land => Math.hypot(x - land.x, z - land.z)).sort((a, b) => a - b);
   const town = Math.min(...TOWNS.map(t => Math.hypot(x - t.x, z - t.z) - t.radius));
   y += 32 * Math.exp(-(((sorted[1] - sorted[0]) / 46) ** 2)) * smooth((roadDistance - 10) / 45) * smooth((town - 20) / 60);
-  // Mountains wall the continent in.
+  // Mountains wall the continent in: a crest some way inside the edge, falling away beyond it into the sea.
   const b = CONTINENT_BOUNDS, inside = Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z);
-  y += 85 * smooth((110 - inside) / 110);
+  y += inside > 75 ? 85 * smooth((150 - inside) / 75) : 85 * smooth(inside / 45) - 22 * (1 - smooth(inside / 30));
   // Towns stand on level ground at the height the land had at their middle.
   for (const t of TOWNS) {
     const d = Math.hypot(x - t.x, z - t.z);

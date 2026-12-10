@@ -29,6 +29,7 @@ vi.mock('../../src/presentation/region/coveFishing', () => ({ createCoveFishing:
 vi.mock('../../src/presentation/babylon/wind', () => ({ createWind: vi.fn() }));
 vi.mock('../../src/presentation/region/continentTerrain', () => ({ createContinentTerrain: () => ({ chunkCount: 0, update() {} }) }));
 vi.mock('../../src/presentation/region/continentTowns', () => ({ createContinentTowns: () => ({ meshes: [] }) }));
+vi.mock('../../src/presentation/region/continentSignposts', () => ({ createContinentSignposts: vi.fn() }));
 vi.mock('../../src/presentation/parlor/parlorInterior', () => ({ createParlorInterior: async () => ({ casters: [], receivers: [], cameraSolids: [], update: vi.fn() }) }));
 vi.mock('../../src/presentation/babylon/clouds', () => ({ createClouds: vi.fn() }));
 vi.mock('../../src/presentation/babylon/postProcessing', () => ({ createAtmosphere: vi.fn() }));

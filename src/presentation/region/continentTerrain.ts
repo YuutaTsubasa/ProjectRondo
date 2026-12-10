@@ -48,19 +48,20 @@ const PALETTE: Record<LandId, { low: Color3; high: Color3 }> = {
   forest: { low: new Color3(.2, .42, .22), high: new Color3(.34, .56, .26) },
   desert: { low: new Color3(.9, .74, .5), high: new Color3(.98, .88, .64) },
   volcano: { low: new Color3(.3, .26, .24), high: new Color3(.44, .38, .35) },
-  ice: { low: new Color3(.6, .7, .82), high: new Color3(.84, .88, .93) },
+  ice: { low: new Color3(.5, .6, .73), high: new Color3(.74, .8, .87) },
 };
 const ROCK = new Color3(.55, .54, .52), SNOW = new Color3(.96, .97, 1), ROAD = new Color3(.7, .58, .42), PAVING = new Color3(.8, .77, .7);
-const MEADOW_GRASS = new Color3(.42, .69, .28), EMBER = new Color3(.62, .22, .12);
+const MEADOW_GRASS = new Color3(.42, .69, .28), EMBER = new Color3(.62, .22, .12), ASH = new Color3(.24, .21, .2);
 const ramp = (value: number) => Math.max(0, Math.min(1, value));
 
 function groundColor(x: number, z: number, y: number): Color3 {
   const weights = landWeights(x, z), stripe = (Math.sin(x * .07 + Math.sin(z * .05) * 2) + 1) / 2;
   let color = new Color3(0, 0, 0);
   for (const id of Object.keys(weights) as LandId[]) color = color.add(Color3.Lerp(PALETTE[id].low, PALETTE[id].high, stripe).scale(weights[id]));
-  // Bare rock high up, snow on the tops; the crater glows.
-  color = Color3.Lerp(color, ROCK, ramp((y - 45) / 30) * (1 - weights.ice * .7));
-  color = Color3.Lerp(color, SNOW, ramp((y - 95) / 25));
+  // Bare rock high up, snow on the tops except the volcano's warm ash cone; the crater glows.
+  color = Color3.Lerp(color, ROCK, ramp((y - 45) / 30) * (1 - weights.ice * .7) * (1 - weights.volcano));
+  color = Color3.Lerp(color, ASH, ramp((y - 45) / 40) * weights.volcano);
+  color = Color3.Lerp(color, SNOW, ramp((y - 95) / 25) * (1 - weights.volcano));
   const crater = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
   color = Color3.Lerp(color, EMBER, ramp((VOLCANO.crater * 1.3 - crater) / 12));
   // Grass where the land meets the meadow and the city's hills.
@@ -144,7 +145,7 @@ function dress(chunk: Chunk, props: Props): Mesh[] {
     const x = chunk.minX + random() * (chunk.maxX - chunk.minX), z = chunk.minZ + random() * (chunk.maxZ - chunk.minZ);
     if (nearestRoad(x, z).distance < 6 || TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < t.radius + 6)) continue;
     const y = continentHeight(x, z), w = landWeights(x, z), roll = random(), size = .75 + random() * .6;
-    if (y > 75) { if (roll < .025) put(props.snowrock, x, y, z, size * 1.5); continue; }
+    if (y > 75 && w.volcano < .5) { if (roll < .025) put(props.snowrock, x, y, z, size * 1.5); continue; }
     if (w.forest > .55) { if (roll < .7) put(roll < .3 ? props.pine : props.broadleaf, x, y, z, size); else if (roll < .73) put(props.stone, x, y, z, size); }
     else if (w.desert > .55) { if (roll < .025) put(props.cactus, x, y, z, size); else if (roll < .04) put(props.stone, x, y, z, size * 1.4); }
     else if (w.volcano > .55) { if (roll < .07) put(props.basalt, x, y, z, size * 1.6); }
@@ -153,6 +154,8 @@ function dress(chunk: Chunk, props: Props): Mesh[] {
   const meshes: Mesh[] = [];
   for (const [source, list] of placed) {
     const copy = source.clone(`${source.name}-${chunk.minX.toFixed(0)}-${chunk.minZ.toFixed(0)}`, null, true)!;
+    // Thin instance buffers live on the geometry: each chunk needs its own, or the last chunk's plants show everywhere.
+    copy.makeGeometryUnique();
     copy.isVisible = true; copy.thinInstanceSetBuffer('matrix', new Float32Array(list), 16, true);
     copy.isPickable = false; copy.alwaysSelectAsActiveMesh = false; copy.thinInstanceRefreshBoundingInfo(false);
     meshes.push(copy);
