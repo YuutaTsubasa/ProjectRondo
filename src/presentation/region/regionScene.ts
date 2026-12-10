@@ -13,6 +13,8 @@ import { REGION_SPAWN, REGION_SPAWN_FACING, isRegionPositionSafe, regionHeight, 
 import { regionMusicScene } from '../../domain/region/regionMusic';
 import { CAPSULE_HALF } from '../babylon/capsule';
 import { createCharacterRig } from '../babylon/characterRig';
+import { driveKnightAnimation, loadKnight } from '../babylon/knight';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Player } from '../babylon/playerController';
 import type { FollowCamera } from '../babylon/followCamera';
 import { createCrystals } from '../babylon/crystals';
@@ -160,11 +162,23 @@ export async function createRegionScene(
       if (rig.shadows.generator instanceof CascadedShadowGenerator) rig.shadows.generator.shadowMaxZ = view ? TELESCOPE_SHADOW_REACH : SHADOW_REACH;
     };
     let volleyListener: ((state: VolleyState) => void) | null = null;
+    // A second knight plays your side of the net, loaded the first time you play.
+    let hero: Promise<void> | null = null;
+    const loadHero = () => hero ??= (async () => {
+      const node = new TransformNode('volley-hero', scene), court = COURT_CENTRE;
+      node.position.set(court.x, court.y + CAPSULE_HALF, court.z); node.setEnabled(false);
+      const knight = await loadKnight(scene, node, rig.shadows, () => COURT_FLOOR);
+      const config = rig.player.config;
+      const stop = driveKnightAnimation(scene, knight, volley.heroMotion, () => ({ walk: config.maxSpeed, run: config.runSpeed, airtime: (2 * config.jumpSpeed) / config.gravity }));
+      scene.onDisposeObservable.add(() => { stop(); knight.release(); });
+      if (!disposed) volley.setHero(node);
+    })().catch(error => console.warn('The volleyball knight did not load; a townsperson plays your side.', error));
     const playVolleyball = (onState: ((state: VolleyState) => void) | null) => {
       if (disposed || (!onState && !volley.playing)) return;
+      if (onState) void loadHero();
       volleyListener = onState;
       if (onState) { lookThrough(null); volley.start(onState); } else volley.stop();
-      // The knight steps aside while two of the townsfolk play: the near one is yours.
+      // The knight you walk with steps aside; its double plays the near side.
       rig.holdMovement(!!onState); rig.follow.setView(onState ? volley.view : null); rig.player.root.setEnabled(!onState);
     };
     // The two last footholds, a second apart: a fall returns to the older one, clear of the edge.
