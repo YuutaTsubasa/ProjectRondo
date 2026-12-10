@@ -3,7 +3,7 @@ import { expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { createSpeedRun } from '../../src/domain/speed/speedRun';
-import { SPEED_STAGES } from '../../src/domain/speed/speedStages';
+import { OUTDOOR_SPEED_STAGES, SPEED_STAGES } from '../../src/domain/speed/speedStages';
 import { createFootingMap } from '../../src/domain/region/shoreMap';
 import type { TownModel } from '../../src/presentation/city/townModels';
 import { createSpeedWorld } from '../../src/presentation/speed/speedWorld';
@@ -12,7 +12,7 @@ import { deviceInput } from '../../src/presentation/input/deviceInput';
 import { createSpeedInput } from '../../src/presentation/speed/speedInput';
 vi.mock('../../src/presentation/palace/palaceStoneSurface', async original => ({ ...await original<object>(), createStoneTextures: () => ({}), applyStoneUV: () => {} }));
 
-it.each(SPEED_STAGES.map(s => [s.id, s] as const))('builds %s, and hides what the run has taken', (_id, stage) => {
+it.each([...SPEED_STAGES, ...OUTDOOR_SPEED_STAGES].map(s => [s.id, s] as const))('builds %s, and hides what the run has taken', (_id, stage) => {
   const engine = new NullEngine(), scene = new Scene(engine); scene.useRightHandedSystem = true;
   try {
     const placed = vi.fn(), model = { place: placed, width: 1.2, depth: 1 } as unknown as TownModel;
@@ -22,7 +22,8 @@ it.each(SPEED_STAGES.map(s => [s.id, s] as const))('builds %s, and hides what th
     // The city stands well off the route, and the shore map does not have to reach it.
     const route = Array.from({ length: Math.ceil(stage.length / 10) }, (_, i) => stage.at(i * 10)), city = cityPlace(route);
     expect(Math.min(...route.map(p => Math.hypot(p.x - city.x, p.z - city.z)))).toBeGreaterThan(300);
-    const shore = createFootingMap(world.footings); expect(Math.max(shore.width, shore.height)).toBeLessThanOrEqual(4096);
+    // The meadow has nothing standing in the sea, and its sea is open water.
+    if (stage.theme !== 'meadow') { const shore = createFootingMap(world.footings); expect(Math.max(shore.width, shore.height)).toBeLessThanOrEqual(4096); }
     run.takenCoins.add(0); world.update(run);
     expect(scene.getMeshByName('speedCoin_0')!.isEnabled()).toBe(false); expect(scene.getMeshByName('speedCoin_1')!.isEnabled()).toBe(true);
     const crystal = stage.targets.findIndex(t => t.kind === 'crystal');

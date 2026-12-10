@@ -3,11 +3,12 @@ import {PALACE_LAYOUT} from '../../src/domain/palace/palaceLayout';
 import {PALACE_STAGES,getPalaceStage} from '../../src/domain/palace/palaceStages';
 import {createPalaceRun,stepPalaceRun,selectPalaceTarget,palaceEnemyScore} from '../../src/domain/palace/palaceRun';
 it('imports all five non-boss courses with finite original coordinates and score targets',()=>{
- expect(PALACE_STAGES.map(s=>s.number)).toEqual(['1-1','1-2','1-3','1-4','1-5']);
+ const palace=PALACE_STAGES.filter(s=>s.theme==='white-palace');
+ expect(palace.map(s=>s.number)).toEqual(['1-1','1-2','1-3','1-4','1-5']);
  expect(getPalaceStage().layout).toBe(PALACE_LAYOUT);
  expect(()=>getPalaceStage('palace-1-6')).toThrow();
  const expected=[[192,16,25,8,3],[128,5,17,15,2],[240.64,13,31,31,2],[256,19,29,20,2],[583.68,40,57,41,4]];
- PALACE_STAGES.forEach((stage,i)=>{
+ palace.forEach((stage,i)=>{
   const l=stage.layout;
   expect([l.width,l.platforms.length,l.coins.length,l.guards.length,l.checkpoints.length]).toEqual(expected[i]);
   for(const p of [...l.platforms,...l.coins,...l.guards,...l.checkpoints,l.goal,l.spawn])expect(Number.isFinite(p.x)&&Number.isFinite(p.y)).toBe(true);

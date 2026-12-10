@@ -1,5 +1,5 @@
 import { SWORD_ACTIVE_END, SWORD_ACTIVE_START, SWORD_DURATION } from '../hub/character/swordAttack';
-import { PALACE_LAYOUT, type PalaceLayout, type PalacePoint } from './palaceLayout';
+import { PALACE_LAYOUT, palaceHazardBody, palaceMovingPlatformAt, type PalaceLayout, type PalacePlatform, type PalacePoint } from './palaceLayout';
 
 export const PALACE_BODY_WIDTH = .8;
 export const PALACE_BODY_HEIGHT = 1.9;
@@ -22,16 +22,45 @@ function playerAt(point:PalacePoint):PalacePlayer {
     health:3,invulnerable:0,hurt:0,deadFor:0,swordSeconds:null,swordHits:[],homing:null,airJumped:false,bounced:false};
 }
 export function createPalaceRun(layout:PalaceLayout=PALACE_LAYOUT):PalaceRun {
-  const player=playerAt(layout.spawn); player.grounded=supported(player,layout); player.coyote=player.grounded?.12:0;
+  const player=playerAt(layout.spawn); player.grounded=supported(player,palaceSolids(layout,0)); player.coyote=player.grounded?.12:0;
   return {player,guards:layout.guards.map(g=>({id:g.id,kind:g.kind,x:g.x,y:g.y,direction:1,defeated:false,defeatedFor:0})),
     collected:[],checkpoint:-1,elapsed:0,deaths:0,damageTaken:0,falls:0,reachedCheckpoints:[],finished:false};
 }
-function supported(p:PalacePlayer,l:PalaceLayout):boolean {
-  return l.platforms.some(b=>Math.abs(p.y-b.y)<EPS && p.x+HALF>b.x+EPS && p.x-HALF<b.x+b.width-EPS);
+/** Every solid at a run time: static platforms first, then moving ones where the clock puts them. */
+export function palaceSolids(l:PalaceLayout,elapsed:number):readonly PalacePlatform[] {
+  const moving=l.movingPlatforms;
+  return moving?.length?[...l.platforms,...moving.map(m=>palaceMovingPlatformAt(m,elapsed))]:l.platforms;
+}
+function overlapsX(p:PalacePoint,b:PalacePlatform):boolean {return p.x+HALF>b.x+EPS && p.x-HALF<b.x+b.width-EPS;}
+function supported(p:PalacePlayer,solids:readonly PalacePlatform[]):boolean {
+  return solids.some(b=>Math.abs(p.y-b.y)<EPS && overlapsX(p,b));
+}
+/**
+ * Moving platforms act before the player does: a rider (standing on the top, not rising) is
+ * carried by the platform's step, and a platform that sweeps into the body pushes it out on the
+ * side it came from. Carrying never drags the rider into a static wall.
+ */
+function carry(p:PalacePlayer,l:PalaceLayout,from:number,to:number):void {
+  for(const m of l.movingPlatforms!) {
+    const a=palaceMovingPlatformAt(m,from),b=palaceMovingPlatformAt(m,to),dx=b.x-a.x,dy=b.y-a.y;
+    if(!dx && !dy)continue;
+    if(p.vy<=0 && Math.abs(p.y-a.y)<EPS && overlapsX(p,a)) {
+      p.y=b.y;p.x+=dx;
+      for(const wall of l.platforms) {
+        if(!overlapsX(p,wall) || p.y>=wall.y-EPS || p.y+PALACE_BODY_HEIGHT<=wall.y-wall.height+EPS)continue;
+        p.x=dx>0?wall.x-HALF:wall.x+wall.width+HALF;
+      }
+      continue;
+    }
+    if(!overlapsX(p,b) || p.y>=b.y-EPS || p.y+PALACE_BODY_HEIGHT<=b.y-b.height+EPS)continue;
+    if(p.y>=a.y-EPS || (!dx && dy>0)) {p.y=b.y;p.vy=Math.max(0,p.vy);}
+    else if(p.y+PALACE_BODY_HEIGHT<=a.y-a.height+EPS || !dx) {p.y=b.y-b.height-PALACE_BODY_HEIGHT;p.vy=Math.min(0,p.vy);}
+    else p.x=dx>0?b.x+b.width+HALF:b.x-HALF;
+  }
 }
 /** Sword attacks retain solid occlusion; Homing intentionally phases through solids. */
-function clearLine(a:PalacePoint,b:PalacePoint,l:PalaceLayout):boolean {
-  return !l.platforms.some(box=>{
+function clearLine(a:PalacePoint,b:PalacePoint,solids:readonly PalacePlatform[]):boolean {
+  return !solids.some(box=>{
     let near=0,far=1;
     for(const [origin,delta,min,max] of [[a.x,b.x-a.x,box.x+EPS,box.x+box.width-EPS],[a.y,b.y-a.y,box.y-box.height+EPS,box.y-EPS]]) {
       if(Math.abs(delta)<EPS) { if(origin<=min || origin>=max) return false; }
@@ -58,30 +87,35 @@ export function selectPalaceTarget(state:PalaceRun,_layout:PalaceLayout=PALACE_L
   if(p.homing)return state.guards.some(g=>g.id===p.homing!.targetId && !g.defeated)?p.homing.targetId:null;
   return targetFor(p,state.guards)?.id??null;
 }
-function insideSolid(p:PalacePoint,l:PalaceLayout):boolean {
-  return l.platforms.some(b=>p.x+HALF>b.x+EPS && p.x-HALF<b.x+b.width-EPS
+function insideSolid(p:PalacePoint,solids:readonly PalacePlatform[]):boolean {
+  return solids.some(b=>p.x+HALF>b.x+EPS && p.x-HALF<b.x+b.width-EPS
     && p.y<b.y-EPS && p.y+PALACE_BODY_HEIGHT>b.y-b.height+EPS);
 }
-function move(p:PalacePlayer,l:PalaceLayout,dt:number):boolean {
+function move(p:PalacePlayer,solids:readonly PalacePlatform[],dt:number):boolean {
   let blocked=false;
   const oldX=p.x,nextX=p.x+p.vx*dt;
   p.x=nextX;
-  for(const b of l.platforms) {
+  for(const b of solids) {
     if(p.y>=b.y-EPS || p.y+PALACE_BODY_HEIGHT<=b.y-b.height+EPS)continue;
     if(p.vx>0 && oldX+HALF<=b.x+EPS && p.x+HALF>=b.x) {p.x=b.x-HALF;p.vx=0;blocked=true;}
     else if(p.vx<0 && oldX-HALF>=b.x+b.width-EPS && p.x-HALF<=b.x+b.width) {p.x=b.x+b.width+HALF;p.vx=0;blocked=true;}
   }
   const oldY=p.y; p.y+=p.vy*dt;p.grounded=false;
-  for(const b of l.platforms) {
+  for(const b of solids) {
     if(p.x+HALF<=b.x+EPS || p.x-HALF>=b.x+b.width-EPS)continue;
     if(p.vy<=0 && oldY>=b.y-EPS && p.y<=b.y) {p.y=b.y;p.vy=0;p.grounded=true;blocked=true;}
     else if(p.vy>0 && oldY+PALACE_BODY_HEIGHT<=b.y-b.height+EPS && p.y+PALACE_BODY_HEIGHT>=b.y-b.height) {p.y=b.y-b.height-PALACE_BODY_HEIGHT;p.vy=0;blocked=true;}
   }
-  p.grounded ||= supported(p,l) && p.vy<=0;
+  p.grounded ||= supported(p,solids) && p.vy<=0;
   return blocked;
 }
 function defeat(g:PalaceGuard):void {g.defeated=true;g.defeatedFor=0;}
 function die(s:PalaceRun):void {s.player.health=0;s.player.deadFor=.7;s.player.homing=null;s.player.swordSeconds=null;s.player.vx=0;s.player.vy=0;s.deaths++;}
+/** Guards and thorns hurt alike: one health, knockback away from the source, a short invulnerability. */
+function hurt(s:PalaceRun,fromX:number):void {
+  const p=s.player;
+  s.damageTaken++;p.health--;p.invulnerable=.9;p.hurt=.42;p.vx=(p.x<fromX?-1:1)*7;p.vy=6;p.grounded=false;p.swordSeconds=null;if(p.health<=0)die(s);
+}
 function approach(value:number,target:number,amount:number):number {return value<target?Math.min(target,value+amount):Math.max(target,value-amount);}
 /** Pure fixed-substep simulation. Jump and attack are press edges supplied by the input adapter. */
 export function stepPalaceRun(state:PalaceRun,input:PalaceInput,layout:PalaceLayout=PALACE_LAYOUT):PalaceRun {
@@ -105,7 +139,8 @@ export function stepPalaceRun(state:PalaceRun,input:PalaceInput,layout:PalaceLay
   return s;
 }
 function simulate(s:PalaceRun,axis:number,dt:number,l:PalaceLayout):void {
-  const p=s.player;s.elapsed+=dt;
+  const p=s.player,before=s.elapsed;s.elapsed+=dt;
+  const solids=palaceSolids(l,s.elapsed);
   for(const g of s.guards) {
     const patrol=l.guards.find(spawn=>spawn.id===g.id);if(!patrol)continue;
     if(g.defeated) {
@@ -125,7 +160,8 @@ function simulate(s:PalaceRun,axis:number,dt:number,l:PalaceLayout):void {
     return;
   }
   p.invulnerable=Math.max(0,p.invulnerable-dt);p.hurt=Math.max(0,p.hurt-dt);
-  p.grounded=supported(p,l) && p.vy<=0;
+  if(l.movingPlatforms?.length && !p.homing)carry(p,l,before,s.elapsed);
+  p.grounded=supported(p,solids) && p.vy<=0;
   p.coyote=p.grounded?.12:Math.max(0,p.coyote-dt);
   if(p.jumpBuffer>0 && !p.homing && p.hurt<=0) {
     if(p.grounded || p.coyote>0) {p.vy=12.8;p.grounded=false;p.coyote=0;p.jumpBuffer=0;}
@@ -134,7 +170,7 @@ function simulate(s:PalaceRun,axis:number,dt:number,l:PalaceLayout):void {
   p.jumpBuffer=Math.max(0,p.jumpBuffer-dt);
   let dashTarget=p.homing?s.guards.find(g=>g.id===p.homing!.targetId && !g.defeated):undefined;
   if(p.homing && (!dashTarget || p.homing.seconds>=.65)) {
-    if(insideSolid(p,l)) {p.x=p.homing.lastClear.x;p.y=p.homing.lastClear.y;p.vx=0;p.vy=0;}
+    if(insideSolid(p,solids)) {p.x=p.homing.lastClear.x;p.y=p.homing.lastClear.y;p.vx=0;p.vy=0;}
     p.homing=null;dashTarget=undefined;
   }
   if(p.homing && dashTarget) {
@@ -144,7 +180,7 @@ function simulate(s:PalaceRun,axis:number,dt:number,l:PalaceLayout):void {
     p.vx=distance>EPS?dx/distance*24:0;p.vy=distance>EPS?dy/distance*24:0;
     // Homing alone bypasses solid movement; retain a safe cancellation point.
     p.x+=p.vx*dt;p.y+=p.vy*dt;p.grounded=false;p.coyote=0;
-    if(!insideSolid(p,l))p.homing.lastClear={x:p.x,y:p.y};
+    if(!insideSolid(p,solids))p.homing.lastClear={x:p.x,y:p.y};
     if(Math.hypot(destination.x-p.x,destination.y-p.y)<.8) {
       // Approaching from below can reach hit radius while still inside the target's platform.
       p.x=destination.x;p.y=destination.y;
@@ -153,7 +189,7 @@ function simulate(s:PalaceRun,axis:number,dt:number,l:PalaceLayout):void {
     }
   } else {
     if(p.hurt<=0)p.vx=approach(p.vx,axis*10,(axis?19:30)*dt);
-    p.vy-=30*dt;move(p,l,dt);
+    p.vy-=30*dt;move(p,solids,dt);
     if(p.grounded){p.airJumpSpent=false;p.coyote=.12;}
   }
   if(p.swordSeconds!==null) {
@@ -162,7 +198,7 @@ function simulate(s:PalaceRun,axis:number,dt:number,l:PalaceLayout):void {
     else if(p.swordSeconds>=SWORD_ACTIVE_START && p.swordSeconds<=SWORD_ACTIVE_END) {
       for(const g of s.guards) {
         const dx=(g.x-p.x)*p.facing;
-        if(!g.defeated && !p.swordHits.includes(g.id) && dx>=0 && dx<=2.2 && Math.abs(palaceTargetPoint(g).y-p.y)<=1.5 && clearLine(center(p),center(palaceTargetPoint(g)),l)) {defeat(g);p.swordHits.push(g.id);}
+        if(!g.defeated && !p.swordHits.includes(g.id) && dx>=0 && dx<=2.2 && Math.abs(palaceTargetPoint(g).y-p.y)<=1.5 && clearLine(center(p),center(palaceTargetPoint(g)),solids)) {defeat(g);p.swordHits.push(g.id);}
       }
     }
   }
@@ -180,7 +216,12 @@ function simulate(s:PalaceRun,axis:number,dt:number,l:PalaceLayout):void {
   });
   if(!p.homing && !p.bounced && p.invulnerable<=0) {
     const contact=s.guards.find(g=>!g.defeated && Math.abs(g.x-p.x)<.8 && Math.abs(palaceTargetPoint(g).y-p.y)<(g.kind==='azure-core'?PALACE_BODY_HEIGHT/2+.58:PALACE_BODY_HEIGHT));
-    if(contact){s.damageTaken++;p.health--;p.invulnerable=.9;p.hurt=.42;p.vx=(p.x<contact.x?-1:1)*7;p.vy=6;p.grounded=false;p.swordSeconds=null;if(p.health<=0)die(s);}
+    if(contact)hurt(s,contact.x);
+  }
+  // Thorns ignore the bounce grace a guard stomp gives, but not a homing dash already under way.
+  if(!p.homing && p.invulnerable<=0 && p.health>0 && l.hazards?.length) {
+    const thorns=l.hazards.find(h=>{const b=palaceHazardBody(h);return p.x+HALF>b.left && p.x-HALF<b.right && p.y<b.top && p.y+PALACE_BODY_HEIGHT>b.bottom;});
+    if(thorns)hurt(s,thorns.x);
   }
   if(p.y< -12 && p.health>0){s.falls++;die(s);}
   if(p.health>0 && p.grounded && Math.abs(p.x-l.goal.x)<1.1 && Math.abs(p.y-l.goal.y)<.15)s.finished=true;

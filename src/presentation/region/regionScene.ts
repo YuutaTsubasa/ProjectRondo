@@ -13,6 +13,8 @@ import { REGION_SPAWN, REGION_SPAWN_FACING, isRegionPositionSafe, regionHeight, 
 import { regionMusicScene } from '../../domain/region/regionMusic';
 import { CAPSULE_HALF } from '../babylon/capsule';
 import { createCharacterRig } from '../babylon/characterRig';
+import { driveKnightAnimation, loadKnight } from '../babylon/knight';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Player } from '../babylon/playerController';
 import type { FollowCamera } from '../babylon/followCamera';
 import { createCrystals } from '../babylon/crystals';
@@ -42,11 +44,15 @@ import { createCityFolk } from '../city/cityFolk';
 import { loadFolkModels } from '../city/folkFigure';
 import { createBeachVolleyball, type VolleyCue, type VolleyState } from './beachVolleyball';
 import { BEACH_COURT, COURT_FLOOR } from '../../domain/volleyball/beachCourt';
+import { createCoveFishing, type FishingCue, type FishingView } from './coveFishing';
+import { FISHING_FACING, FISHING_SPOT, JETTY_DECK_Y } from '../../domain/fishing/jetty';
+import { spawnCentreY } from '../babylon/capsule';
 
 const COURT_CENTRE = new Vector3(BEACH_COURT.x, COURT_FLOOR, BEACH_COURT.z);
 import type { SoundCue } from '../../domain/audio/soundCue';
 
 const VOLLEY_SOUNDS: Record<VolleyCue, SoundCue> = { hit: 'stage.hit', spike: 'sword.swing', jump: 'jump.takeoff', land: 'jump.land', score: 'stage.coin', win: 'stage.goal', whistle: 'ui.confirm' };
+const FISHING_SOUNDS: Record<FishingCue, SoundCue> = { cast: 'sword.swing', splash: 'jump.land', nibble: 'ui.move', bite: 'ui.confirm', hook: 'stage.hit', caught: 'stage.coin', lost: 'ui.back' };
 import { createTelescopeView } from './telescopeView';
 import { deviceInput } from '../input/deviceInput';
 
@@ -68,6 +74,8 @@ export interface RegionScene {
   playVolleyball(onState: ((state: VolleyState) => void) | null): void;
   /** Starts the volleyball match over. */
   restartVolleyball(): void;
+  /** Fishes from the end of the cove's jetty, reporting the gauges, until called with null. */
+  fish(onView: ((view: FishingView) => void) | null): void;
   getLocationLabel(): string;
   setObjective(id: string | null): void;
   dispose(): void;
@@ -112,6 +120,7 @@ export async function createRegionScene(
     const folk = createCityFolk(scene, dressing.homes, folkModels);
     let playCue: (cue: SoundCue) => void = () => {};
     const volley = createBeachVolleyball(scene, folkModels, cue => playCue(VOLLEY_SOUNDS[cue]));
+    const fishing = createCoveFishing(scene, cue => playCue(FISHING_SOUNDS[cue]));
     const objectiveMarker = createRegionObjectiveMarker(scene);
     const initial = isRegionPositionSafe(spawn) ? spawn : REGION_SPAWN;
     const arrival = initial === spawn ? facing : REGION_SPAWN_FACING, arrivalYaw = Math.atan2(-arrival.x, -arrival.z);
@@ -133,9 +142,9 @@ export async function createRegionScene(
     rig.shadows.generator.bias = .002; rig.shadows.generator.normalBias = .01;
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
-    rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters, ...folk.meshes, ...volley.casters); // These move, so they always cast; hidden ones draw nothing.
+    rig.shadows.cast(...parlorFrontage.casters, ...parlor.casters, ...folk.meshes, ...volley.casters, ...fishing.casters); // These move, so they always cast; hidden ones draw nothing.
     const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes], 70);
-    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers, ...volley.receivers);
+    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers, ...volley.receivers, ...fishing.receivers);
     createPigeons(scene, () => rig.player.capsulePosition());
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
@@ -160,12 +169,35 @@ export async function createRegionScene(
       if (rig.shadows.generator instanceof CascadedShadowGenerator) rig.shadows.generator.shadowMaxZ = view ? TELESCOPE_SHADOW_REACH : SHADOW_REACH;
     };
     let volleyListener: ((state: VolleyState) => void) | null = null;
+    // A second knight plays your side of the net, loaded the first time you play.
+    let hero: Promise<void> | null = null;
+    const loadHero = () => hero ??= (async () => {
+      const node = new TransformNode('volley-hero', scene), court = COURT_CENTRE;
+      node.position.set(court.x, court.y + CAPSULE_HALF, court.z); node.setEnabled(false);
+      const knight = await loadKnight(scene, node, rig.shadows, () => COURT_FLOOR);
+      const config = rig.player.config;
+      const stop = driveKnightAnimation(scene, knight, volley.heroMotion, () => ({ walk: config.maxSpeed, run: config.runSpeed, airtime: (2 * config.jumpSpeed) / config.gravity }));
+      scene.onDisposeObservable.add(() => { stop(); knight.release(); });
+      if (!disposed) volley.setHero(node);
+    })().catch(error => console.warn('The volleyball knight did not load; a townsperson plays your side.', error));
     const playVolleyball = (onState: ((state: VolleyState) => void) | null) => {
       if (disposed || (!onState && !volley.playing)) return;
+      if (onState) void loadHero();
       volleyListener = onState;
       if (onState) { lookThrough(null); volley.start(onState); } else volley.stop();
-      // The knight steps aside while two of the townsfolk play: the near one is yours.
+      // The knight you walk with steps aside; its double plays the near side.
       rig.holdMovement(!!onState); rig.follow.setView(onState ? volley.view : null); rig.player.root.setEnabled(!onState);
+    };
+    const fish = (onView: ((view: FishingView) => void) | null) => {
+      if (disposed || (!onView && !fishing.playing)) return;
+      const sword = rig.knight.equipment?.sword;
+      if (onView) {
+        lookThrough(null);
+        teleport({ x: FISHING_SPOT.x, y: spawnCentreY(JETTY_DECK_Y), z: FISHING_SPOT.z }, FISHING_FACING);
+        // The rod takes the sword's place in the right hand.
+        fishing.start((sword?.parent as TransformNode | null) ?? rig.player.root, onView); sword?.setEnabled(false);
+      } else { fishing.stop(); sword?.setEnabled(true); }
+      rig.holdMovement(!!onView); rig.follow.setView(onView ? fishing.view : null);
     };
     // The two last footholds, a second apart: a fall returns to the older one, clear of the edge.
     const start = new Vector3(initial.x, initial.y, initial.z);
@@ -193,7 +225,7 @@ export async function createRegionScene(
           if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
         }
       }
-      castNear(volley.playing ? COURT_CENTRE : position, !!view); stageHosts.update(position, dt); folk.update(dt); volley.update(dt);
+      castNear(volley.playing ? COURT_CENTRE : position, !!view); stageHosts.update(position, dt); folk.update(dt); volley.update(dt); fishing.update(dt);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       const indoors = inParlor(position);
       // The room sits far outside the city, so its own z says nothing about the zone.
@@ -204,11 +236,11 @@ export async function createRegionScene(
         audio.setMusicScene(musicScene);
       }
     });
-    keepCameraClear(scene, rig.follow.camera, () => !view && !volley.playing);
+    keepCameraClear(scene, rig.follow.camera, () => !view && !volley.playing && !fishing.playing);
     const region: RegionScene = {
-      scene, player: rig.player, follow: rig.follow, audio, reset, teleport, lookThrough, playVolleyball, restartVolleyball: () => { if (volley.playing && volleyListener) volley.start(volleyListener); },
+      scene, player: rig.player, follow: rig.follow, audio, reset, teleport, lookThrough, playVolleyball, restartVolleyball: () => { if (volley.playing && volleyListener) volley.start(volleyListener); }, fish,
       getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
-      suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); },
+      suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); fishing.suspend(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
       dispose: () => { if (disposed) return; disposed = true; disposeLevel(scene, parts); },
     };

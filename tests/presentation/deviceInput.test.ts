@@ -81,3 +81,11 @@ it('volleyball: A jumps, X or B hits, Start leaves, while the explorer shares th
  h.poll(pad(),60);h.poll(pad([9]),70);expect(ui).toEqual(['pause']);
  court.setEnabled(false);expect(h.getState().volley).toBe(false);rig.dispose();court.dispose();
 });
+it('fishing: A casts and reels, held as well as pressed, and Start puts the rod away',()=>{
+ const h=createDeviceHub(),actions:string[]=[],ui:string[]=[];h.onAction(a=>actions.push(a));h.onUi(a=>ui.push(a));
+ const rod=h.registerGameplay(false,false,false,true,false,true);rod.setEnabled(true);
+ expect(h.getState()).toMatchObject({fish:true,volley:false,view:true});
+ h.poll(pad(),0);h.poll(pad([0]),10);h.poll(pad([0]),20);expect(actions).toEqual(['jump']);expect(h.held().has('jump')).toBe(true);
+ h.poll(pad(),30);expect(h.held().has('jump')).toBe(false);h.poll(pad([9]),40);expect(ui).toEqual(['pause']);
+ rod.setEnabled(false);expect(h.getState().fish).toBe(false);rod.dispose();
+});

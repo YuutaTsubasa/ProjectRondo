@@ -7,14 +7,19 @@ import type { Shadows } from '../babylon/shadows';
 import { PALACE_LAYOUT, type PalaceLayout } from '../../domain/palace/palaceLayout';
 import type { PalaceRun } from '../../domain/palace/palaceRun';
 import { createArch, createArchSpandrel, createBeveledBox, createColumn } from './palaceArchitecture';
-import { createPalaceMaterials, mergePalaceParts } from './palaceMaterials';
+import { createPalaceMaterials, createSanctuaryMaterials, mergePalaceParts, type PalaceMaterials } from './palaceMaterials';
 import { applyStoneUV } from './palaceStoneSurface';
-import { createPalaceLowMist } from './palaceLowMist';
+import { createPalaceLowMist, SANCTUARY_FOREST_HAZE } from './palaceLowMist';
 import { createPalaceDistrict } from './palaceDistrict';
 import { createPalaceCoins, createCheckpointFeedback } from './palaceCollectibles';
+import { createPalaceMovingPlatforms } from './palaceMovingPlatforms';
+import { createSanctuaryForest, createSanctuaryTerraces, createSanctuaryThorns } from './palaceSanctuary';
+import type { PalaceTheme } from '../../domain/palace/palaceStages';
 
-export function createPalaceScenery(scene: Scene, shadows: Shadows, layout:PalaceLayout=PALACE_LAYOUT) {
-  const materials = createPalaceMaterials(scene);
+export function createPalaceScenery(scene: Scene, shadows: Shadows, layout:PalaceLayout=PALACE_LAYOUT, theme:PalaceTheme='white-palace') {
+  // The sanctuary shares every palace role (checkpoints, gate, coins) in its own moss-grown stone.
+  const sanctuary = theme === 'emerald-sanctuary' ? createSanctuaryMaterials(scene) : null;
+  const materials: PalaceMaterials = sanctuary ?? createPalaceMaterials(scene);
   let parts: Mesh[] = [];
   const box = (name: string, x: number, y: number, z: number, width: number, height: number, depth: number, material = materials.stone, bevel = .035) => {
     const mesh = createBeveledBox(name, { width, height, depth, bevel }, scene);
@@ -26,7 +31,8 @@ export function createPalaceScenery(scene: Scene, shadows: Shadows, layout:Palac
   };
   const flush = (name: string) => { mergePalaceParts(name, parts, shadows, true); parts = []; };
 
-  for (const [index, p] of layout.platforms.entries()) {
+  if (sanctuary) createSanctuaryTerraces(scene, shadows, sanctuary, layout.platforms);
+  else for (const [index, p] of layout.platforms.entries()) {
     const cx = p.x + p.width / 2, depth = 4.5;
     // Keep this surface separate so rendering/collision alignment can be verified directly.
     const top = box('palaceWalkable' + index, cx, p.y - .14, 0, p.width, .28, depth, materials.light, .025);
@@ -68,8 +74,12 @@ export function createPalaceScenery(scene: Scene, shadows: Shadows, layout:Palac
     }
     flush('palaceBridge' + index);
   }
-  createPalaceDistrict(scene, shadows, materials,layout.width);
-  const mist = createPalaceLowMist(scene);
+  if (sanctuary) {
+    createSanctuaryForest(scene, shadows, sanctuary, layout.width);
+    createSanctuaryThorns(scene, shadows, sanctuary, layout.hazards ?? []);
+  } else createPalaceDistrict(scene, shadows, materials,layout.width);
+  const mist = sanctuary ? createPalaceLowMist(scene, SANCTUARY_FOREST_HAZE) : createPalaceLowMist(scene);
+  const moving = layout.movingPlatforms?.length ? createPalaceMovingPlatforms(scene, shadows, sanctuary ?? materials, layout.movingPlatforms) : null;
 
   const glow = new StandardMaterial('palaceAzureLight', scene);
   glow.diffuseColor = Color3.FromHexString('#68a8bf'); glow.emissiveColor = new Color3(.11, .3, .4);
@@ -99,6 +109,7 @@ export function createPalaceScenery(scene: Scene, shadows: Shadows, layout:Palac
     coins.forEach((mesh, i) => { mesh.setEnabled(!run.collected.includes(i)); mesh.rotation.y = run.elapsed * 1.8 + i * .23; });
     updateCheckpoints(run);
     mist.update(run.elapsed);
+    moving?.update(run.elapsed);
     goalRing.rotation.z = run.elapsed * .3;
   } };
 }

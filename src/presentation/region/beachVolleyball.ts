@@ -11,7 +11,10 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { CameraView } from '../babylon/followCamera';
+import type { KnightMotionSample } from '../babylon/knight';
+import { CAPSULE_HALF } from '../babylon/capsule';
 import { deviceInput } from '../input/deviceInput';
 import { COURT, NO_INPUT, PX_PER_METRE, createBeachMatch, stepMatch, type BeachMatch, type VolleyEvent, type VolleyInput, type VolleyPlayer } from '../../domain/volleyball/beachMatch';
 import { AI_SKILL, createBeachAi } from '../../domain/volleyball/beachAi';
@@ -62,7 +65,8 @@ function beachBall(scene: Scene): Mesh {
 
 /**
  * A sand court on the beach, with a net, a ball and two of the townsfolk waiting by it. `start()` begins a match
- * to eleven against the computer, played from behind the near baseline: the world goes on around it.
+ * to eleven against the computer, played from behind the near baseline: the world goes on around it. Once
+ * `setHero` has a knight, the knight plays your side and the near townsperson steps away.
  */
 export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[], onCue: (cue: VolleyCue) => void) {
   const casters: AbstractMesh[] = [], receivers: AbstractMesh[] = [];
@@ -94,6 +98,9 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
   const figures: [FolkFigure, FolkFigure] = [createFolkFigure(scene, models[0], 'beach-player-0'), createFolkFigure(scene, models[1], 'beach-player-1')];
   for (const f of figures) { f.show(true); casters.push(...f.meshes); }
 
+  // Your side is played by the knight once it has loaded (`setHero`); until then, by the near townsperson.
+  let hero: TransformNode | null = null;
+  let heroMotion: KnightMotionSample = { planarSpeed: 0, verticalSpeed: 0, airborne: false, homing: false, homingEntrySeconds: null, bounced: false };
   let match = createBeachMatch(POINTS), ai = createBeachAi(1, AI_SKILL.normal), playing = false, carry = 0, strides = [0, 0];
   let listener: ((state: VolleyState) => void) | null = null, lastReport = '';
   const held = new Set<string>(); let pressed = { jump: false, hit: false };
@@ -164,8 +171,25 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
       f.walk(strides[k], 1.4); f.bend('Spine01', .12);
     } else f.stand();
   };
+  /** Stands the knight where your player is and tells its animation what that player is doing. */
+  const poseHero = (node: TransformNode, p: VolleyPlayer) => {
+    const at = courtToWorld(p.a, p.l, COURT.ground - p.y);
+    node.position.set(at.x, at.y + CAPSULE_HALF, at.z);
+    // Facing the net (north), the way the region turns the knight to face north.
+    node.rotation.set(0, Math.PI, p.state === 'dive' ? -1.1 : 0);
+    if (p.state === 'dive') node.position.y += .2;
+    const toMetres = 60 / PX_PER_METRE;
+    // A dive is the flying kick; so is a strike in the air.
+    const kicking = p.state === 'dive' || (!p.onGround && p.lastHit < 8);
+    heroMotion = {
+      planarSpeed: p.state === 'normal' ? Math.hypot(p.va, p.vl) * toMetres : 0, verticalSpeed: -p.vy * toMetres,
+      airborne: !p.onGround || p.state === 'dive', homing: kicking, homingEntrySeconds: kicking ? .3 : null, bounced: false,
+    };
+  };
   const place = (dt: number) => {
-    match.players.forEach((p, k) => pose(figures[k], p, k, dt));
+    const heroPlays = !!hero && playing;
+    hero?.setEnabled(heroPlays); figures[0].show(!heroPlays);
+    match.players.forEach((p, k) => { if (k === 0 && heroPlays) poseHero(hero!, p); else pose(figures[k], p, k, dt); });
     const b = match.ball, at = playing ? courtToWorld(b.a, b.l, COURT.ground - b.y) : courtToWorld(COURT.net - 70, COURT.lateral + 40, COURT.ballRadius);
     ball.position.set(at.x, at.y, at.z); ball.rotation.x = b.spin;
     shadow.position.set(at.x, COURT_FLOOR + .015, at.z);
@@ -198,6 +222,10 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
 
   return {
     casters, receivers, view, start,
+    /** Hands your side to the knight: `node` carries a loaded knight, seated `CAPSULE_HALF` above its soles. */
+    setHero(node: TransformNode) { hero = node; place(0); },
+    /** What your player is doing, for the knight's animation. */
+    heroMotion: (): KnightMotionSample => heroMotion,
     get playing() { return playing; },
     /** Holds the pad and touch buttons back, as while paused, without ending the match. */
     suspend(on: boolean) { padOwner.setEnabled(playing && !on); },
