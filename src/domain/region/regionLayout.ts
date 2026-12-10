@@ -1,6 +1,7 @@
 import type { ExtraStageId } from '../stage/stageIds';
 import { CITY_BOUNDS, CITY_MARKERS, cityLocation, citySurfaceHeight, cityTerrainHeight, outsideCity } from '../city/cityPlan';
 import { FIELD_EDGE_Z, MEADOW_BOUNDS, MEADOW_SITES, meadowHeight } from './meadow';
+import { JETTY_DECK_Y, onJetty } from '../fishing/jetty';
 
 /** The city's southern edge: north of it is the city, south of it is the meadow. */
 export const REGION_TOWN_EDGE_Z = FIELD_EDGE_Z;
@@ -65,7 +66,7 @@ export const REGION_TRAILS: readonly (readonly (readonly [number, number])[])[] 
  * about a moving player passes their height as `ceiling`; places omit it and get the top surface.
  */
 export function regionHeight(x: number, z: number, ceiling = Infinity): number {
-  if (z < REGION_TOWN_EDGE_Z) return meadowHeight(x, z);
+  if (z < REGION_TOWN_EDGE_Z) return onJetty(x, z) && ceiling >= JETTY_DECK_Y - .5 ? Math.max(JETTY_DECK_Y, meadowHeight(x, z)) : meadowHeight(x, z);
   return citySurfaceHeight(x, z, ceiling) ?? cityTerrainHeight(x, z);
 }
 export function regionPathDistance(x: number, z: number): number {

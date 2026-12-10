@@ -193,3 +193,16 @@ it('plays beach volleyball from behind the baseline, leaves it with Escape, and 
  key('e');await settle();button('fixture hidden').click();await settle();
  expect(world().getAttribute('data-volleyball')).toBe('false');expect(document.querySelector('[aria-label="沙灘排球"]')).toBeNull();expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();
 });
+
+it('fishes off the end of the jetty, logs each catch, and Escape puts the rod away',async()=>{
+ await start();await move('jetty');expect(button('釣魚 · 潮音海灣')).toBeTruthy();
+ const world=()=>document.querySelector('[data-world-paused]')!;
+ key('e');await settle();expect(world().getAttribute('data-fishing')).toBe('true');expect(document.querySelector('[aria-label="釣魚"]')).not.toBeNull();
+ button('fixture catch').click();await settle();
+ expect(document.body.textContent).toContain('鱸魚');expect(document.body.textContent).toContain('第一次釣到');
+ expect(JSON.parse(localStorage.getItem('rondo.fishing.v1')!)).toEqual({version:1,records:{seabass:{count:1,best:52}}});
+ expect(document.querySelector('[aria-label="魚圖鑑"]')!.textContent).toContain('1');
+ key('Escape');await settle();expect(world().getAttribute('data-fishing')).toBe('false');expect(document.querySelector('[aria-label="釣魚"]')).toBeNull();expect(document.querySelector('[aria-label="暫停選單"]')).toBeNull();
+ key('e');await settle();button('fixture hidden').click();await settle();
+ expect(world().getAttribute('data-fishing')).toBe('false');expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();
+});

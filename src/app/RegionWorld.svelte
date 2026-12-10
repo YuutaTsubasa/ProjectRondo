@@ -8,7 +8,8 @@
  import {compassHeading} from '../presentation/hud/hudNavigation';
  import type {SoundCue} from '../domain/audio/soundCue';
  import type {VolleyState} from '../presentation/region/beachVolleyball';
- let {paused,telescope=null,volleyball=false,onVolley,targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;telescope?:number|null;volleyball?:boolean;onVolley?:(state:VolleyState)=>void;targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
+ import type {FishingView} from '../presentation/region/coveFishing';
+ let {paused,telescope=null,volleyball=false,onVolley,fishing=false,onFish,targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;telescope?:number|null;volleyball?:boolean;onVolley?:(state:VolleyState)=>void;fishing?:boolean;onFish?:(view:FishingView)=>void;targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
  let canvas:HTMLCanvasElement;
  let region:RegionScene|undefined;
  let lastPaused:boolean|undefined,discardNextFrame=true;
@@ -27,6 +28,7 @@
  $effect(()=>{const target=targetId;region?.setObjective(target);});
  $effect(()=>{const through=telescope;region?.lookThrough(through);});
  $effect(()=>{const on=volleyball;region?.playVolleyball(on&&onVolley?onVolley:null);});
+ $effect(()=>{const on=fishing;region?.fish(on&&onFish?onFish:null);});
  export function restartVolleyball(){region?.restartVolleyball();}
  export function reset(){region?.reset();region?.scene.resetLastAnimationTimeFrame();discardNextFrame=true;}
  export function playCue(cue:SoundCue){region?.audio.play(cue);}
