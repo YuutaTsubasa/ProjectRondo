@@ -2,6 +2,7 @@ import type { CityStageId, ExtraStageId, OutdoorStageId } from '../stage/stageId
 import { CITY_BOUNDS, CITY_MARKERS, cityLocation, citySurfaceHeight, cityTerrainHeight, outsideCity } from '../city/cityPlan';
 import { FIELD_EDGE_Z, MEADOW_BOUNDS, MEADOW_SITES, meadowHeight } from './meadow';
 import { JETTY_DECK_Y, onJetty } from '../fishing/jetty';
+import { continentHeight, continentLocation, onContinent } from '../continent/continent';
 
 /** The city's southern edge: north of it is the city, south of it is the meadow. */
 export const REGION_TOWN_EDGE_Z = FIELD_EDGE_Z;
@@ -83,6 +84,7 @@ export const REGION_TRAILS: readonly (readonly (readonly [number, number])[])[] 
  * about a moving player passes their height as `ceiling`; places omit it and get the top surface.
  */
 export function regionHeight(x: number, z: number, ceiling = Infinity): number {
+  if (onContinent(x, z)) return continentHeight(x, z);
   if (z < REGION_TOWN_EDGE_Z) return onJetty(x, z) && ceiling >= JETTY_DECK_Y - .5 ? Math.max(JETTY_DECK_Y, meadowHeight(x, z)) : meadowHeight(x, z);
   return citySurfaceHeight(x, z, ceiling) ?? cityTerrainHeight(x, z);
 }
@@ -98,11 +100,13 @@ export function regionPathDistance(x: number, z: number): number {
 }
 /** False in the sea, below the world or off the map. */
 export function isRegionPositionSafe({ x, y, z }: { x: number; y: number; z: number }): boolean {
+  if (onContinent(x, z)) return [x, y, z].every(Number.isFinite) && y >= -3 && y <= 400;
   if (z >= REGION_TOWN_EDGE_Z) return !outsideCity(x, y, z);
   return [x, y, z].every(Number.isFinite) && y >= -3 && y <= 200 && x >= MEADOW_BOUNDS.minX && x <= MEADOW_BOUNDS.maxX && z >= MEADOW_BOUNDS.minZ;
 }
 /** `y` is the player's height: it tells the aqueduct from the valley below it. */
 export function regionLocation(x: number, y: number, z: number): string {
+  if (onContinent(x, z)) return continentLocation(x, z);
   if (z >= REGION_TOWN_EDGE_Z) return cityLocation(x, y, z);
   if (x < -38) return '潮音海岸 · TIDAL COAST';
   if (x > 82 && z > -140) return '西風山脊 · WESTWIND RIDGE';

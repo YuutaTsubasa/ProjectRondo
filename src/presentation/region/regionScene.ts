@@ -38,6 +38,8 @@ import { createParlorFrontage } from '../town/parlorFrontage';
 import { createParlorInterior } from '../parlor/parlorInterior';
 import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongParlor';
 import { createRegionTerrain } from './regionTerrain';
+import { createContinentTerrain } from './continentTerrain';
+import { createContinentTowns } from './continentTowns';
 import { createRegionScenery } from './regionScenery';
 import { createStageHosts } from './stageHost';
 import { createCityFolk } from '../city/cityFolk';
@@ -125,6 +127,8 @@ export async function createRegionScene(
     const initial = isRegionPositionSafe(spawn) ? spawn : REGION_SPAWN;
     const arrival = initial === spawn ? facing : REGION_SPAWN_FACING, arrivalYaw = Math.atan2(-arrival.x, -arrival.z);
     let playerY = initial.y;
+    const continent = createContinentTerrain(scene, initial);
+    createContinentTowns(scene);
     const rig = await createCharacterRig(scene, {
       canvas,
       makeShadows: camera => createShadows(sun, camera, { maxZ: SHADOW_REACH, cascades: 3 }),
@@ -205,6 +209,7 @@ export async function createRegionScene(
     const teleport = (point: { x: number; y: number; z: number }, facing: { x: number; z: number }) => {
       if (disposed) return;
       const to = new Vector3(point.x, point.y, point.z);
+      continent.update(to.x, to.z); // solid ground before the first step there
       rig.player.teleport(to); playerY = to.y;
       if (!inParlor(to)) footholds = [to, to];
       rig.player.motion = { ...rig.player.motion, facing: { x: facing.x, y: facing.z } };
@@ -225,7 +230,7 @@ export async function createRegionScene(
           if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
         }
       }
-      castNear(volley.playing ? COURT_CENTRE : position, !!view); stageHosts.update(position, dt); folk.update(dt); volley.update(dt); fishing.update(dt);
+      continent.update(position.x, position.z); castNear(volley.playing ? COURT_CENTRE : position, !!view); stageHosts.update(position, dt); folk.update(dt); volley.update(dt); fishing.update(dt);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       const indoors = inParlor(position);
       // The room sits far outside the city, so its own z says nothing about the zone.

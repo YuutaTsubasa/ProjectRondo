@@ -65,8 +65,8 @@ function createRegionalBackdrop(scene: Scene): void {
   for (let layer = 0; layer < 2; layer++) {
     const positions: number[] = [], indices: number[] = [], normals: number[] = [], colors: number[] = [];
     const crest = Color3.FromHexString(layer ? '#94b9c4' : '#739c9c'), haze = Color3.FromHexString(layer ? '#b3d1d8' : '#a2c4c8');
-    // West and south, squared off and stretched north to pass behind the city; the east stays an open sea horizon.
-    const segments = 130, radius = 255 + layer * 65;
+    // Beyond the continent's own mountains, west, south and north; the east stays an open sea horizon.
+    const segments = 130, radius = 1000 + layer * 160;
     for (let i = 0; i <= segments; i++) {
       const a = Math.PI * .39 + i / segments * Math.PI * 1.13, north = Math.max(0, Math.sin(a));
       const round = north > 0 ? .6 : 1, across = -Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** round;
@@ -76,7 +76,7 @@ function createRegionalBackdrop(scene: Scene): void {
       for (let row = 0; row < 3; row++) {
         const t = row / 2, r = radius + t * 35;
         const color = Color3.Lerp(haze, crest, t); colors.push(color.r, color.g, color.b, 1);
-        positions.push(35 + across * r, -8 + (peak + 8) * t, -150 + (north > 0 ? 2.5 * north ** round : Math.sin(a)) * r);
+        positions.push(300 + across * r, -8 + (peak + 8) * t * 2.6, -90 + (north > 0 ? 1.1 * north ** round : Math.sin(a)) * r);
       }
     }
     for (let i = 0; i < segments; i++) for (let row = 0; row < 2; row++) {

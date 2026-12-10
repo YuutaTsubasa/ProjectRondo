@@ -1,0 +1,164 @@
+import { CITY_BOUNDS, cityTerrainHeight } from '../city/cityPlan';
+import { FIELD_EDGE_Z, MEADOW_BOUNDS, MEADOW_PASSES, meadowHeight } from '../region/meadow';
+
+/**
+ * The land beyond the White City and its meadow: four regions, each with its wilds and a town, joined by
+ * roads. Axes as everywhere in the region: +Z north, east is -X, so the sea lies at low x and the land runs
+ * west (+X) and south (-Z). The city and the meadow (the "core") keep their own ground; the continent
+ * meets it seamlessly at their edges. A greybox: shapes and places, not dressing.
+ */
+export type LandId = 'forest' | 'volcano' | 'desert' | 'ice';
+export interface Land {
+  readonly id: LandId;
+  /** The region's name and the name of its wilds. */
+  readonly name: string; readonly wilds: string; readonly english: string;
+  /** Roughly the middle of the region: regions meet halfway between these. */
+  readonly x: number; readonly z: number;
+}
+export const LANDS: readonly Land[] = [
+  { id: 'forest', name: '妖精之森', wilds: '森林', english: 'FAIRY FOREST', x: 70, z: -600 },
+  { id: 'volcano', name: '火山地區', wilds: '火山地帶', english: 'VOLCANIC LANDS', x: 570, z: -640 },
+  { id: 'desert', name: '沙漠地區', wilds: '沙漠地帶', english: 'DESERT', x: 490, z: -110 },
+  { id: 'ice', name: '冰原地區', wilds: '冰原地帶', english: 'ICEFIELD', x: 370, z: 470 },
+];
+export type TownId = 'fairy-village' | 'hot-spring' | 'oasis' | 'ice-town';
+export interface Town {
+  readonly id: TownId; readonly land: LandId; readonly name: string; readonly english: string;
+  readonly x: number; readonly z: number;
+  /** The flat ground the town stands on. */
+  readonly radius: number;
+}
+export const TOWNS: readonly Town[] = [
+  { id: 'fairy-village', land: 'forest', name: '妖精村', english: 'FAIRY VILLAGE', x: 40, z: -640, radius: 42 },
+  { id: 'hot-spring', land: 'volcano', name: '溫泉鄉', english: 'HOT SPRING TOWN', x: 420, z: -560, radius: 40 },
+  { id: 'oasis', land: 'desert', name: '綠洲之都', english: 'OASIS CAPITAL', x: 500, z: -60, radius: 56 },
+  { id: 'ice-town', land: 'ice', name: '冰地鎮', english: 'ICE TOWN', x: 400, z: 420, radius: 42 },
+];
+export const CONTINENT_BOUNDS = { minX: -200, maxX: 800, minZ: -900, maxZ: 720 } as const;
+/** The volcano's summit, and the crater sunk into it. */
+export const VOLCANO = { x: 640, z: -720, height: 150, crater: 30 } as const;
+
+type Path = readonly (readonly [number, number])[];
+/**
+ * Roads, from the meadow's passes out to the towns and on round a ring. They start on the meadow's own
+ * trails, so the first stretch of each runs over the meadow's ground.
+ */
+export const CONTINENT_ROADS: readonly { readonly name: string; readonly path: Path }[] = [
+  { name: '南林道', path: [[18, -145], [5, -215], [MEADOW_PASSES.south.x, -275], [MEADOW_PASSES.south.x, -320], [20, -430], [40, -640]] },
+  { name: '西沙道', path: [[64, -170], [120, MEADOW_PASSES.west.z], [MEADOW_PASSES.west.x, MEADOW_PASSES.west.z], [300, -160], [420, -90], [500, -60]] },
+  { name: '北冰道', path: [[500, -60], [490, 120], [440, 270], [400, 420]] },
+  { name: '熔岩道', path: [[500, -60], [470, -250], [440, -420], [420, -560]] },
+  { name: '湯林道', path: [[420, -560], [280, -600], [140, -620], [40, -640]] },
+];
+
+const smooth = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
+const bump = (x: number, z: number, cx: number, cz: number, width: number) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (width * width));
+
+/** True for the city and the meadow, whose ground is their own. */
+export function inCore(x: number, z: number): boolean {
+  return x <= CITY_BOUNDS.maxX && z >= MEADOW_BOUNDS.minZ && z <= CITY_BOUNDS.maxZ;
+}
+/** The nearest point of the core, its ground height, and how far away it is. */
+function coreEdge(x: number, z: number): { y: number; distance: number } {
+  const cz = Math.max(MEADOW_BOUNDS.minZ, Math.min(CITY_BOUNDS.maxZ, z));
+  const cx = Math.max(cz < FIELD_EDGE_Z ? MEADOW_BOUNDS.minX : CITY_BOUNDS.minX, Math.min(CITY_BOUNDS.maxX, x));
+  return { y: cz < FIELD_EDGE_Z ? meadowHeight(cx, cz) : cityTerrainHeight(cx, cz), distance: Math.hypot(x - cx, z - cz) };
+}
+
+/** Each region's own lie of the land, in metres above the sea's datum. */
+const RELIEF: Record<LandId, (x: number, z: number) => number> = {
+  // Rolling, wooded hills with a few higher knolls.
+  forest: (x, z) => 7 + 4 * Math.sin(x * .031 + Math.cos(z * .017) * 1.7) * Math.cos(z * .027)
+    + 12 * bump(x, z, 150, -470, 60) + 10 * bump(x, z, -20, -780, 70) + 8 * bump(x, z, 190, -760, 55),
+  // Long dunes across the wind, over a slow swell; the oasis lies in a hollow.
+  desert: (x, z) => 15 + 3.4 * Math.sin((x * .8 + z * .6) * .05 + 2 * Math.sin(z * .013)) + 5 * Math.sin(x * .009) * Math.cos(z * .011)
+    - 6 * bump(x, z, 500, -60, 130),
+  // Basalt foothills climbing to the cone; the crater falls away inside the summit.
+  volcano: (x, z) => {
+    const d = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
+    return 14 + 2 * Math.sin(x * .07) * Math.sin(z * .05) + VOLCANO.height * Math.exp(-((d / 150) ** 1.5)) - 48 * Math.exp(-((d / VOLCANO.crater) ** 2));
+  },
+  // A high, wind-scoured plateau with ridges of old ice and a frozen lake.
+  ice: (x, z) => 18 + 5 * Math.sin(x * .021) * Math.cos(z * .026) + 9 * Math.max(0, Math.sin(x * .013 + z * .02)) ** 3
+    - 7 * bump(x, z, 280, 560, 70),
+};
+
+/** How much each region owns this point: soft near the borders, whole far from them. */
+export function landWeights(x: number, z: number): Record<LandId, number> {
+  const distances = LANDS.map(land => Math.hypot(x - land.x, z - land.z)), nearest = Math.min(...distances);
+  const raw = distances.map(d => Math.exp(-(d - nearest) / 70)), total = raw.reduce((a, b) => a + b, 0);
+  return Object.fromEntries(LANDS.map((land, i) => [land.id, raw[i] / total])) as Record<LandId, number>;
+}
+export function landAt(x: number, z: number): Land {
+  const weights = landWeights(x, z);
+  return LANDS.reduce((best, land) => weights[land.id] > weights[best.id] ? land : best, LANDS[0]);
+}
+
+function segmentPoint(x: number, z: number, [ax, az]: readonly [number, number], [bx, bz]: readonly [number, number]) {
+  const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+  return { x: ax + dx * t, z: az + dz * t };
+}
+/** The nearest point on any road outside the core, and how far it is. */
+export function nearestRoad(x: number, z: number): { x: number; z: number; distance: number } {
+  let best = { x, z, distance: Infinity };
+  for (const { path } of CONTINENT_ROADS) for (let i = 1; i < path.length; i++) {
+    const p = segmentPoint(x, z, path[i - 1], path[i]), distance = Math.hypot(x - p.x, z - p.z);
+    if (distance < best.distance) best = { ...p, distance };
+  }
+  return best;
+}
+
+/** The land before roads level it: regions, the ridges between them, the mountains round the edge, the towns. */
+function wildHeight(x: number, z: number, roadDistance: number): number {
+  const weights = landWeights(x, z);
+  let y = 0;
+  for (const land of LANDS) y += weights[land.id] * RELIEF[land.id](x, z);
+  // A ridge where two regions meet, broken wherever a road crosses and fading out by the towns.
+  const sorted = LANDS.map(land => Math.hypot(x - land.x, z - land.z)).sort((a, b) => a - b);
+  const town = Math.min(...TOWNS.map(t => Math.hypot(x - t.x, z - t.z) - t.radius));
+  y += 32 * Math.exp(-(((sorted[1] - sorted[0]) / 46) ** 2)) * smooth((roadDistance - 10) / 45) * smooth((town - 20) / 60);
+  // Mountains wall the continent in.
+  const b = CONTINENT_BOUNDS, inside = Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z);
+  y += 85 * smooth((110 - inside) / 110);
+  // Towns stand on level ground at the height the land had at their middle.
+  for (const t of TOWNS) {
+    const d = Math.hypot(x - t.x, z - t.z);
+    if (d < t.radius + 70) y += (townGround(t) - y) * (1 - smooth((d - t.radius) / 70));
+  }
+  return y;
+}
+const TOWN_GROUND = new Map<TownId, number>();
+/** A town's level ground: the land's own height at its middle, before ridges or roads. */
+export function townGround(town: Town): number {
+  let y = TOWN_GROUND.get(town.id);
+  if (y === undefined) {
+    const weights = landWeights(town.x, town.z);
+    y = Math.round(LANDS.reduce((sum, land) => sum + weights[land.id] * RELIEF[land.id](town.x, town.z), 0) * 10) / 10;
+    TOWN_GROUND.set(town.id, y);
+  }
+  return y;
+}
+
+/**
+ * Ground height outside the core. Roads are levelled across, taking the height of their centre line;
+ * near the core the land eases into the meadow's or the city's edge.
+ */
+export function continentHeight(x: number, z: number): number {
+  const road = nearestRoad(x, z);
+  let y = wildHeight(x, z, road.distance);
+  if (road.distance < 9) y += (wildHeight(road.x, road.z, 0) - y) * (1 - smooth((road.distance - 3.5) / 5.5));
+  const edge = coreEdge(x, z);
+  return edge.y + (y - edge.y) * smooth(edge.distance / 100);
+}
+/** Whether a point is on the continent outside the core. */
+export function onContinent(x: number, z: number): boolean {
+  const b = CONTINENT_BOUNDS;
+  return !inCore(x, z) && x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+}
+/** The town or the wilds at a point, as the location banner shows it. */
+export function continentLocation(x: number, z: number): string {
+  const town = TOWNS.find(t => Math.hypot(x - t.x, z - t.z) < t.radius + 25);
+  if (town) return `${town.name} · ${town.english}`;
+  const land = landAt(x, z);
+  return `${land.wilds} · ${land.english}`;
+}
