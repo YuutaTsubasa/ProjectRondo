@@ -86,14 +86,14 @@ export function createFolkFigure(scene: Scene, model: FolkModel, name: string): 
     bend(bone, angle) { still(); Quaternion.RotationAxisToRef(axis[bone], angle, turn); turn.multiplyToRef(base[bone], nodes[bone].rotationQuaternion!); },
     walk(phase, reach = 1) {
       const s = Math.sin(phase), c = Math.cos(phase);
-      figure.bend('L_Thigh', .42 * reach * s); figure.bend('R_Thigh', -.42 * reach * s);
-      figure.bend('L_Calf', -.75 * reach * Math.max(0, -c) - .08); figure.bend('R_Calf', -.75 * reach * Math.max(0, c) - .08);
+      figure.bend('L_Thigh', -.42 * reach * s); figure.bend('R_Thigh', .42 * reach * s);
+      figure.bend('L_Calf', .75 * reach * Math.max(0, -c) + .08); figure.bend('R_Calf', .75 * reach * Math.max(0, c) + .08);
       figure.bend('L_Upperarm', -.32 * reach * s); figure.bend('R_Upperarm', .32 * reach * s);
       figure.bend('L_Forearm', .3); figure.bend('R_Forearm', .3); figure.bend('Spine01', 0);
       root.position.y += Math.abs(c) * .025 * reach;
     },
     sit() {
-      for (const side of ['L', 'R'] as const) { figure.bend(`${side}_Thigh`, 1.45); figure.bend(`${side}_Calf`, -1.5); figure.bend(`${side}_Upperarm`, .25); figure.bend(`${side}_Forearm`, .5); }
+      for (const side of ['L', 'R'] as const) { figure.bend(`${side}_Thigh`, -1.45); figure.bend(`${side}_Calf`, 1.5); figure.bend(`${side}_Upperarm`, .25); figure.bend(`${side}_Forearm`, .5); }
       figure.bend('Spine01', 0);
       root.position.y += .56 - .58 * root.scaling.y;
     },

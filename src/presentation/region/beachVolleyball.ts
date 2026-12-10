@@ -144,19 +144,19 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
     const moving = Math.hypot(p.va, p.vl) > .5;
     if (p.state === 'dive') {
       // Flat out, arms reaching.
-      f.root.rotation.z = -1.25; f.bend('L_Upperarm', 2.7); f.bend('R_Upperarm', 2.7); f.bend('L_Thigh', -.2); f.bend('R_Thigh', -.2); f.bend('L_Calf', -.3); f.bend('R_Calf', -.3); f.bend('Spine01', 0);
+      f.root.rotation.z = -1.25; f.bend('L_Upperarm', 2.7); f.bend('R_Upperarm', 2.7); f.bend('L_Thigh', .2); f.bend('R_Thigh', .2); f.bend('L_Calf', .3); f.bend('R_Calf', .3); f.bend('Spine01', 0);
       f.root.position.y += .25;
     } else if (p.state === 'recover') {
-      for (const s of ['L', 'R'] as const) { f.bend(`${s}_Thigh`, 1.3); f.bend(`${s}_Calf`, -2); f.bend(`${s}_Upperarm`, .6); f.bend(`${s}_Forearm`, .4); }
+      for (const s of ['L', 'R'] as const) { f.bend(`${s}_Thigh`, -1.3); f.bend(`${s}_Calf`, 2); f.bend(`${s}_Upperarm`, .6); f.bend(`${s}_Forearm`, .4); }
       f.bend('Spine01', .4); f.root.position.y -= .45;
     } else if (!p.onGround) {
       // In the air: the hitting arm high, swung through when it strikes.
       const swing = p.lastHit < 8 ? 1.2 : 0;
       f.bend('R_Upperarm', 2.9 - swing * 1.4); f.bend('R_Forearm', .2); f.bend('L_Upperarm', 1.9); f.bend('L_Forearm', .5);
-      f.bend('L_Thigh', .5); f.bend('R_Thigh', .15); f.bend('L_Calf', -.9); f.bend('R_Calf', -.5); f.bend('Spine01', -.15 + swing * .3);
+      f.bend('L_Thigh', -.5); f.bend('R_Thigh', -.15); f.bend('L_Calf', .9); f.bend('R_Calf', .5); f.bend('Spine01', -.15 + swing * .3);
     } else if (p.lastHit < 14) {
       // A bump: arms out together, knees bent.
-      for (const s of ['L', 'R'] as const) { f.bend(`${s}_Upperarm`, 1.25); f.bend(`${s}_Forearm`, 0); f.bend(`${s}_Thigh`, .5); f.bend(`${s}_Calf`, -.8); }
+      for (const s of ['L', 'R'] as const) { f.bend(`${s}_Upperarm`, 1.25); f.bend(`${s}_Forearm`, 0); f.bend(`${s}_Thigh`, -.5); f.bend(`${s}_Calf`, .8); }
       f.bend('Spine01', .2); f.root.position.y -= .1;
     } else if (moving) {
       strides[k] += dt * 11;
