@@ -108,13 +108,20 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
   };
   const keyup = (event: KeyboardEvent) => { held.delete(event.key.toLowerCase()); }, release = () => held.clear();
   window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', release);
-  scene.onDisposeObservable.add(() => { window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', release); });
+  // Gamepad and touch: the hub's volley mode turns A into jump and X/B into hit, the touch buttons likewise.
+  const padOwner = deviceInput.registerGameplay(false, false, false, false, true);
+  const stopActions = deviceInput.onAction(action => {
+    if (!playing) return;
+    if (match.phase === 'over') { if (listener) start(listener); return; }
+    if (action === 'jump') pressed.jump = true; else pressed.hit = true;
+  });
+  scene.onDisposeObservable.add(() => { window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', release); stopActions(); padOwner.dispose(); });
 
   const anyHeld = (keys: readonly string[]) => keys.some(k => held.has(k));
   const playerInput = (): VolleyInput => {
-    const stick = deviceInput.axis();
+    const stick = deviceInput.axis(), buttons = deviceInput.held();
     const forward = (anyHeld(KEYS.forward) ? 1 : 0) - (anyHeld(KEYS.back) ? 1 : 0) + stick.y, right = (anyHeld(KEYS.right) ? 1 : 0) - (anyHeld(KEYS.left) ? 1 : 0) + stick.x;
-    const input = { forward: Math.max(-1, Math.min(1, forward)), right: Math.max(-1, Math.min(1, right)), jump: pressed.jump || anyHeld(KEYS.jump), hit: anyHeld(KEYS.hit), hitPressed: pressed.hit };
+    const input = { forward: Math.max(-1, Math.min(1, forward)), right: Math.max(-1, Math.min(1, right)), jump: pressed.jump || anyHeld(KEYS.jump) || buttons.has('jump'), hit: anyHeld(KEYS.hit) || buttons.has('attack'), hitPressed: pressed.hit };
     pressed = { jump: false, hit: false };
     return input;
   };
@@ -182,15 +189,18 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
     },
   };
 
+  /** Begins a match from the first serve, reporting the score as it changes. */
+  function start(onState: (state: VolleyState) => void) {
+    match = createBeachMatch(POINTS); ai = createBeachAi(1, AI_SKILL.normal); playing = true; carry = 0; eye = null; held.clear(); pressed = { jump: false, hit: false };
+    listener = onState; lastReport = ''; padOwner.setEnabled(true); report();
+  }
+
   return {
-    casters, receivers, view,
+    casters, receivers, view, start,
     get playing() { return playing; },
-    /** Begins a match from the first serve, reporting the score as it changes. */
-    start(onState: (state: VolleyState) => void) {
-      match = createBeachMatch(POINTS); ai = createBeachAi(1, AI_SKILL.normal); playing = true; carry = 0; eye = null; held.clear(); pressed = { jump: false, hit: false };
-      listener = onState; lastReport = ''; report();
-    },
-    stop() { playing = false; listener = null; match = createBeachMatch(POINTS); place(0); },
+    /** Holds the pad and touch buttons back, as while paused, without ending the match. */
+    suspend(on: boolean) { padOwner.setEnabled(playing && !on); },
+    stop() { playing = false; listener = null; padOwner.setEnabled(false); match = createBeachMatch(POINTS); place(0); },
     update(dt: number) {
       if (!playing) { // Waiting: the two stand by the net.
         place(dt); return;

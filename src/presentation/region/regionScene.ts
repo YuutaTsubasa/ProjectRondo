@@ -208,7 +208,7 @@ export async function createRegionScene(
     const region: RegionScene = {
       scene, player: rig.player, follow: rig.follow, audio, reset, teleport, lookThrough, playVolleyball, restartVolleyball: () => { if (volley.playing && volleyListener) volley.start(volleyListener); },
       getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
-      suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); },
+      suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
       dispose: () => { if (disposed) return; disposed = true; disposeLevel(scene, parts); },
     };
