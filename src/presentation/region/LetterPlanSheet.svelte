@@ -7,6 +7,7 @@
  import {letterSheetFrame} from './letterSheet';
  import type {MapPoint} from './hudGuide';
  import atlas from '../../content/regionAtlas.json';
+ import continent from '../../content/continentAtlas.json';
  /**
   * 白石郵政's route sheet: every house in the round on one north-up map, numbered, with the post office. It opens
   * when the letters are handed over and the clock waits for 出發, so the route is planned before it is run; during
@@ -24,7 +25,11 @@
  function key(event:KeyboardEvent){
   event.stopPropagation();
   const k=event.key.toLowerCase();
-  if(k==='escape'||k==='m'||k==='enter'){event.preventDefault();if(event.repeat)return;if(started)onClose();else if(k==='escape')onReturn();else onDepart();}
+  // Enter on a focused button is that button's; elsewhere on the sheet it sets off, or carries on.
+  if(k==='enter'&&event.target instanceof HTMLButtonElement)return;
+  const act=started?(k==='escape'||k==='m'||k==='enter')&&onClose:k==='escape'?onReturn:k==='enter'&&onDepart;
+  if(!act)return;
+  event.preventDefault();if(!event.repeat)act();
  }
 </script>
 <div class="letter-plan" role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1" use:regionModal onkeydown={key} onkeyup={event=>event.stopPropagation()}>
@@ -35,6 +40,8 @@
    <p class="lead">{started?`還有 ${round.addresses.length-round.delivered.length} 封 · 看路線單時計時暫停`:`${round.addresses.length} 封信 · 按「出發」才開始計時，先想好順序`}</p>
   </header>
   <svg class="map" viewBox={`${frame.x} ${frame.y} ${frame.width} ${frame.height}`} role="img" aria-label={`送信地圖，北方朝上：郵局與 ${round.addresses.length} 戶收件人家`}>
+   <!-- The continent under the city, so a sheet opened out in the fields is not blank around the player. -->
+   <image href={`${continent.image}?v=${continent.sha256.slice(0,12)}`} x={-continent.bounds.maxX} y={-continent.bounds.maxZ} width={continent.bounds.maxX-continent.bounds.minX} height={continent.bounds.maxZ-continent.bounds.minZ}/>
    <image href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={-atlas.bounds.maxX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ}/>
    <g class="office" transform={`translate(${-office.x} ${-office.z}) scale(${unit})`}>
     <rect x="-3.4" y="-3.4" width="6.8" height="6.8"/><text y="1.5">郵</text>

@@ -248,6 +248,11 @@ it('returns the letters on Escape, paying nothing, and keeps them through a paus
  await move('post');key('e');await settle();button('開始送信').click();await settle();
  document.querySelector('.letter-plan')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await settle();
  expect(document.querySelector('.letter-plan')).toBeNull();expect(letters()).toEqual([]);expect(document.body.textContent).toContain('信件已退回郵局');
+ // Enter on the focused 退回信件 is that button's, not a departure.
+ await move('post');key('e');await settle();button('開始送信').click();await settle();
+ const back=[...document.querySelectorAll<HTMLButtonElement>('.letter-plan button')].find(b=>b.textContent?.includes('退回信件'))!;back.focus();back.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await settle();
+ expect(document.querySelector('.letter-plan')).not.toBeNull();expect(document.querySelector('[aria-label="送信進度"]')).not.toBeNull();expect(document.body.textContent).not.toContain('計時開始');
+ back.click();await settle();expect(letters()).toEqual([]);
  await begin();await move('next letter');key('e');await settle();expect(letters()).toHaveLength(2);
  key('Escape');await settle();
  expect(letters()).toEqual([]);expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();expect(document.body.textContent).toContain('信件已退回郵局');
