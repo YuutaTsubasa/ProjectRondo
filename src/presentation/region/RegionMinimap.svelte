@@ -40,6 +40,8 @@
    </g>
    <g class="camera-heading" transform={`rotate(${heading})`}><path d="M0 0-31-55Q0-69 31-55Z" class="vision"/></g>
    <g class="player-heading" transform={`rotate(${playerHeading})`}><path d="m0-8 5 14-5-3-5 3Z" class="player"/></g>
+   <!-- Letters beyond the rim stay on it, pointing the way, so the whole round shows at once. -->
+   {#each letters.filter(p=>Math.hypot(p.x-position.x,p.z-position.z)>67/zoom) as p}{@const edge=minimapOffset(position,p,67/zoom)}<rect x={edge.x*zoom-2.6} y={edge.y*zoom-1.8} width="5.2" height="3.6" class="letter far"/>{/each}
    {#if marker}<g transform={`translate(${marker.x*zoom} ${marker.y*zoom})`}><path d="m0-7 7 7-7 7-7-7Z" class="target"/><circle r="2" fill="white"/></g>{/if}
   </g>
   <path d="M-82 0h4M78 0h4M0 78v4" class="ticks"/><text y="-77" class="north">N</text>
@@ -48,5 +50,5 @@
 </div>
 <style>
  .atlas-photo{filter:grayscale(.9) brightness(.58)}
- .minimap{width:170px;position:relative;filter:drop-shadow(0 2px 8px #132e4240)}svg{display:block;width:100%;overflow:visible}.outer{fill:#172d4018;stroke:#effaff70;stroke-width:.6}.ring{fill:none;stroke:#f3f9ffd9;stroke-width:.7}.water{fill:#142a42c9}.land{fill:#344557;stroke:#758aa1;stroke-width:1.3}.town{fill:#273543}.road{fill:none;stroke:#b0b8bd;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.building{fill:#81909c;stroke:#b6c2cb;stroke-width:.6}.place{fill:#cad9e4}.letter{fill:#f2c64a;stroke:#fff6d8;stroke-width:.4}.vision{fill:#64a4ff20;stroke:none}.player{fill:#c5eeff;stroke:#448cff;stroke-width:1.5;filter:drop-shadow(0 0 4px #508cff)}.target{fill:#3c73ff;stroke:#d2efff;stroke-width:1.3}.ticks{stroke:#e5f3ff;stroke-width:.6}.north{fill:white;font:400 11px var(--font-body);text-anchor:middle}
+ .minimap{width:170px;position:relative;filter:drop-shadow(0 2px 8px #132e4240)}svg{display:block;width:100%;overflow:visible}.outer{fill:#172d4018;stroke:#effaff70;stroke-width:.6}.ring{fill:none;stroke:#f3f9ffd9;stroke-width:.7}.water{fill:#142a42c9}.land{fill:#344557;stroke:#758aa1;stroke-width:1.3}.town{fill:#273543}.road{fill:none;stroke:#b0b8bd;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.building{fill:#81909c;stroke:#b6c2cb;stroke-width:.6}.place{fill:#cad9e4}.letter{fill:#f2c64a;stroke:#fff6d8;stroke-width:.4}.letter.far{stroke:#23406e;stroke-width:.7}.vision{fill:#64a4ff20;stroke:none}.player{fill:#c5eeff;stroke:#448cff;stroke-width:1.5;filter:drop-shadow(0 0 4px #508cff)}.target{fill:#3c73ff;stroke:#d2efff;stroke-width:1.3}.ticks{stroke:#e5f3ff;stroke-width:.6}.north{fill:white;font:400 11px var(--font-body);text-anchor:middle}
 </style>
