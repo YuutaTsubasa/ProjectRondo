@@ -1,0 +1,14 @@
+{
+  "size": 1024,
+  "bounds": {
+    "minX": -522,
+    "maxX": 1122,
+    "minZ": -912,
+    "maxZ": 732
+  },
+  "generatedAt": "2026-12-10T21:25:39.025Z",
+  "orientation": "north:+Z,east:-X",
+  "source": "createRegionScene",
+  "image": "/maps/continent-atlas.png",
+  "sha256": "dcd9242de3ebb63c29f27bffd0fc4fa37a0916ce60c641cbbd444e11bff3a586"
+}

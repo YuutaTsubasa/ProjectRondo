@@ -4,6 +4,7 @@
  import {REGION_MAP_PLACES,REGION_TRAILS,type RegionPlaceId} from '../../domain/region/regionLayout';
  import type {RegionPoint} from '../../domain/region/regionObjectives';
  import atlas from '../../content/regionAtlas.json';
+ import continent from '../../content/continentAtlas.json';
  import {visibleAtlasLabels} from './atlasLabels';
  let {position,selectedId,objectiveId,visited,onSelect}:{position:RegionPoint;selectedId:RegionPlaceId;objectiveId:string|null;visited:(id:string)=>boolean;onSelect:(id:RegionPlaceId)=>void}=$props();
  // SVG x runs east (-X in the world) and SVG y runs south (-Z).
@@ -18,24 +19,26 @@
  const markerPlaces=$derived([...REGION_MAP_PLACES.filter(p=>p.id!==selectedId),...REGION_MAP_PLACES.filter(p=>p.id===selectedId)]);
  const width=$derived(overviewWidth/zoom),height=$derived(overviewHeight/zoom);
  const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
- export function changeZoom(amount:number){zoom=clamp(zoom+amount,1,3.5);}
+ // Below 1 the map pulls back from the city to the whole continent.
+ const minZoom=overviewHeight/(continent.bounds.maxZ-continent.bounds.minZ);
+ export function changeZoom(amount:number){zoom=clamp(zoom+amount,minZoom,3.5);}
  export function currentPosition(){cx=-position.x;cy=-position.z;}
  export function overview(){zoom=1;cx=overviewX;cy=overviewY;}
  export function toggleMarkers(){markers=!markers;}
  export function focusPlace(id:RegionPlaceId){const p=REGION_MAP_PLACES.find(p=>p.id===id);if(p){cx=-p.x;cy=-p.z;}}
  function down(e:PointerEvent){if(e.button!==0||(e.target as Element).closest('[role="button"]'))return;surface.focus();drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx,cy};surface.setPointerCapture(e.pointerId);}
- function move(e:PointerEvent){if(!drag||drag.id!==e.pointerId)return;const r=surface.getBoundingClientRect(),scale=Math.min(r.width/width,r.height/height);if(!scale)return;cx=clamp(drag.cx-(e.clientX-drag.x)/scale,-atlas.bounds.maxX,-atlas.bounds.minX);cy=clamp(drag.cy-(e.clientY-drag.y)/scale,-atlas.bounds.maxZ,-atlas.bounds.minZ);}
+ function move(e:PointerEvent){if(!drag||drag.id!==e.pointerId)return;const r=surface.getBoundingClientRect(),scale=Math.min(r.width/width,r.height/height);if(!scale)return;cx=clamp(drag.cx-(e.clientX-drag.x)/scale,-continent.bounds.maxX,-continent.bounds.minX);cy=clamp(drag.cy-(e.clientY-drag.y)/scale,-continent.bounds.maxZ,-continent.bounds.minZ);}
  function up(e:PointerEvent){if(drag?.id!==e.pointerId)return;drag=undefined;if(surface.hasPointerCapture(e.pointerId))surface.releasePointerCapture(e.pointerId);}
  function wheel(e:WheelEvent){e.preventDefault();changeZoom(e.deltaY<0?.2:-.2);}
- function key(e:KeyboardEvent){const step=20/zoom;if(e.key==='ArrowLeft')cx=clamp(cx-step,-atlas.bounds.maxX,-atlas.bounds.minX);else if(e.key==='ArrowRight')cx=clamp(cx+step,-atlas.bounds.maxX,-atlas.bounds.minX);else if(e.key==='ArrowUp')cy=clamp(cy-step,-atlas.bounds.maxZ,-atlas.bounds.minZ);else if(e.key==='ArrowDown')cy=clamp(cy+step,-atlas.bounds.maxZ,-atlas.bounds.minZ);else return;e.preventDefault();e.stopPropagation();}
+ function key(e:KeyboardEvent){const step=20/zoom;if(e.key==='ArrowLeft')cx=clamp(cx-step,-continent.bounds.maxX,-continent.bounds.minX);else if(e.key==='ArrowRight')cx=clamp(cx+step,-continent.bounds.maxX,-continent.bounds.minX);else if(e.key==='ArrowUp')cy=clamp(cy-step,-continent.bounds.maxZ,-continent.bounds.minZ);else if(e.key==='ArrowDown')cy=clamp(cy+step,-continent.bounds.maxZ,-continent.bounds.minZ);else return;e.preventDefault();e.stopPropagation();}
  function markerKey(e:KeyboardEvent,id:RegionPlaceId){if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();onSelect(id);}}
 </script>
 <div class="atlas-wrap">
  <!-- This SVG is a scoped, keyboard-pannable map; its markers and toolbar also expose named controls. -->
  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
  <svg bind:this={surface} data-region-atlas class="atlas" viewBox={`${cx-width/2} ${cy-height/2} ${width} ${height}`} role="application" aria-roledescription="可縮放地圖" aria-label="白色王城與周邊地圖，方向鍵移動" tabindex="0" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onlostpointercapture={()=>drag=undefined} onwheel={wheel} onkeydown={key}>
-  <rect x="-1000" y="-1000" width="2000" height="2000" class="ocean"/>
-  {#if !failed}<image class="capture" href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={-atlas.bounds.maxX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ} onerror={()=>failed=true}/>
+  <rect x="-2000" y="-2000" width="4000" height="4000" class="ocean"/>
+  {#if !failed}<image class="capture" href={`${continent.image}?v=${continent.sha256.slice(0,12)}`} x={-continent.bounds.maxX} y={-continent.bounds.maxZ} width={continent.bounds.maxX-continent.bounds.minX} height={continent.bounds.maxZ-continent.bounds.minZ}/><image class="capture" href={`${atlas.image}?v=${atlas.sha256.slice(0,12)}`} x={-atlas.bounds.maxX} y={-atlas.bounds.maxZ} width={atlas.bounds.maxX-atlas.bounds.minX} height={atlas.bounds.maxZ-atlas.bounds.minZ} onerror={()=>failed=true}/>
   {:else}<g class="fallback"><path d="M-210-400H96V-300L72-205 46-125V-50L60 22 80 63 73 166 83 225 67 275 20 290H-210Z"/>{#each REGION_TRAILS as trail}<polyline points={trail.map(([x,z])=>`${-x},${-z}`).join(' ')}/>{/each}</g>{/if}
   <g class="routes" aria-hidden="true">{#each REGION_TRAILS as trail}<polyline points={trail.map(([x,z])=>`${-x},${-z}`).join(' ')}/>{/each}</g>
   {#if markers}{#each markerPlaces as place}
@@ -43,7 +46,7 @@
     <rect class="hit" x="-12" y="-14" width={labelled.has(place.id)?85:24} height="28"/>
     <path class="label-bg" d="M3-7H69L74 0 69 7H3Z"/>
     <path class="halo" d="M0-12 12 0 0 12-12 0Z"/><path class="shell" d="M0-8 8 0 0 8-8 0Z"/>
-    {#if place.kind==='expedition'}<path class="glyph" d="M-3 3v-4q3-5 6 0v4M-5 3H5"/>{:else if place.kind==='vista'}<path class="glyph" d="m-4 3 3-6 3 4 2-3 2 5Z"/>{:else}<path class="glyph" d="M-3-4.5H3V4.5H-3ZM0-2.5v5"/>{/if}
+    {#if place.kind==='expedition'}<path class="glyph" d="M-3 3v-4q3-5 6 0v4M-5 3H5"/>{:else if place.kind==='vista'}<path class="glyph" d="m-4 3 3-6 3 4 2-3 2 5Z"/>{:else if place.kind==='post'}<path class="glyph" d="M-4.5-3H4.5V3.5H-4.5ZM-4.5-3 0 .5 4.5-3"/>{:else}<path class="glyph" d="M-3-4.5H3V4.5H-3ZM0-2.5v5"/>{/if}
     <text x="14" y="2.7">{place.name}</text>
     {#if objectiveId===place.id}<path class="quest" d="m-3-17 3 3 3-3"/>{/if}
    </g>

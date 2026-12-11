@@ -4,7 +4,8 @@ import {Scene} from '@babylonjs/core/scene';
 import {Vector3,Matrix} from '@babylonjs/core/Maths/math.vector';
 import {Viewport} from '@babylonjs/core/Maths/math.viewport';
 import {REGION_BOUNDS} from '../../src/domain/region/regionLayout';
-import {atlasCaptureBounds,createAtlasCamera} from '../../src/presentation/region/regionAtlasCapture';
+import {CONTINENT_BOUNDS} from '../../src/domain/continent/continent';
+import {atlasCaptureBounds,continentCaptureBounds,createAtlasCamera} from '../../src/presentation/region/regionAtlasCapture';
 it('frames the entire playable region with square world-space pixels',()=>{
  const b=atlasCaptureBounds();
  expect(b.maxX-b.minX).toBe(b.maxZ-b.minZ);
@@ -30,5 +31,15 @@ it('ships a real capture with matching dimensions, source bounds and cache recei
  const png=readFileSync('public/maps/white-tide-atlas.png');
  expect(png.readUInt32BE(16)).toBe(receipt.size);expect(png.readUInt32BE(20)).toBe(receipt.size);
  expect(receipt.bounds).toEqual(atlasCaptureBounds());
+ expect(createHash('sha256').update(png).digest('hex')).toBe(receipt.sha256);
+});
+it('ships the continent map that lies under the city map, covering both',async()=>{
+ const {readFileSync}=await import('node:fs');const {createHash}=await import('node:crypto');
+ const b=continentCaptureBounds();
+ expect(b.maxX-b.minX).toBe(b.maxZ-b.minZ);
+ for(const inner of [REGION_BOUNDS,CONTINENT_BOUNDS,atlasCaptureBounds()]){expect(b.minX).toBeLessThanOrEqual(inner.minX);expect(b.maxX).toBeGreaterThanOrEqual(inner.maxX);expect(b.minZ).toBeLessThanOrEqual(inner.minZ);expect(b.maxZ).toBeGreaterThanOrEqual(inner.maxZ);}
+ const receipt=JSON.parse(readFileSync('src/content/continentAtlas.json','utf8'));
+ const png=readFileSync('public/maps/continent-atlas.png');
+ expect(png.readUInt32BE(16)).toBe(receipt.size);expect(receipt.bounds).toEqual(b);expect(receipt.image).toBe('/maps/continent-atlas.png');
  expect(createHash('sha256').update(png).digest('hex')).toBe(receipt.sha256);
 });

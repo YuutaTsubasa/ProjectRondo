@@ -1,6 +1,7 @@
 import {describe,expect,it} from 'vitest';
 import {CITY_LOTS,insideOutline} from '../../src/domain/city/cityPlan';
 import {isRegionPositionSafe,regionHeight} from '../../src/domain/region/regionLayout';
+import {CONTINENT_BOUNDS} from '../../src/domain/continent/continent';
 import {nearbyRegionPlace} from '../../src/domain/region/regionObjectives';
 import {
  PARLOR_FRONT,PARLOR_DOOR_GAP,PARLOR_ENTRANCE,PARLOR_RETURN,PARLOR_ROOM,PARLOR_SPAWN,PARLOR_EXIT,PARLOR_HOST,PARLOR_TABLES,
@@ -79,10 +80,11 @@ describe('talking to 一目元',()=>{
 });
 
 describe('the parlor inside the region world',()=>{
- it('sits behind the western ridges, outside every region position, so the two never overlap',()=>{
+ it('sits beyond the continent and its distant ridges, outside every region position, so the two never overlap',()=>{
   const corners=[[PARLOR_ROOM.minX,PARLOR_ROOM.minZ],[PARLOR_ROOM.maxX,PARLOR_ROOM.maxZ]].map(([x,z])=>fromParlorRoom({x,y:1.2,z}));
   for(const c of corners)expect(isRegionPositionSafe(c)).toBe(false);
-  expect(PARLOR_ORIGIN.x+PARLOR_ROOM.minX).toBeGreaterThan(35+255+65+35);
+  // Past the continent's western mountains and the distant ridges drawn beyond them (centred at x 300, out to 1160 m).
+  expect(PARLOR_ORIGIN.x+PARLOR_ROOM.minX).toBeGreaterThan(Math.max(CONTINENT_BOUNDS.maxX,300+1160+35));
  });
  it('converts between room and world coordinates',()=>{
   const p={x:1,y:2,z:3};

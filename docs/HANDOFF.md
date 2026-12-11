@@ -1,7 +1,27 @@
 # ProjectRondo — Developer Handoff
 
-Last updated: 2026-12-10. Purpose: everything the next machine / developer / Claude session needs to
+Last updated: 2026-12-11. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
+
+## 白石郵政 letter round (2026-12-11)
+
+**Post office.** 白石郵政 keeps the corner shop at the top of South Street, west side, just below Tower Square:
+`POST_OFFICE` (1.31, 6, 22.33) in `domain/post/postOffice.ts`, facing `POST_FRONT` (east). `presentation/town/
+postFrontage.ts` hangs the signboard, a red pillar box and a counter desk on that shop; the sign font subset now
+includes 郵政. It is a map place (`'post'` in `regionLayout.ts`, trackable; minimap, atlas and map list know it).
+
+**Round.** `送信 · 白石郵政` at the counter offers a round (`domain/post/letterRound.ts`, pure, seeded): 3 letters
+for the first round, one more per round up to 5, to spread reachable doors of the 179 homes on the walk grid
+(`createCityWalkGrid`, shared with the folk). Par = the shortest open route over the walk grid (all orders tried)
+at run speed 8 m/s plus 1.5 s per stop. Grade by time ÷ par: S ≤ 1.1, A ≤ 1.3, B ≤ 1.6, else C. Doors get a beam,
+halo and envelope (`presentation/region/letterMarkers.ts`); the HUD, compass and minimap guide to the nearest
+letter; `投遞信件` delivers. The clock is the scene's `playTime()` (frame time clamped like the knight's step, stops
+while paused). Escape (or 返回王城南門 from the pause menu) returns the letters; a pause alone keeps the round, its clock stopped. The result card shows time, par, grade, postage and your
+order against the shortest.
+
+**Postage** is only recorded: `rondo.post.v1` (`app/postSave.ts`: rounds, total pay, grade counts, best ratio).
+There is no wallet yet; when one exists it should absorb this total once and then credit rounds directly.
+Par is uncalibrated against real play (only scripted runs that teleport, which get S trivially).
 
 ## Outdoor stages, fishing, the knight at the net (2026-12-10)
 
@@ -1231,7 +1251,7 @@ Validation: 100 tests across 13 suites, clean typecheck, production build (only 
 
 ## White Palace mahjong parlor and 一目元 (2026-11-02)
 
-The middle east townhouse on Ivory Street (`east-house-1`) is now enterable as **白石台麻館**, a Taiwanese mahjong parlor. A hanging signboard and two lanterns mark its door (`presentation/town/parlorFrontage.ts`); standing at the door offers **進入**. Update (2026-11-03): the room is no longer its own scene. `parlorInterior.ts` builds the room and 一目元 inside the region world at `PARLOR_ORIGIN` (x=240, far east beyond the coast, fully enclosed), and the door is a ~0.3 s fade (`.door-fade` in `RegionSession`) plus `RegionScene.teleport`, which also turns the follow camera (`FollowCamera.snap(heading)`). No loading page, and the town music keeps playing. Being indoors is derived from position (`inParlor`); the region save keeps the door as the safe position while indoors, and a save at the door resumes facing the street. The room's two point lights are limited to its own meshes. Reduced motion cuts without the fade.
+The middle east townhouse on Ivory Street (`east-house-1`) is now enterable as **白石台麻館**, a Taiwanese mahjong parlor. A hanging signboard and two lanterns mark its door (`presentation/town/parlorFrontage.ts`); standing at the door offers **進入**. Update (2026-11-03): the room is no longer its own scene. `parlorInterior.ts` builds the room and 一目元 inside the region world at `PARLOR_ORIGIN` (fully enclosed; since 2026-12-11 at x=1700, past the continent's western mountains and the distant ridges), and the door is a ~0.3 s fade (`.door-fade` in `RegionSession`) plus `RegionScene.teleport`, which also turns the follow camera (`FollowCamera.snap(heading)`). No loading page, and the town music keeps playing. Being indoors is derived from position (`inParlor`); the region save keeps the door as the safe position while indoors, and a save at the door resumes facing the street. The room's two point lights are limited to its own meshes. Reduced motion cuts without the fade.
 
 `domain/town/mahjongParlor.ts` owns the door, return point, room bounds, four tables and their chairs, the host seat and the talk rotation. The room (`parlorRoom.ts`) is code-authored: ivory stone walls with wainscot, timber floor, side windows, four green-felt tables with thin-instanced tile walls/hands/discards, chairs, a tea cabinet, the parlor plaque, lanterns and pendant lamps. Signs draw text onto a DynamicTexture shown on BACKSIDE planes (in the right-handed scene that plane faces +z and reads unmirrored).
 
@@ -1263,3 +1283,58 @@ earlier material/outline/shadow experiments were noise from a whole-frame pixel 
 Fix: `attachRigidSkinnedMeshes` re-parents single-joint meshes under their joint at the inverse bind transform after seating
 (knight and menu portrait); verified in the trial at the distances that striped before, idle and running. AVG video portraits
 still show the earlier knight (separate asset, todo).
+
+## The continent beyond the meadow (2026-12-11, greybox)
+
+The user's plan for after the White City is in `docs/design/continent-plan.md`. The land is greyboxed first; directions were left to Claude, to change later. Axes: +Z north, **east is −X** (the sea). The four regions:
+
+- 妖精之森: south of the meadow, with 妖精村.
+- 沙漠地區: west over the ridge, with 綠洲之都.
+- 火山地區: south-west, with 溫泉鄉 and the volcano.
+- 冰原地區: north-west behind the city, with 冰地鎮.
+
+**Domain**
+
+- `domain/continent/continent.ts` holds `LANDS`, `TOWNS`, `CONTINENT_ROADS` and `CONTINENT_BOUNDS` (x −200..800, z −900..720), plus `continentHeight`, `landAt`/`landWeights` and `continentLocation`.
+- Terrain:
+  - Each land has its own relief (desert base 15 with an oasis hollow; a volcano cone with a crater; an ice plateau with a frozen lake).
+  - 32 m ridges part the lands and are cut where roads and towns are.
+  - Walling mountains crest about 75 m inside the edge and fall to the sea beyond.
+  - Roads are levelled within 9 m, and towns are flattened.
+- Within 100 m of the city and meadow the land blends into them, so there is no step.
+- The meadow rim has two passes, `MEADOW_PASSES` (west at z −190, south at x −10).
+- `regionHeight`, `isRegionPositionSafe` and `regionLocation` defer to the continent outside the core.
+- `towns.ts`: house lots on two rings, each town's post office (`TOWN_POST_OFFICES`) and road exits.
+- `signposts.ts`: a post at each junction, pass and town gate, with a board per road.
+
+**Presentation**
+
+- `continentTerrain.ts` streams chunks of about 160 m:
+  - drawn within 900 m;
+  - Havok physics within 140 m (dropped beyond 220 m);
+  - one chunk is built every 4 frames, nearest first;
+  - `teleport` builds the chunks under the destination at once.
+- Each chunk has a vertex-coloured ground and seeded thin-instance plants and rocks. Each copy needs `makeGeometryUnique()`, or every chunk shows the last chunk's instances.
+- `continentTowns.ts` gives each town one merged greybox: mushroom huts and a great tree; domes and an ice tower; timber houses and three hot pools; flat-roof houses, palms and a palace. Each also gets a red-roofed post office with a post box.
+- `continentSignposts.ts` draws the signposts. Their DynamicTexture text is drawn mirrored, because CreatePlane shows it mirrored.
+- The mahjong room moved to x 1700, because x 500 is now desert.
+
+**Tests:** `tests/domain/continent.test.ts` and `tests/presentation/continentChunks.test.ts`. They check:
+
+- no step at the seams;
+- passes low and rim high;
+- roads under 24° and above the sea, and every town reachable;
+- towns level and in their own land;
+- lots clear of roads and each other;
+- signposts beside the road;
+- chunks covering the land without overlapping the core.
+
+**Not done**
+
+- The map and minimap still show only the old atlas; towns are not map places yet.
+- No vistas or compass targets on the continent.
+- Plants are primitives.
+- No regional music yet: anywhere on the continent plays the meadow track (`regionScene`, `onContinent`).
+- Towns have no NPCs or doors.
+- Money, items, the regional games (妖精網球, 溫泉經營, 打雪仗, 沙漠機車), the 40 regional stages and the town marathons are later work.
+
