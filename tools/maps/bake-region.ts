@@ -16,9 +16,10 @@ const bake=async(continent:boolean)=>{
  try{
   const built=await createRegionScene(engine,canvas);if(!live){built.dispose();return;}region=built;built.suspendInput(true);built.audio.dispose();
   const scene=built.scene;scene.physicsEnabled=false;scene.animationsEnabled=false;scene.particlesEnabled=false;scene.fogMode=Scene.FOGMODE_NONE;
-  built.player.root.setEnabled(false);for(const mesh of scene.meshes)if(mesh.infiniteDistance||mesh.name.startsWith('region-distant-ridge'))mesh.setEnabled(false);
-  // In the game the sea runs on behind the western hills; on the map that would make the land an island.
-  const sea=scene.getMeshByName('region-sea')!;sea.scaling.x=2;sea.position.x=-1630;
+  built.player.root.setEnabled(false);for(const mesh of scene.meshes)if(mesh.infiniteDistance)mesh.setEnabled(false);
+  // The city map is drawn over the continent's, so on it the sea must stop at the city's own shore: west of
+  // that the continent's map shows through. The continent map keeps the whole sea round the island.
+  if(!continent){const sea=scene.getMeshByName('region-sea')!;sea.scaling.x=2;sea.position.x=-1630;}
   if(continent)built.revealContinent();
   const bounds=continent?continentCaptureBounds():atlasCaptureBounds();scene.activeCamera=createAtlasCamera(scene,bounds);scene.clearColor=Color4.FromHexString('#253c53ff');
   scene.imageProcessingConfiguration.applyByPostProcess=false;
