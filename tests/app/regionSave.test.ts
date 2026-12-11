@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest';
-import {readRegionSave,writeRegionSave,REGION_SAVE_KEY,hasRegionSave,backupRegionSave} from '../../src/app/regionSave';
+import {readRegionSave,writeRegionSave,REGION_SAVE_KEY,hasRegionSave,backupRegionSave,hasUnloadableRegionSave} from '../../src/app/regionSave';
 import {createRegionProgress} from '../../src/domain/region/regionProgress';
 it('round-trips progress and a supported position',()=>{
  const memory=new Map<string,string>();const storage={getItem:(k:string)=>memory.get(k)??null,setItem:(k:string,v:string)=>{memory.set(k,v);}};
@@ -41,4 +41,15 @@ it('resumes old-town positions at the gate, and new ones on the surface the play
  expect(load({position:{x:10,y:13.2,z:188}})).toEqual({x:0,y:1.3,z:-54});
  expect(load({city:2,position:{x:82,y:37.1,z:163}})).toEqual({x:82,y:37.3,z:163});
  expect(load({city:2,position:{x:40,y:42.6,z:309}}).y).toBeGreaterThan(40);
+});
+
+it('flags a stored slot that cannot be loaded so a continuing entry can back it up first',()=>{
+ const store=(entries:Record<string,string>)=>({getItem:(key:string)=>entries[key]??null});
+ const valid=JSON.stringify({version:1,progress:createRegionProgress(),position:{x:0,y:1.3,z:-35}});
+ expect(hasUnloadableRegionSave(store({}))).toBe(false);
+ expect(hasUnloadableRegionSave(store({'rondo.first-region.v1':valid}))).toBe(false);
+ expect(hasUnloadableRegionSave(store({'rondo.first-region.v1':'{bad'}))).toBe(true);
+ expect(hasUnloadableRegionSave(store({'rondo.first-region.v1':JSON.stringify({version:2,progress:createRegionProgress()})}))).toBe(true);
+ expect(hasUnloadableRegionSave(store({'rondo.first-region.v1':JSON.stringify({version:1,progress:{version:1,discoveries:'nope'}})}))).toBe(true);
+ expect(hasUnloadableRegionSave({getItem:()=>{throw new Error('blocked');}})).toBe(false);
 });

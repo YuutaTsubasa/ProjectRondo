@@ -37,3 +37,7 @@ export function hasRegionSave(storage?:ReadStorage):boolean{return inspectRegion
 export function backupRegionSave(storage?:(ReadStorage&WriteStorage)):boolean{
  try{const raw=storage?.getItem(REGION_SAVE_KEY);if(raw)storage!.setItem(REGION_SAVE_KEY+'.backup',raw);return true;}catch{return false;}
 }
+/** A stored slot that won't load; a continuing entry would otherwise replace it on its first save. */
+export function hasUnloadableRegionSave(storage?:ReadStorage):boolean{
+ try{return !!storage?.getItem(REGION_SAVE_KEY)&&!inspectRegionSave(storage).available;}catch{return false;}
+}

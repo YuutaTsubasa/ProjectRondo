@@ -3,6 +3,14 @@
 Last updated: 2026-12-11. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## EXTRA > 白色王城 keeps an unreadable slot (2026-12-11)
+
+The `town` entry resumes the current slot without `freshStart`, so a slot that exists but won't load would be
+replaced by the first auto-save. `App.svelte` now backs it up first (`hasUnloadableRegionSave` +
+`backupRegionSave`, like NEW GAME); if the backup fails the menu shows an error and stays. This is the one item
+left from PR #52; its other follow-ups were overtaken by main (course stages rebuilt, the chapter story dropped,
+falls already recover to the last foothold).
+
 ## 白石郵政 letter round (2026-12-11)
 
 **Post office.** 白石郵政 keeps the corner shop at the top of South Street, west side, just below Tower Square:
