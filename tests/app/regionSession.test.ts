@@ -213,7 +213,15 @@ it('takes a letter round from the post office counter, guides door to door and p
  const world=()=>document.querySelector('[data-world-paused]')!,letters=()=>JSON.parse(world().getAttribute('data-letters')!);
  key('e');await settle();expect(document.querySelector('[role=dialog][aria-label="白石郵政櫃台"]')).not.toBeNull();expect(document.body.textContent).toContain('3 封信');
  button('開始送信').click();await settle();
- expect(world().getAttribute('data-world-paused')).toBe('false');expect(letters()).toHaveLength(3);
+ // The route sheet comes first: every house, numbered, with the world (and so the clock) held until 出發.
+ const sheet=()=>document.querySelector<HTMLElement>('.letter-plan');
+ expect(sheet()).not.toBeNull();expect(sheet()!.querySelectorAll('li')).toHaveLength(3);expect(sheet()!.querySelectorAll('.stop')).toHaveLength(3);
+ expect(world().getAttribute('data-world-paused')).toBe('true');expect(letters()).toHaveLength(3);
+ button('出發 · 開始計時').click();await settle();
+ expect(sheet()).toBeNull();expect(world().getAttribute('data-world-paused')).toBe('false');expect(letters()).toHaveLength(3);
+ // M brings the sheet back mid-round instead of the region map, and M again closes it.
+ key('m');await settle();expect(sheet()).not.toBeNull();expect(document.querySelector('.map-screen')).toBeNull();expect(world().getAttribute('data-world-paused')).toBe('true');
+ sheet()!.dispatchEvent(new KeyboardEvent('keydown',{key:'m',bubbles:true,cancelable:true}));await settle();expect(sheet()).toBeNull();expect(world().getAttribute('data-world-paused')).toBe('false');
  // The HUD stays up while walking the round, with its own overlay and guidance to a letter.
  expect(document.querySelector('.hud')).not.toBeNull();expect(document.querySelector('.hud')!.closest('[hidden]')).toBeNull();
  expect(document.querySelector('[aria-label="送信進度"]')).not.toBeNull();expect(document.querySelector('[aria-label="剩餘信件 3 封，共 3 封"]')).not.toBeNull();
@@ -235,7 +243,16 @@ it('returns the letters on Escape, paying nothing, and keeps them through a paus
  const {POST_SAVE_KEY}=await import('../../src/app/postSave');
  await start();
  const world=()=>document.querySelector('[data-world-paused]')!,letters=()=>JSON.parse(world().getAttribute('data-letters')!);
- const begin=async()=>{await move('post');key('e');await settle();button('開始送信').click();await settle();expect(letters()).toHaveLength(3);};
+ const begin=async()=>{await move('post');key('e');await settle();button('開始送信').click();await settle();button('出發 · 開始計時').click();await settle();expect(letters()).toHaveLength(3);};
+ // Esc on the route sheet, before setting off, hands the letters back too.
+ await move('post');key('e');await settle();button('開始送信').click();await settle();
+ document.querySelector('.letter-plan')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await settle();
+ expect(document.querySelector('.letter-plan')).toBeNull();expect(letters()).toEqual([]);expect(document.body.textContent).toContain('信件已退回郵局');
+ // Enter on the focused 退回信件 is that button's, not a departure.
+ await move('post');key('e');await settle();button('開始送信').click();await settle();
+ const back=[...document.querySelectorAll<HTMLButtonElement>('.letter-plan button')].find(b=>b.textContent?.includes('退回信件'))!;back.focus();back.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await settle();
+ expect(document.querySelector('.letter-plan')).not.toBeNull();expect(document.querySelector('[aria-label="送信進度"]')).not.toBeNull();expect(document.body.textContent).not.toContain('計時開始');
+ back.click();await settle();expect(letters()).toEqual([]);
  await begin();await move('next letter');key('e');await settle();expect(letters()).toHaveLength(2);
  key('Escape');await settle();
  expect(letters()).toEqual([]);expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();expect(document.body.textContent).toContain('信件已退回郵局');

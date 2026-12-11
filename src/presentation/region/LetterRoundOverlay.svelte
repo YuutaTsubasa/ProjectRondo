@@ -1,15 +1,17 @@
 <script lang="ts">
  import {inputStatus} from '../input/deviceInput';
+ import {inputHint} from '../input/hints';
  import {formatLetterTime} from './letterTime';
  let {left,total,seconds,par}:{left:number;total:number;seconds:number;par:number}=$props();
  const leave=$derived($inputStatus.device==='gamepad'?($inputStatus.family==='playstation'?'OPTIONS':'START'):$inputStatus.device==='touch'?'暫停':'Esc');
+ const sheet=$derived($inputStatus.device==='touch'?'地圖鍵':inputHint('M',$inputStatus));
  const over=$derived(seconds>par);
 </script>
 <section class="letters" aria-label="送信進度">
  <header><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M2 3h28v18H2zM2 3l14 10L30 3"/></svg>送信中 · 白石郵政</header>
  <p class="left" aria-label={`剩餘信件 ${left} 封，共 ${total} 封`}><b>{left}</b><small>/ {total} 封</small></p>
  <p class="clock" class:over aria-label={`經過時間 ${formatLetterTime(seconds)}，標準時間 ${formatLetterTime(par)}`}><span>{formatLetterTime(seconds)}</span><small>標準 {formatLetterTime(par)}</small></p>
- <p class="help">{leave} 退回信件</p>
+ <p class="help">{sheet} 路線單　{leave} 退回信件</p>
 </section>
 <style>
  .letters{position:fixed;right:max(65px,5.3cqw);top:calc(27px + 110px * 1.4);width:230px;box-sizing:border-box;padding:12px 16px 10px;pointer-events:none;color:#fffdf4;font-family:var(--font-body);background:linear-gradient(#173d74f2,#0f2b55f2);border:1px solid #f2c64a;border-left:3px solid #f2c64a;box-shadow:0 6px 20px #04142b40}
