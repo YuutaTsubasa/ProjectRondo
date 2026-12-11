@@ -61,10 +61,9 @@ const SEA_FLOOR = -7;
 
 /**
  * The continent's coast on its landward sides (west, south and north): an oval round the four regions, pushed
- * out into capes and pulled in to bays, so the sea goes all the way round and a boat can one day sail it. The
- * east is the city's own sea and keeps its shore (SHORE_X).
+ * out into capes and pulled in to bays, so the sea goes all the way round and a boat can one day sail it. These
+ * are the oval's middle and its reach each way; its east side lies out in the city's sea, past the east shore.
  */
-/** The oval's middle and its reach each way. Its east side lies out in the city's sea, past SHORE_X's shore. */
 export const COAST = { x: 330, z: -90, west: 600, east: 700, north: 900, south: 860 } as const;
 /** Capes and bays: a few slow waves round the oval, as fractions of its radius. */
 const coastWave = (angle: number) => .06 * Math.sin(3 * angle + .7) + .045 * Math.sin(5 * angle + 2.1) + .03 * Math.sin(8 * angle + 4) + .015 * Math.sin(13 * angle + 1);
