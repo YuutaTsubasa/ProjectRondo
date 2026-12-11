@@ -4,6 +4,7 @@ import { createWalkGrid, type WalkGrid } from '../../domain/city/cityWalks';
 import { createTownsfolk, type Home, type Walker } from '../../domain/city/townsfolk';
 import { cityObstacles, citySpots } from './cityDressing';
 import { createFolkFigure, type FolkFigure, type FolkModel } from './folkFigure';
+import type { FootGround } from '../babylon/legIk';
 
 /** People further from the camera than this are not drawn; at most this many of each model are. */
 const RANGE = 70, POOL = 16;
@@ -11,7 +12,7 @@ const RANGE = 70, POOL = 16;
 /** The walk grid round the city's furniture, which the townsfolk and the letter round share. */
 export const createCityWalkGrid = (): WalkGrid => createWalkGrid(cityObstacles());
 /** The city's residents, drawn from the stage hosts' two models; `homes` are the houses' front steps. */
-export function createCityFolk(scene: Scene, homes: readonly Home[], models: readonly FolkModel[], grid: WalkGrid = createCityWalkGrid()): { meshes: AbstractMesh[]; update(dt: number): void } {
+export function createCityFolk(scene: Scene, homes: readonly Home[], models: readonly FolkModel[], grid: WalkGrid = createCityWalkGrid(), ground?: FootGround): { meshes: AbstractMesh[]; update(dt: number): void } {
   const folk = createTownsfolk(grid, homes, citySpots());
   folk.warm(150);
   const figures = models.map((model, look) => Array.from({ length: POOL }, (_, k) => ({ figure: createFolkFigure(scene, model, `city-folk-${look}-${k}`), walker: null as Walker | null })));
@@ -19,6 +20,8 @@ export function createCityFolk(scene: Scene, homes: readonly Home[], models: rea
   const pose = (f: FolkFigure, w: Walker) => {
     f.place(w.x, w.y, w.z, w.yaw, w.scale);
     if (w.pose === 'stand') f.stand(); else if (w.pose === 'sit') f.sit(); else f.walk(w.stride);
+    // On a slope each foot finds its own footing; a seat is level.
+    if (ground && w.pose !== 'sit') f.plant(ground, w.y);
   };
   let sinceAssign = 1;
   return { meshes, update(dt) {

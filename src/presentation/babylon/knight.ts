@@ -19,6 +19,7 @@ import { attachPlayerBlink } from './playerBlink';
 import { attachSecondaryMotion, type AirLift } from './secondaryMotion';
 import { attachRigidSkinnedMeshes } from './rigidAttachments';
 import type { GroundHeight } from './groundHeight';
+import { createLegPlanter, type FootGround, type Leg } from './legIk';
 import { moveToward } from '../../domain/math/scalar';
 import { stepJumpPose, INITIAL_JUMP_POSE } from './jumpPose';
 
@@ -249,6 +250,57 @@ export function plantFeet(
 }
 
 /** Seats the trail origin against this imported character's rendered torso. */
+/** How far above and below the body's floor a foot looks for its own ground (world units). */
+const FOOT_PROBE = 0.6;
+
+/** The surface under one foot: a physics ray near the floor, else the world's own height there. */
+function createFootProbe(scene: Scene, groundHeight: GroundHeight): FootGround {
+  const result = new PhysicsRaycastResult(), from = new Vector3(), to = new Vector3();
+  return (x, z, near) => {
+    const engine = scene.getPhysicsEngine() as PhysicsEngineV2 | null;
+    if (engine) {
+      from.set(x, near + FOOT_PROBE, z); to.set(x, near - FOOT_PROBE, z);
+      engine.raycastToRef(from, to, result);
+      if (result.hasHit) return result.hitPointWorld.y;
+    }
+    const y = groundHeight(x, z);
+    return y !== null && Math.abs(y - near) <= FOOT_PROBE ? y : null;
+  };
+}
+
+/**
+ * Runs after {@link plantFeet} each frame: the clips pose the legs for level ground at the body's
+ * floor, and {@link createLegPlanter} then lifts or lowers each foot to the ground under it, dropping
+ * the body for the lower one. Fades with `knight.planted`, so a jump is untouched. A model without
+ * the expected leg bones is left alone.
+ */
+export function plantKnightLegs(
+  scene: Scene,
+  root: TransformNode,
+  parent: TransformNode,
+  knight: Pick<Knight, 'planted'>,
+  nodes: readonly TransformNode[],
+  groundHeight: GroundHeight,
+): () => void {
+  const named = (name: string) => nodes.find((n) => n.name === name);
+  const legs = (['L', 'R'] as const).map((side) => ({ hip: named(`UpperLeg.${side}`), knee: named(`LowerLeg.${side}`), ankle: named(`Foot.${side}`) }));
+  if (legs.some((l) => !l.hip || !l.knee || !l.ankle)) return () => {};
+  root.computeWorldMatrix(true);
+  // The floor sits this far below the model's root, as seated; the root's height is reset every frame.
+  const floorBelowRoot = root.getAbsolutePosition().y - (parent.getAbsolutePosition().y - CAPSULE_HALF);
+  const planter = createLegPlanter(root, legs as Leg[], { maxDrop: 0.25, maxStep: FOOT_PROBE });
+  const probe = createFootProbe(scene, groundHeight), forward = new Vector3(), modelForward = new Vector3(0, 0, 1);
+  const observer = scene.onBeforeRenderObservable.add(() => {
+    if (knight.planted <= 0) return;
+    root.computeWorldMatrix(true);
+    Vector3.TransformNormalToRef(modelForward, root.getWorldMatrix(), forward);
+    forward.y = 0;
+    if (forward.lengthSquared() < 1e-8) forward.set(0, 0, 1);
+    planter.plant(root.getAbsolutePosition().y - floorBelowRoot, probe, forward.normalize(), knight.planted);
+  });
+  return () => { scene.onBeforeRenderObservable.remove(observer); };
+}
+
 export function anchorKnightTrail(
   generator: TransformNode,
   root: TransformNode,
@@ -353,6 +405,8 @@ export async function loadKnight(
     // The capsule's keepDistance and slopes lift its bottom above support. Planting removes that
     // small gap while grounded, then fades out with the same airborne signal as the jump pose.
     attached.push(plantFeet(scene, root, parent, knight, seatedLocalY, groundHeight));
+    // Then each foot on its own footing, so a slope doesn't swallow the uphill foot.
+    attached.push(plantKnightLegs(scene, root, parent, knight, result.transformNodes, groundHeight));
   }
 
   // After seating, which measures the skinned soles: rigid pieces then leave the skeleton.
@@ -398,6 +452,12 @@ function dampenSwayTowardMean(group: AnimationGroup, keep: number): void {
 
 /** Planar speed above which the knight is at least walking (mirrors Godot's WalkAnimationThreshold). */
 export const WALK_THRESHOLD = 0.6;
+/** Ground speed the walk clip covers at its own rate, measured from its planted feet (units/s). */
+export const WALK_CLIP_SPEED = 1.55;
+/** Walk stride-rate bounds: slow enough to still read as stepping, not so fast it reads as a scurry. */
+const WALK_MIN_RATE = 0.6, WALK_MAX_RATE = 2.6;
+/** The run clip never drops below this rate while it fades out at low speed. */
+const RUN_MIN_RATE = 0.5;
 /** Locomotion cross-fade rate; one clip's worth of blend takes ~0.2s (mirrors Godot's AnimationBlend). */
 const BLEND_PER_SECOND = 1 / 0.2;
 /** Jump blends over the locomotion faster than clips blend into each other — a jump must read as immediate. */
@@ -596,8 +656,11 @@ export function driveKnightAnimation(
     const sample = motion();
     const { planarSpeed, airborne, homing, bounced, homingEntrySeconds, airJumped } = sample;
     const { walk: walkSpeed, run: runSpeed, airtime } = tuning();
-    // The current run clip was calibrated at 8 units/s; keep its stride rate in step with level tuning.
-    run.speedRatio = runSpeed / 8;
+    // Each stride rate follows the ground speed so a planted foot stays put: the run clip covers
+    // 8 units/s at its own rate, the walk clip WALK_CLIP_SPEED. Without this the walk, played as-is at
+    // the 4 units/s walking speed, slid each planted foot forward at 2.5 units/s.
+    run.speedRatio = Math.max(RUN_MIN_RATE, planarSpeed / 8);
+    walk.speedRatio = Math.min(WALK_MAX_RATE, Math.max(WALK_MIN_RATE, planarSpeed / WALK_CLIP_SPEED));
 
     // --- off the ground, and the jump clip's seam ------------------------------------------------
     // Nothing is re-decided here: `stepJumpPose` owns both the off-ground signal the rest of this

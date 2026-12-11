@@ -138,7 +138,7 @@ export async function createRegionScene(
     const scenery = createRegionScenery(scene);
     const stageHosts = await createStageHosts(scene);
     const folkModels = await loadFolkModels(scene);
-    const walkGrid = createCityWalkGrid(), folk = createCityFolk(scene, dressing.homes, folkModels, walkGrid);
+    const walkGrid = createCityWalkGrid(), folk = createCityFolk(scene, dressing.homes, folkModels, walkGrid, (x, z, near) => regionHeight(x, z, near + .6));
     let playCue: (cue: SoundCue) => void = () => {};
     const volley = createBeachVolleyball(scene, folkModels, cue => playCue(VOLLEY_SOUNDS[cue]));
     const fishing = createCoveFishing(scene, cue => playCue(FISHING_SOUNDS[cue]));
