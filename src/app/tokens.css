@@ -84,3 +84,8 @@ html, body {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
+/* Safari would otherwise inherit that into text fields and refuse typing in them. */
+input, textarea, [contenteditable=""], [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}

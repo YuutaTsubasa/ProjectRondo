@@ -249,7 +249,6 @@ export function plantFeet(
   return () => { scene.onBeforeRenderObservable.remove(observer); };
 }
 
-/** Seats the trail origin against this imported character's rendered torso. */
 /** How far above and below the body's floor a foot looks for its own ground (world units). */
 const FOOT_PROBE = 0.6;
 
@@ -301,6 +300,7 @@ export function plantKnightLegs(
   return () => { scene.onBeforeRenderObservable.remove(observer); };
 }
 
+/** Seats the trail origin against this imported character's rendered torso. */
 export function anchorKnightTrail(
   generator: TransformNode,
   root: TransformNode,
