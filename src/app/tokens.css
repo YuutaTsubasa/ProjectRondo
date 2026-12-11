@@ -76,3 +76,11 @@
   --avg-light: #c5e3ff;
   --avg-glow: #4e8eff;
 }
+
+/* A game, not a page: a long press must not select text, open the callout menu or start a drag. */
+html, body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}

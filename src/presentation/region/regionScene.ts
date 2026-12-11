@@ -1,4 +1,5 @@
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { releaseSceneVertexCaches } from '../babylon/vertexCaches';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -276,6 +277,7 @@ export async function createRegionScene(
     exposeDevHandle(scene, 'region', region);
     exposeDevHandle(scene, 'shadows', rig.shadows);
     await waitForAudioReadiness(()=>audio.whenReady());
+    releaseSceneVertexCaches(scene);
     return region;
   } catch (error) { disposeLevel(scene, parts); throw error; }
 }

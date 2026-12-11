@@ -1,4 +1,5 @@
 import type { Scene } from '@babylonjs/core/scene';
+import { releaseVertexCaches } from '../babylon/vertexCaches';
 import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
@@ -194,7 +195,7 @@ export function createContinentTerrain(scene: Scene, start: { x: number; z: numb
   createLakes(scene);
   const distance = (c: Chunk, x: number, z: number) => Math.hypot(Math.max(c.minX - x, 0, x - c.maxX), Math.max(c.minZ - z, 0, z - c.maxZ));
   const show = (chunk: Chunk, on: boolean) => { chunk.ground?.setEnabled(on); for (const m of chunk.dressing) m.setEnabled(on); };
-  const build = (chunk: Chunk) => { chunk.ground = buildGround(scene, chunk, material); chunk.dressing = dress(chunk, props); };
+  const build = (chunk: Chunk) => { chunk.ground = buildGround(scene, chunk, material); chunk.dressing = dress(chunk, props); releaseVertexCaches([chunk.ground, ...chunk.dressing]); };
   // Solid ground under the player from the first frame, wherever they arrive.
   for (const chunk of chunks) if (distance(chunk, start.x, start.z) < SOLID) { build(chunk); chunk.body = new PhysicsAggregate(chunk.ground!, PhysicsShapeType.MESH, { mass: 0, friction: .8 }, scene); }
   let since = 1, revealed = false;
