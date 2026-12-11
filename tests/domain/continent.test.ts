@@ -77,6 +77,18 @@ describe('the continent beyond the meadow', () => {
     }
   });
 
+  it('runs the east coast down to the sea like the meadow beach, with no mountain wall over it', () => {
+    for (const z of [-300, -330, -450, -700, -880, 420, 600]) {
+      // Under the sea past the meadow's own shoreline, and nowhere rising again further out.
+      for (let x = CONTINENT_BOUNDS.minX; x <= -100; x += 5) expect(continentHeight(x, z), `${x},${z}`).toBeLessThan(-2);
+      // South of the meadow, from the shore inland the ground only climbs: no ridge between the beach and
+      // the forest. (In the far north the mountain wall comes down to the sea, crest and all.)
+      if (z > 0) continue;
+      let last = -Infinity;
+      for (let x = -90; x <= -40; x += 2) { const y = continentHeight(x, z); expect(y, `${x},${z}`).toBeGreaterThanOrEqual(last - .05); last = y; }
+    }
+  });
+
   it('names the regions and keeps the land beyond the mountains out of bounds', () => {
     expect(new Set(LANDS.map(l => l.name))).toEqual(new Set(['妖精之森', '火山地區', '冰原地區', '沙漠地區']));
     expect(regionLocation(300, 10, -300)).toMatch(/·/);

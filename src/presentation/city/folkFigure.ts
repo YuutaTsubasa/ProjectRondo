@@ -9,6 +9,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import '@babylonjs/loaders/glTF';
 import { STAGE_HOST_MODELS } from '../region/stageHost';
+import { createLegPlanter, refresh, type FootGround } from '../babylon/legIk';
 
 /** Bones a pose moves, each about the body's left-right axis. */
 const BONES = ['L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf', 'L_Upperarm', 'R_Upperarm', 'L_Forearm', 'R_Forearm', 'Spine01'] as const;
@@ -51,6 +52,8 @@ export interface FolkFigure {
   /** A stride, `phase` in radians. */
   walk(phase: number, reach?: number): void;
   sit(): void;
+  /** After a stand or walk pose: moves each foot onto `ground`, the pose having stood it on `floor`. */
+  plant(ground: FootGround, floor: number): void;
   show(on: boolean): void;
 }
 
@@ -73,30 +76,40 @@ export function createFolkFigure(scene: Scene, model: FolkModel, name: string): 
     // The models face +X, so the body's left-right axis is Z.
     axis[b] = Vector3.Forward(true).applyRotationQuaternion(Quaternion.Inverse(parent.absoluteRotationQuaternion)).normalize();
   }
+  // How high the lower ankle stands above the soles in that pose, in the model's own units.
+  const ankles = (['L', 'R'] as const).map(side => find(`${side}_Foot`));
+  const restAnkle = Math.min(...ankles.map(a => a.getAbsolutePosition().y)) - root.position.y;
   const meshes = root.getChildMeshes().filter(m => m.getTotalVertices() > 0);
   for (const mesh of meshes) mesh.isPickable = false;
   root.setEnabled(false);
   let idling = false;
+  const facing = new Vector3(1, 0, 0);
+  const planter = createLegPlanter(root, (['L', 'R'] as const).map((side, i) => ({ hip: nodes[`${side}_Thigh`], knee: nodes[`${side}_Calf`], ankle: ankles[i] })), { maxDrop: .3, maxStep: .5 });
   const turn = new Quaternion();
   const still = () => { if (idling) { idling = false; idle.pause(); } };
   const figure: FolkFigure = {
     root, meshes, height: model.height,
-    place(x, y, z, yaw, scale = 1) { root.position.set(x, y, z); root.rotation.y = Math.atan2(-Math.cos(yaw), Math.sin(yaw)); root.scaling.setAll(model.height * scale); },
+    place(x, y, z, yaw, scale = 1) { root.position.set(x, y, z); root.rotation.y = Math.atan2(-Math.cos(yaw), Math.sin(yaw)); root.scaling.setAll(model.height * scale); facing.set(Math.sin(yaw), 0, Math.cos(yaw)); },
     stand() { if (!idling) { idling = true; idle.play(true); } },
     bend(bone, angle) { still(); Quaternion.RotationAxisToRef(axis[bone], angle, turn); turn.multiplyToRef(base[bone], nodes[bone].rotationQuaternion!); },
     walk(phase, reach = 1) {
+      // A positive bend swings a limb back. The left thigh swings forward while c > 0, so that is when its knee
+      // folds to lift the foot; each arm swings against the leg on its own side.
       const s = Math.sin(phase), c = Math.cos(phase);
-      figure.bend('L_Thigh', -.42 * reach * s); figure.bend('R_Thigh', .42 * reach * s);
-      figure.bend('L_Calf', .75 * reach * Math.max(0, -c) + .08); figure.bend('R_Calf', .75 * reach * Math.max(0, c) + .08);
-      figure.bend('L_Upperarm', -.32 * reach * s); figure.bend('R_Upperarm', .32 * reach * s);
+      figure.bend('L_Thigh', -.55 * reach * s); figure.bend('R_Thigh', .55 * reach * s);
+      figure.bend('L_Calf', .75 * reach * Math.max(0, c) + .08); figure.bend('R_Calf', .75 * reach * Math.max(0, -c) + .08);
+      figure.bend('L_Upperarm', .32 * reach * s); figure.bend('R_Upperarm', -.32 * reach * s);
       figure.bend('L_Forearm', .3); figure.bend('R_Forearm', .3); figure.bend('Spine01', 0);
-      root.position.y += Math.abs(c) * .025 * reach;
+      // Legs apart lift both feet off the floor; lower the body until the lower foot stands on it.
+      const lowest = Math.min(...ankles.map(a => { refresh(a); return a.getAbsolutePosition().y; }));
+      root.position.y += root.position.y + restAnkle * root.scaling.y - lowest;
     },
     sit() {
       for (const side of ['L', 'R'] as const) { figure.bend(`${side}_Thigh`, -1.45); figure.bend(`${side}_Calf`, 1.5); figure.bend(`${side}_Upperarm`, .25); figure.bend(`${side}_Forearm`, .5); }
       figure.bend('Spine01', 0);
       root.position.y += .56 - .58 * root.scaling.y;
     },
+    plant(ground, floor) { planter.plant(floor, ground, facing, 1); },
     show(on) { root.setEnabled(on); if (!on && idling) { idling = false; idle.stop(); } },
   };
   return figure;

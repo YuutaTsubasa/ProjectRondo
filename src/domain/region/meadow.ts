@@ -17,7 +17,8 @@ function relief(x: number, z: number): number {
   const shore = 2 * smooth((east - 38) / 40) + 5 * smooth((east - 76) / 9);
   // Two passes cut the rim, where the roads leave for the desert (west) and the fairy forest (south).
   const westPass = Math.exp(-(((z - MEADOW_PASSES.west.z) / 20) ** 2)), southPass = Math.exp(-(((x - MEADOW_PASSES.south.x) / 20) ** 2));
-  const rim = 12 * smooth((x - 116) / 14) * (1 - westPass) + 13 * smooth((-z - 274) / 16) * (1 - southPass);
+  // The south rim fades out toward the shore, so the beach runs on south into the forest's coast.
+  const rim = 12 * smooth((x - 116) / 14) * (1 - westPass) + 13 * smooth((-z - 274) / 16) * (1 - southPass) * (1 - smooth((east - 20) / 30));
   // At the city edge the ground is level, and its coast falls away exactly as the city's does.
   const inside = smooth((FIELD_EDGE_Z - z) / 24);
   return (inland + roll - shore + rim) * inside - 8 * smooth((east - 66) / 16) * (1 - inside);

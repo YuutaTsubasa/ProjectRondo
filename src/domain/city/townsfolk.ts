@@ -24,6 +24,8 @@ export interface Walker {
 }
 
 const MAX_OUT = 64, SEAT_SLOTS = 1, STALL_SLOTS = 2;
+/** Stride phase (radians) per metre walked at scale 1, matched to the figure's leg swing so feet stay planted. */
+const STRIDE_RATE = 4.1;
 /** Uniform in [0, 1) from an integer, for repeatable choices. */
 const hash = (n: number) => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
 
@@ -140,7 +142,8 @@ export function createTownsfolk(grid: WalkGrid, homes: readonly Home[], spots: r
         if (d > 1e-4) w.yaw = Math.atan2(dx, dz);
         if (d <= step) { w.x = tx; w.z = tz; step -= d; p.leg++; } else { w.x += dx / d * step; w.z += dz / d * step; step = 0; }
       }
-      w.stride += p.speed * dt * 4.2;
+      // Steps per metre: a shorter person steps more often to keep a planted foot from sliding.
+      w.stride += p.speed * dt * STRIDE_RATE / p.scale;
       const ground = heightAt(w.x, w.z, w.y);
       w.y += (ground - w.y) * Math.min(1, dt * 12);
       if (p.leg >= p.path.length) {

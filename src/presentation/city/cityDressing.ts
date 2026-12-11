@@ -63,7 +63,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     const before = models.length;
     if (i < 4) frontLot(models, cores, lot, house, shop);
     else if (i === 4) rowOfHouses(models, cores, lot, harbour, 10);
-    else if (i === 5) rowOfHouses(models, cores, lot, townhouse, 11);
+    else if (i === 5 || i === 7 || i === 9) rowOfHouses(models, cores, lot, townhouse, 11);
     else if (lot.y === 36) surround(models, cores, lot, [wing], 20, 2);
     else if (lot.y === 30) surround(models, cores, lot, [villa], 10);
     else if (lot.y === 12) surround(models, cores, lot, [townhouse, townhouse, villa], 10.5);

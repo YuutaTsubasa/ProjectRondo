@@ -11,6 +11,7 @@ import { createDashTrail } from '../../src/presentation/babylon/dashTrail';
 
 import {
   driveKnightAnimation,
+  WALK_CLIP_SPEED,
   type Knight,
   type KnightMotionSample,
 } from '../../src/presentation/babylon/knight';
@@ -401,6 +402,13 @@ it('matches faster running with faster strides, including after an airborne tran
   expect(rig.knight.animations.run.speedRatio).toBeCloseTo(1.25);
   const original = mount(); original.run(1);
   expect(original.knight.animations.run.speedRatio).toBe(1);
+});
+it('steps the walk as fast as the knight walks, so a planted foot does not slide', () => {
+  const rig = mount(); rig.motion.planarSpeed = 4; rig.run(1);
+  expect(rig.locomotion()).toEqual(['walk']);
+  expect(rig.knight.animations.walk.speedRatio).toBeCloseTo(4 / WALK_CLIP_SPEED);
+  rig.motion.planarSpeed = 1; rig.run(1);
+  expect(rig.knight.animations.walk.speedRatio).toBeCloseTo(1 / WALK_CLIP_SPEED);
 });it('restarts the rising pose on the one-frame air-jump cue without replanting', () => {
   const rig = running(); rig.motion.airborne = true; rig.run(.3);
   const starts = rig.jumpStarts();

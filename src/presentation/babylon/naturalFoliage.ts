@@ -79,10 +79,11 @@ export function createNaturalFoliage(
     }
   }
   const data = new VertexData();
-  data.positions = positions;
-  data.normals = normals;
-  data.indices = indices;
-  data.colors = colors;
+  // Typed arrays: Babylon keeps the vertex data, and a plain number[] costs twice the bytes.
+  data.positions = new Float32Array(positions);
+  data.normals = new Float32Array(normals);
+  data.indices = new Uint32Array(indices);
+  data.colors = new Float32Array(colors);
   const mesh = new Mesh(name, scene);
   data.applyToMesh(mesh);
   const material = new StandardMaterial(`${name}_leaves`, scene);

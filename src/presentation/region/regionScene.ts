@@ -1,4 +1,5 @@
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import { releaseSceneVertexCaches } from '../babylon/vertexCaches';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -138,7 +139,7 @@ export async function createRegionScene(
     const scenery = createRegionScenery(scene);
     const stageHosts = await createStageHosts(scene);
     const folkModels = await loadFolkModels(scene);
-    const walkGrid = createCityWalkGrid(), folk = createCityFolk(scene, dressing.homes, folkModels, walkGrid);
+    const walkGrid = createCityWalkGrid(), folk = createCityFolk(scene, dressing.homes, folkModels, walkGrid, (x, z, near) => regionHeight(x, z, near + .6));
     let playCue: (cue: SoundCue) => void = () => {};
     const volley = createBeachVolleyball(scene, folkModels, cue => playCue(VOLLEY_SOUNDS[cue]));
     const fishing = createCoveFishing(scene, cue => playCue(FISHING_SOUNDS[cue]));
@@ -276,6 +277,7 @@ export async function createRegionScene(
     exposeDevHandle(scene, 'region', region);
     exposeDevHandle(scene, 'shadows', rig.shadows);
     await waitForAudioReadiness(()=>audio.whenReady());
+    releaseSceneVertexCaches(scene);
     return region;
   } catch (error) { disposeLevel(scene, parts); throw error; }
 }
