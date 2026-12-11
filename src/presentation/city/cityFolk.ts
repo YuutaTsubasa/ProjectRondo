@@ -23,8 +23,9 @@ export function createCityFolk(scene: Scene, homes: readonly Home[], models: rea
     f.place(w.x, w.y, w.z, w.yaw, w.scale);
     if (w.pose === 'stand') f.stand(); else if (w.pose === 'sit') f.sit(); else f.walk(w.stride);
     // On a slope each foot finds its own footing; a seat is level. Each foot asks the city's height,
-    // which tests every terrace, so only people near enough to see their feet do it.
-    if (ground && close && w.pose !== 'sit') f.plant(ground, w.y);
+    // which tests every terrace, so only people near enough to see their feet do it. Further off a
+    // weight of 0 still undoes the last fit, which an idle pose that leaves the legs alone would keep.
+    if (ground && w.pose !== 'sit') f.plant(ground, w.y, close ? 1 : 0);
   };
   let sinceAssign = 1;
   return { meshes, update(dt) {

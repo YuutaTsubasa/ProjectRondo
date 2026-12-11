@@ -83,6 +83,17 @@ it('does not pile corrections up when nothing re-poses the legs between frames',
   for (let i = 0; i < 2; i++) { expect(Vector3.Distance(again[i], first[i])).toBeLessThan(1e-5); expect(Vector3.Distance(third[i], first[i])).toBeLessThan(1e-5); }
 });
 
+it('puts the pose back without asking the ground once the weight drops to zero', () => {
+  const { body, legs } = rig(), planter = createLegPlanter(body, legs, { maxDrop: .4, maxStep: .6 }), rest = legs.map(l => at(l.ankle));
+  planter.plant(0, x => .3 * x, new Vector3(0, 0, 1), 1);
+  expect(legs.some((l, i) => Vector3.Distance(at(l.ankle), rest[i]) > 1e-3)).toBe(true);
+  let asked = 0;
+  body.position.y = 0;
+  planter.plant(0, () => { asked++; return 0; }, new Vector3(0, 0, 1), 0);
+  expect(asked).toBe(0);
+  legs.forEach((l, i) => expect(Vector3.Distance(at(l.ankle), rest[i])).toBeLessThan(1e-6));
+});
+
 it('ignores ground too far from the floor (a wall or a drop)', () => {
   const { body, legs } = rig(), before = legs.map(l => at(l.ankle));
   plantLegs(body, legs, 0, x => (x > 0 ? 2 : 0), new Vector3(0, 0, 1), 1, { maxDrop: .4, maxStep: .6 });
