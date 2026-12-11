@@ -65,11 +65,27 @@ const bump = (x: number, z: number, cx: number, cz: number, width: number) => Ma
 export function inCore(x: number, z: number): boolean {
   return x <= CITY_BOUNDS.maxX && z >= MEADOW_BOUNDS.minZ && z <= CITY_BOUNDS.maxZ;
 }
-/** The nearest point of the core, its ground height, and how far away it is. */
-function coreEdge(x: number, z: number): { y: number; distance: number } {
+/** How far out from the core its ground still pulls the continent's toward its own height. */
+const CORE_BLEND = 100;
+/**
+ * Core ground heights at points of its edge. The city's height tests every terrace and deck, and a
+ * chunk's whole row of vertices asks for the same edge point, so each point is worked out once.
+ */
+const EDGE_HEIGHTS = new Map<string, number>();
+function coreEdgeHeight(cx: number, cz: number): number {
+  const key = `${cx},${cz}`;
+  let y = EDGE_HEIGHTS.get(key);
+  if (y === undefined) {
+    y = cz < FIELD_EDGE_Z ? meadowHeight(cx, cz) : cityTerrainHeight(cx, cz);
+    EDGE_HEIGHTS.set(key, y);
+  }
+  return y;
+}
+/** The nearest point of the core and how far away it is. */
+function coreEdge(x: number, z: number): { x: number; z: number; distance: number } {
   const cz = Math.max(MEADOW_BOUNDS.minZ, Math.min(CITY_BOUNDS.maxZ, z));
   const cx = Math.max(cz < FIELD_EDGE_Z ? MEADOW_BOUNDS.minX : CITY_BOUNDS.minX, Math.min(CITY_BOUNDS.maxX, x));
-  return { y: cz < FIELD_EDGE_Z ? meadowHeight(cx, cz) : cityTerrainHeight(cx, cz), distance: Math.hypot(x - cx, z - cz) };
+  return { x: cx, z: cz, distance: Math.hypot(x - cx, z - cz) };
 }
 
 /** Each region's own lie of the land, in metres above the sea's datum. */
@@ -157,7 +173,10 @@ export function continentHeight(x: number, z: number): number {
   let y = wildHeight(x, z, road.distance);
   if (road.distance < 9) y += (wildHeight(road.x, road.z, 0) - y) * (1 - smooth((road.distance - 3.5) / 5.5));
   const edge = coreEdge(x, z);
-  return edge.y + (y - edge.y) * smooth(edge.distance / 100);
+  // Beyond the blend the core's height would be weighted by zero; skip working it out.
+  if (edge.distance >= CORE_BLEND) return y;
+  const edgeY = coreEdgeHeight(edge.x, edge.z);
+  return edgeY + (y - edgeY) * smooth(edge.distance / CORE_BLEND);
 }
 /** Whether a point is on the continent outside the core. */
 export function onContinent(x: number, z: number): boolean {

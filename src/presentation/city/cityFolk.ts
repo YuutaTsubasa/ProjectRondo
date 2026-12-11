@@ -8,6 +8,8 @@ import type { FootGround } from '../babylon/legIk';
 
 /** People further from the camera than this are not drawn; at most this many of each model are. */
 const RANGE = 70, POOL = 16;
+/** Feet are fitted to the slope only this close to the camera; further off the difference can't be seen. */
+const PLANT_RANGE = 25;
 
 /** The walk grid round the city's furniture, which the townsfolk and the letter round share. */
 export const createCityWalkGrid = (): WalkGrid => createWalkGrid(cityObstacles());
@@ -17,11 +19,13 @@ export function createCityFolk(scene: Scene, homes: readonly Home[], models: rea
   folk.warm(150);
   const figures = models.map((model, look) => Array.from({ length: POOL }, (_, k) => ({ figure: createFolkFigure(scene, model, `city-folk-${look}-${k}`), walker: null as Walker | null })));
   const meshes = figures.flat().flatMap(f => f.figure.meshes);
-  const pose = (f: FolkFigure, w: Walker) => {
+  const pose = (f: FolkFigure, w: Walker, close: boolean) => {
     f.place(w.x, w.y, w.z, w.yaw, w.scale);
     if (w.pose === 'stand') f.stand(); else if (w.pose === 'sit') f.sit(); else f.walk(w.stride);
-    // On a slope each foot finds its own footing; a seat is level.
-    if (ground && w.pose !== 'sit') f.plant(ground, w.y);
+    // On a slope each foot finds its own footing; a seat is level. Each foot asks the city's height,
+    // which tests every terrace, so only people near enough to see their feet do it. Further off a
+    // weight of 0 still undoes the last fit, which an idle pose that leaves the legs alone would keep.
+    if (ground && w.pose !== 'sit') f.plant(ground, w.y, close ? 1 : 0);
   };
   let sinceAssign = 1;
   return { meshes, update(dt) {
@@ -44,7 +48,8 @@ export function createCityFolk(scene: Scene, homes: readonly Home[], models: rea
     for (const pool of figures) for (const f of pool) {
       if (!f.walker) continue;
       if (!folk.walkers.has(f.walker)) { f.walker = null; f.figure.show(false); continue; }
-      pose(f.figure, f.walker);
+      const w = f.walker;
+      pose(f.figure, w, (w.x - eye.x) ** 2 + (w.y - eye.y) ** 2 + (w.z - eye.z) ** 2 < PLANT_RANGE * PLANT_RANGE);
     }
   } };
 }

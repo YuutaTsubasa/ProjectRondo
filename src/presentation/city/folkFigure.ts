@@ -52,8 +52,11 @@ export interface FolkFigure {
   /** A stride, `phase` in radians. */
   walk(phase: number, reach?: number): void;
   sit(): void;
-  /** After a stand or walk pose: moves each foot onto `ground`, the pose having stood it on `floor`. */
-  plant(ground: FootGround, floor: number): void;
+  /**
+   * After a stand or walk pose: moves each foot onto `ground`, the pose having stood it on `floor`.
+   * A `weight` of 0 asks no ground and only puts back the pose an earlier plant changed.
+   */
+  plant(ground: FootGround, floor: number, weight?: number): void;
   show(on: boolean): void;
 }
 
@@ -109,7 +112,7 @@ export function createFolkFigure(scene: Scene, model: FolkModel, name: string): 
       figure.bend('Spine01', 0);
       root.position.y += .56 - .58 * root.scaling.y;
     },
-    plant(ground, floor) { planter.plant(floor, ground, facing, 1); },
+    plant(ground, floor, weight = 1) { planter.plant(floor, ground, facing, weight); },
     show(on) { root.setEnabled(on); if (!on && idling) { idling = false; idle.stop(); } },
   };
   return figure;
