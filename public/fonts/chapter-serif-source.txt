@@ -2,3 +2,6 @@ Rondo Chapter Serif: a renamed, static 600-weight CJK/Latin web subset of Noto S
 Source: Windows NotoSerifTC-VF.ttf, version 2.02.
 © 2017-2023 Adobe (http://www.adobe.com/).
 Licensed under SIL OFL 1.1; see OFL-NotoSerifTC.txt.
+
+Rondo Sign Serif: the same source at weight 900, renamed, with only ASCII, "·" and 白石台麻館十六張郵政.
+A sign with other characters needs a new subset (fontTools instancer, wght=900).

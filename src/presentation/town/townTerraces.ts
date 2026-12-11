@@ -71,9 +71,9 @@ export function createTownTerraces(scene:Scene){
   }
  }
  // The open arch under the overlook provides depth when seen from the old square.
- const arch=createArch('overlook-bridge-arch',{width:15,rise:5.5,thickness:.75,depth:7,segments:24},scene);arch.position.set(-51,5,52);add(arch,trim);
- for(const x of [-59.3,-42.7]){box('overlook-bridge-pier',x,2,52,1.4,6,7);box('overlook-pier-foot',x,-.6,52,2.2,.8,8,trim);}
- for(const [z,x0,x1,y] of [[2,-82,-58,6],[46,-82,-62,12]])for(let x=x0;x<=x1;x+=5){
+ const arch=createArch('overlook-bridge-arch',{width:15,rise:5.5,thickness:.75,depth:7,segments:24},scene);arch.position.set(51,5,52);add(arch,trim);
+ for(const x of [59.3,42.7]){box('overlook-bridge-pier',x,2,52,1.4,6,7);box('overlook-pier-foot',x,-.6,52,2.2,.8,8,trim);}
+ for(const [z,x0,x1,y] of [[2,62,82,6],[46,62,82,12]])for(let x=x0;x<=x1;x+=5){
   box('terrace-buttress',x,(y-2)/2,z-.35,.65,y+2,1.1,trim);
   box('terrace-buttress-cap',x,y-.3,z-.4,1,.5,1.4,trim);
  }

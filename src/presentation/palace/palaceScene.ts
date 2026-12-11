@@ -44,7 +44,8 @@ export async function createPalaceScene(engine:Engine,stage:PalaceStage=getPalac
     // Fetch the stage loop alongside the rest of the build; a failure is reported at the readiness wait below.
     const music=audio.prepare();music.catch(()=>{});
     scene.useRightHandedSystem=true;
-    scene.clearColor=Color4.FromHexString('#e1edf3ff');
+    const forest=stage.theme==='emerald-sanctuary';
+    scene.clearColor=Color4.FromHexString(forest?'#d3e4c8ff':'#e1edf3ff');
     const camera=new FreeCamera('palaceSideCamera',new Vector3(10,6,25),scene);
     camera.minZ=.1;camera.maxZ=650;camera.fov=.63;
     scene.activeCamera=camera;
@@ -52,7 +53,7 @@ export async function createPalaceScene(engine:Engine,stage:PalaceStage=getPalac
     // Share the hub's ACES grade, bloom and MSAA rather than a second render style.
     createAtmosphere(scene, camera);
     scene.fogDensity = .0045;
-    createPalaceSky(scene);
+    createPalaceSky(scene,stage.theme);
     sun.intensity = 4;
     scene.getLightByName('ambient')!.intensity = .08;
     scene.environmentIntensity = .5;
@@ -60,7 +61,7 @@ export async function createPalaceScene(engine:Engine,stage:PalaceStage=getPalac
     // Closed palace masonry can cast from its rear faces: avoid surface self-shadow striping.
     shadows.generator.forceBackFacesOnly = true;
     shadows.generator.bias = .0001;
-    const scenery=createPalaceScenery(scene,shadows,layout);
+    const scenery=createPalaceScenery(scene,shadows,layout,stage.theme);
     let state=createPalaceRun(layout);
     const playerRoot=new TransformNode('palacePlayer',scene);
     playerRoot.position.set(state.player.x,state.player.y+CAPSULE_HALF,0);

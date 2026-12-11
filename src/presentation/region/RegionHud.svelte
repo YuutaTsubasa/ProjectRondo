@@ -1,38 +1,37 @@
 <script lang="ts">
  import InputHint from '../input/InputHint.svelte';
  import {fade} from 'svelte/transition';
- import type {RegionProgress} from '../../domain/region/regionProgress';
  import type {RegionPoint} from '../../domain/region/regionObjectives';
- import {regionObjective} from '../../domain/region/regionObjectives';
- import {REGION_INTERACTION_PLACES,REGION_TOWN_EDGE_Z} from '../../domain/region/regionLayout';
+ import {explorationObjective} from '../../domain/region/regionObjectives';
+ import {REGION_TARGETS,REGION_TOWN_EDGE_Z} from '../../domain/region/regionLayout';
  import LocationMarquee from '../hud/LocationMarquee.svelte';
  import HudWaves from '../hud/HudWaves.svelte';
  import HudIdentity from '../hud/HudIdentity.svelte';
  import RegionMinimap from './RegionMinimap.svelte';
  import RegionCompass from './RegionCompass.svelte';
- import {regionHudCopy} from './regionHudCopy';
- let {objectiveOverride,subdued=false,progress,position,heading=0,playerHeading=180,locationLabel,navigationId,prompt,notice,saveWarning,onInteract,onMap,onPause}:{objectiveOverride?:{title:string;detail:string;placeId:string|null};subdued?:boolean;progress:RegionProgress;position:RegionPoint;heading?:number;playerHeading?:number;locationLabel:string;navigationId:string|null;prompt:string;notice:string;saveWarning:boolean;onInteract:()=>void;onMap:()=>void;onPause:()=>void}=$props();
+ import type {HudGuide,MapPoint} from './hudGuide';
+ let {subdued=false,position,heading=0,playerHeading=180,locationLabel,navigationId,guide=null,letters=[],prompt,notice,saveWarning,onInteract,onMap,onPause}:{subdued?:boolean;position:RegionPoint;heading?:number;playerHeading?:number;locationLabel:string;navigationId:string|null;guide?:HudGuide|null;letters?:readonly MapPoint[];prompt:string;notice:string;saveWarning:boolean;onInteract:()=>void;onMap:()=>void;onPause:()=>void}=$props();
  // Keep the final message readable until its outro finishes.
  let displayedNotice=$state('');
  $effect(()=>{if(notice)displayedNotice=notice;});
  function noticeFade(node:HTMLElement){
   return fade(node,{duration:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:350});
  }
- const objective=$derived(objectiveOverride??regionObjective(progress.chapter));
- const target=$derived(REGION_INTERACTION_PLACES.find(p=>p.id===navigationId));
- const copy=$derived(target&&target.id!==objective.placeId?{title:`前往${target.name}`,instruction:target.kind==='expedition'?'和接待員交談':target.kind==='vista'?'探索這處風景':'調查回聲管'}:objectiveOverride?{title:objectiveOverride.title,instruction:objectiveOverride.detail}:regionHudCopy[progress.chapter]);
+ // A guide (the next letter) takes over from a tracked place while it lasts.
+ const place=$derived(REGION_TARGETS.find(p=>p.id===navigationId));
+ const target=$derived(guide??place);
+ const copy=$derived(guide?{title:`前往${guide.name}`,instruction:guide.instruction}:place?{title:`前往${place.name}`,instruction:place.kind==='expedition'?'和接待員交談':place.kind==='parlor'?'推門進去坐坐':place.kind==='post'?'到櫃台領信':'探索這處風景'}:{title:explorationObjective.title,instruction:''});
  const distance=$derived(target?Math.round(Math.hypot(target.x-position.x,target.z-position.z)):0);
  const location=$derived(locationLabel.split('·')[0].trim());
  const area=$derived(position.z>=REGION_TOWN_EDGE_Z?'白色王城':location);
  const promptVerb=$derived(prompt.split(' · ')[0]);
- const interactAction=$derived(promptVerb==='接聽回聲管'?'調查':promptVerb);
  const interactTarget=$derived(prompt.split(' · ').slice(1).join(' · '));
  function controlKey(event:KeyboardEvent){if(event.key===' '||event.key==='Spacebar')event.stopPropagation();}
 </script>
 <div class="hud" class:subdued aria-hidden={subdued}>
  <HudWaves/>
  <LocationMarquee location={area}/>
- <div class="atlas"><RegionMinimap {position} {heading} {playerHeading} {navigationId}/></div>
+ <div class="atlas"><RegionMinimap {position} {heading} {playerHeading} {navigationId} {guide} {letters}/></div>
  <RegionCompass {heading} {position} {target}/>
  <nav aria-label="探索選單">
   <button class="hud-button" onclick={onMap} onkeydown={controlKey} aria-label="開啟區域地圖"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="m3 6 8-3 10 4 8-3v19l-8 3-10-4-8 3zM11 3v19M21 7v19"/><path d="m14 12 4 3-4 3z"/></svg><kbd><InputHint label="M" gameplay/></kbd></button>
@@ -43,7 +42,7 @@
   <div class="mission-copy"><h1>{copy.title}</h1>
    <div class="mission-rule" aria-hidden="true"></div><div class="mission-details">
    {#if target}<p class="destination">{copy.instruction}</p><p class="distance"><span aria-hidden="true">◆</span>{distance} <small>m</small></p>
-   {:else}<p class="destination">自由探索 · 旅途仍在繼續</p>{/if}
+   {:else}<p class="destination">想去哪就去哪</p>{/if}
   </div></div>
  </section>
  {#key location}<div class="area-arrival" aria-hidden="true"><span></span><small>白潮原野</small><strong>{location}</strong><span></span></div>{/key}
@@ -55,10 +54,11 @@
      {#if promptVerb==='查看入口'}<path d="M7 27V5h16v22M5 27h22M18 16h1M11 5v22"/>
      {:else if promptVerb==='記錄風景'}<path d="m16 3 4 9 9 4-9 4-4 9-4-9-9-4 9-4ZM7 3v6M4 6h6"/>
      {:else if promptVerb==='交談'}<path d="M5 7h22v14H14l-6 5v-5H5z"/><path d="M10 12h12M10 16h8"/>
+     {:else if promptVerb==='送信'||promptVerb==='投遞信件'}<path d="M5 9h22v15H5zM5 9l11 8 11-8"/>
      {:else if promptVerb==='進入'||promptVerb==='離開'}<path d="M9 28V4h14v24M5 28h22"/><path d="M19 16h1"/>
      {:else}<circle cx="13" cy="13" r="8"/><path d="m19 19 9 9"/>{/if}
     </svg>
-    <span class="interact-copy"><span class="interact-action">{interactAction}</span>{#if interactTarget}<span class="interact-target">{interactTarget}</span>{/if}</span>
+    <span class="interact-copy"><span class="interact-action">{promptVerb}</span>{#if interactTarget}<span class="interact-target">{interactTarget}</span>{/if}</span>
     <svg class="interact-chevron" viewBox="0 0 12 22" aria-hidden="true"><path d="m2 3 7 8-7 8"/></svg>
    </span>
   </button>

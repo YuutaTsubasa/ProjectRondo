@@ -3,6 +3,8 @@ import {readStageBest} from '../../src/app/stageRecords';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { createSpeedRun, type SpeedEvent } from '../../src/domain/speed/speedRun';
+import { getSpeedStage } from '../../src/domain/speed/speedStages';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
@@ -10,32 +12,37 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Animation } from '@babylonjs/core/Animations/animation';
 import { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import { PrecisionDate } from '@babylonjs/core/Misc/precisionDate';
-import { COURSE_GATES } from '../../src/domain/course/courseLayout';
 import CourseSession from '../../src/app/CourseSession.svelte';
-const stub = vi.hoisted(() => ({ build: vi.fn(), disposeEngine: vi.fn(), frame: (() => {}) as () => void }));
-vi.mock('../../src/presentation/babylon/courseScene', () => ({ createCourseScene: stub.build }));
+const stub = vi.hoisted(() => ({ build: vi.fn(), disposeEngine: vi.fn(), frame: (() => {}) as () => void, delta: 20 }));
+vi.mock('../../src/presentation/speed/speedScene', () => ({ createSpeedScene: stub.build }));
 vi.mock('@babylonjs/core/Engines/engine', () => ({ Engine: class {
   runRenderLoop(fn: () => void) { stub.frame = fn; }
-  resize() {} getDeltaTime() { return 20; } dispose() { stub.disposeEngine(); }
+  resize() {} getDeltaTime() { return stub.delta; } dispose() { stub.disposeEngine(); }
 } }));
 beforeEach(()=>{localStorage.clear();vi.stubGlobal('matchMedia',()=>({matches:true,addEventListener:vi.fn(),removeEventListener:vi.fn()}));});
 afterEach(()=>vi.unstubAllGlobals());
 let app: ReturnType<typeof mount> | undefined;
 const settle = async () => { flushSync(); await new Promise(r => setTimeout(r, 0)); flushSync(); };
 afterEach(async () => { if(app) await unmount(app); app=undefined; document.body.innerHTML=''; vi.clearAllMocks(); vi.restoreAllMocks(); });
-function level() {
-  let position = new Vector3(0, 1.14, 0);
-  return { combat:{health:3,defeated:0,damage:0}, resetCombat:vi.fn(), updateAudio:vi.fn(), scene: { render: vi.fn(), resetLastAnimationTimeFrame: vi.fn() }, player: { airborne: false, motion: { facing: {x:0,y:1} }, root: { rotation: { y:0 } }, capsulePosition: () => position,
-    teleport: vi.fn((to: Vector3) => { position=to; }) }, follow: { snap: vi.fn() }, suspendInput: vi.fn(), dispose: vi.fn(), set: (p: {x:number;y:number;z:number}) => {position=new Vector3(p.x,p.y,p.z);} };
+function level(id = 'course') {
+  let run = createSpeedRun(getSpeedStage(id)), queued: SpeedEvent[] = [];
+  return {
+    scene: { render: vi.fn(), resetLastAnimationTimeFrame: vi.fn() }, get run() { return run; }, suspendInput: vi.fn(), dispose: vi.fn(),
+    restart: vi.fn(() => { run = createSpeedRun(getSpeedStage(id)); }), step: vi.fn((_dt: number) => queued.splice(0)),
+    finish() { run.time = 51; run.finished = true; queued = ['finish']; },
+  };
 }
+/** Crosses the goal and plays out the moment before the results: 1.3 s at the stubbed 20 ms a frame. */
+async function finish(course: ReturnType<typeof level>) { course.finish(); for (let i = 0; i < 70; i++) stub.frame(); await settle(); }
 it('reports each completed expedition once and prioritizes its return action', async () => {
   const course = level(), onComplete = vi.fn(), onExit = vi.fn(); stub.build.mockResolvedValue(course);
   app = mount(CourseSession, { target: document.body, props: { onReady: vi.fn(), onFailure: vi.fn(), onComplete, onExit, exitLabel: '返回白潮原野' } }); await settle();
-  const finish = async () => { for (const gate of COURSE_GATES.slice(1)) { course.set(gate.center); stub.frame(); } await settle(); };
-  await finish(); stub.frame(); stub.frame();
+  course.finish(); stub.frame(); await settle();
+  expect(onComplete).toHaveBeenCalledTimes(1); expect(document.body.textContent).not.toContain('STAGE CLEAR');
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await settle(); expect(document.querySelector('.pause-screen')).toBeNull();
+  for (let i = 0; i < 70; i++) stub.frame(); await settle();
   expect(onComplete).toHaveBeenCalledTimes(1);
-  expect(course.updateAudio).toHaveBeenCalledWith(expect.objectContaining({finished:false}),expect.objectContaining({finished:true}));
-  expect(readStageBest('course')).toBeGreaterThan(0);
+  expect(readStageBest('course')).toBe(51); expect(course.suspendInput).toHaveBeenLastCalledWith(true);
   expect(document.body.textContent).toContain('STAGE CLEAR');
   const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role=dialog] button')];
   expect(buttons[0]?.textContent).toContain('返回白潮原野');
@@ -43,7 +50,7 @@ it('reports each completed expedition once and prioritizes its return action', a
   buttons.find(button => button.textContent?.includes('重新挑戰'))!.click(); await settle();
   expect(onComplete).toHaveBeenCalledTimes(1);
   stub.frame(); // Discard stale restart delta.
-  await finish(); expect(onComplete).toHaveBeenCalledTimes(2);
+  await finish(course); expect(onComplete).toHaveBeenCalledTimes(2);
   document.querySelector<HTMLButtonElement>('[role=dialog] button')!.click();
   expect(onExit).toHaveBeenCalledTimes(1); expect(onComplete).toHaveBeenCalledTimes(2);
 });
@@ -57,7 +64,7 @@ it('does not complete an expedition when paused, restarted or abandoned', async 
   expect(exit).toBeDefined(); exit!.click();
   expect(onExit).toHaveBeenCalledTimes(1); expect(onComplete).not.toHaveBeenCalled();
 });
-it('pauses physics, resumes, respawns and resets a completed run without reloading the scene', async () => {
+it('pauses, resumes and resets a completed run without reloading the scene', async () => {
   const course=level(), ready=vi.fn(); stub.build.mockResolvedValue(course);
   app=mount(CourseSession,{target:document.body,props:{onReady:ready,onFailure:vi.fn(),onExit:vi.fn()}}); await settle();
   expect(ready).toHaveBeenCalledTimes(1);
@@ -66,17 +73,14 @@ it('pauses physics, resumes, respawns and resets a completed run without reloadi
   stub.frame(); expect(course.scene.render).toHaveBeenCalledTimes(1); expect(document.body.textContent).toContain('PAUSE');
   window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'})); await settle();
   stub.frame(); // Discard the first engine delta after resuming.
-  course.set(COURSE_GATES[1].center); stub.frame(); await settle();
-  course.set({x:0,y:-13,z:90}); stub.frame(); await settle();
-  expect(course.player.teleport).toHaveBeenLastCalledWith(new Vector3(...Object.values(COURSE_GATES[1].spawn)));
-  course.set(COURSE_GATES[2].center); stub.frame(); course.set(COURSE_GATES[3].center); stub.frame(); await settle();
+  await finish(course);
   expect(document.body.textContent).toContain('STAGE CLEAR'); const frames=course.scene.render.mock.calls.length;
   expect(document.querySelector('[role=dialog] button')?.textContent).toContain('重新挑戰');
   expect(document.querySelector('[role=dialog] button:last-child')?.textContent).toContain('返回主選單');
   stub.frame(); expect(course.scene.render).toHaveBeenCalledTimes(frames);
   [...document.querySelectorAll('button')].find(b=>b.textContent?.includes('重新挑戰'))!.click(); await settle();
   expect(stub.build).toHaveBeenCalledTimes(1); expect(document.body.textContent).not.toContain('STAGE CLEAR');
-  expect(document.body.textContent).toContain('00:00'); expect(document.body.textContent).toContain('白石前庭');
+  expect(document.body.textContent).toContain('00:00'); expect(course.restart).toHaveBeenCalledTimes(1);
 });
 it('defers engine teardown until a pending course build is disposed after unmount', async () => {
   const course=level(), ready=vi.fn(), failure=vi.fn();
@@ -175,29 +179,19 @@ it('does not charge scene loading time to a clip evaluated before the course bec
   stub.frame();expect(scene.scene.render).toHaveBeenCalledTimes(calls+1);
  });
 
-it('uses combat life, recovers at checkpoint and fully resets guards on restart', async () => {
- const course=level();stub.build.mockResolvedValue(course);
- app=mount(CourseSession,{target:document.body,props:{onReady:vi.fn(),onFailure:vi.fn()}});await settle();
- expect(course.suspendInput).toHaveBeenLastCalledWith(false);
- course.set(COURSE_GATES[1].center);stub.frame();
- course.combat={health:2,defeated:3,damage:1};stub.frame();await settle();
- expect(document.querySelector('[aria-label="生命 2 / 3"]')).not.toBeNull();
- expect(document.querySelector('[aria-label="守衛 3 / 10"]')).not.toBeNull();
- course.combat.health=0;stub.frame();await settle();
- expect(course.resetCombat).toHaveBeenLastCalledWith(false);
- expect(course.player.teleport).toHaveBeenLastCalledWith(new Vector3(...Object.values(COURSE_GATES[1].spawn)));
- window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));await settle();
- [...document.querySelectorAll('button')].find(b=>b.textContent?.includes('重新開始'))!.click();await settle();
- expect(course.resetCombat).toHaveBeenLastCalledWith(true);
+it('builds the selected stage, shows its run on the HUD and clears it on restart', async () => {
+  const stage = getSpeedStage('course-2'), course = level(stage.id); stub.build.mockResolvedValue(course);
+  app = mount(CourseSession, { target: document.body, props: { stageId: stage.id, onReady: vi.fn(), onFailure: vi.fn(), onExit: vi.fn() } }); await settle();
+  expect(stub.build.mock.calls[0][1]).toBe(stage); expect(course.suspendInput).toHaveBeenLastCalledWith(false);
+  course.run.takenCoins.add(0); course.run.downTargets.add(0); course.run.energy = .5; stub.frame(); await settle();
+  for (const label of ['金幣 1 / ' + stage.coins.length, '守衛 1 / ' + stage.guards, '衝刺能量 50 / 100']) expect(document.querySelector(`[aria-label="${label}"]`), label).not.toBeNull();
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await settle();
+  [...document.querySelectorAll('button')].find(b => b.textContent?.includes('重新開始'))!.click(); await settle();
+  expect(document.querySelector('[aria-label="金幣 0 / ' + stage.coins.length + '"]')).not.toBeNull();
 });
-
-it('builds and restarts the selected course and reports its coins on the HUD',async()=>{
- const {getCourseStage}=await import('../../src/domain/course/courseStages');const stage=getCourseStage('course-2'),course=level();stub.build.mockResolvedValue(course);
- app=mount(CourseSession,{target:document.body,props:{stageId:stage.id,onReady:vi.fn(),onFailure:vi.fn(),onExit:vi.fn()}});await settle();
- expect(stub.build.mock.calls[0][2]).toBe(stage);course.set(stage.coins[0]);stub.frame();await settle();
- expect(document.querySelector('[aria-label="金幣 1 / '+stage.coins.length+'"]')).not.toBeNull();
- window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));await settle();
- [...document.querySelectorAll('button')].find(b=>b.textContent?.includes('重新開始'))!.click();await settle();
- expect(course.player.teleport).toHaveBeenLastCalledWith(new Vector3(stage.spawn.x,stage.spawn.y,stage.spawn.z));
- expect(document.querySelector('[aria-label="金幣 0 / '+stage.coins.length+'"]')).not.toBeNull();
+it('never hands the run a frame longer than 50 ms', async () => {
+  const course = level(); stub.build.mockResolvedValue(course);
+  app = mount(CourseSession, { target: document.body, props: { onReady: vi.fn(), onFailure: vi.fn() } }); await settle();
+  stub.delta = 900; stub.frame(); stub.delta = 20;
+  expect(course.step).toHaveBeenLastCalledWith(.05);
 });

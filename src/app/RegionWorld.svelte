@@ -5,16 +5,20 @@
  import {waitForRegionReadiness} from './regionReadiness';
  import {createRegionScene,type RegionScene} from '../presentation/region/regionScene';
  import type {RegionPoint} from '../domain/region/regionObjectives';
+ import {compassHeading} from '../presentation/hud/hudNavigation';
  import type {SoundCue} from '../domain/audio/soundCue';
- let {paused,waterRestored,targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;waterRestored:boolean;targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
+ import type {VolleyState} from '../presentation/region/beachVolleyball';
+ import type {FishingView} from '../presentation/region/coveFishing';
+ import type {LetterTown} from '../domain/post/letterRound';
+ let {paused,telescope=null,volleyball=false,onVolley,fishing=false,onFish,letters=[],targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;telescope?:number|null;volleyball?:boolean;onVolley?:(state:VolleyState)=>void;fishing?:boolean;onFish?:(view:FishingView)=>void;letters?:readonly RegionPoint[];targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
  let canvas:HTMLCanvasElement;
  let region:RegionScene|undefined;
  let lastPaused:boolean|undefined,discardNextFrame=true;
  function reportPlayerHeading(){
   if(!region||!onPlayerHeading)return;
-  // Domain facing is world X/Z (stored as x/y); the atlas keeps +Z at the top.
+  // Domain facing is world X/Z (stored as x/y).
   const facing=region.player.motion.facing;
-  onPlayerHeading((Math.atan2(facing.x,facing.y)*180/Math.PI+360)%360);
+  onPlayerHeading(compassHeading(facing.x,facing.y));
  }
  function syncPause(){
   if(!region||paused===lastPaused)return;
@@ -22,8 +26,16 @@
   if(!paused)canvas.focus();
  }
  $effect(()=>{paused;syncPause();});
- $effect(()=>{const restored=waterRestored;region?.setWaterRestored(restored);});
  $effect(()=>{const target=targetId;region?.setObjective(target);});
+ $effect(()=>{const through=telescope;region?.lookThrough(through);});
+ $effect(()=>{const on=volleyball;region?.playVolleyball(on&&onVolley?onVolley:null);});
+ $effect(()=>{const on=fishing;region?.fish(on&&onFish?onFish:null);});
+ $effect(()=>{const doors=letters;region?.showLetters(doors);});
+ /** The houses and the walk grid a letter round is planned on, once the city is built. */
+ export function letterTown():LetterTown|null{return region?{homes:region.homes,grid:region.walkGrid}:null;}
+ /** Seconds of play, which stop while the world is paused. */
+ export function playTime():number{return region?.playTime()??0;}
+ export function restartVolleyball(){region?.restartVolleyball();}
  export function reset(){region?.reset();region?.scene.resetLastAnimationTimeFrame();discardNextFrame=true;}
  export function playCue(cue:SoundCue){region?.audio.play(cue);}
  export function teleport(point:RegionPoint,facing:{x:number;z:number}){region?.teleport(point,facing);region?.scene.resetLastAnimationTimeFrame();discardNextFrame=true;}
@@ -40,7 +52,7 @@
    if(resizePending){engine.resize();resizePending=false;}
    if(discardNextFrame){discardNextFrame=false;region.scene.resetLastAnimationTimeFrame();return;}
    region.scene.render();reportSeconds+=engine.getDeltaTime()/1000;
-   if(reportSeconds>=.1){reportSeconds=0;const p=region.player.capsulePosition();onPosition({x:p.x,y:p.y,z:p.z},region.getLocationLabel());reportPlayerHeading();if(onHeading){const f=region.follow.planarBasis().forward;onHeading((Math.atan2(f.x,f.z)*180/Math.PI+360)%360);}}
+   if(reportSeconds>=.1){reportSeconds=0;const p=region.player.capsulePosition();onPosition({x:p.x,y:p.y,z:p.z},region.getLocationLabel());reportPlayerHeading();if(onHeading){const f=region.follow.planarBasis().forward;onHeading(compassHeading(f.x,f.z));}}
   });
   // Resizing the WebGL backing buffer clears its frozen pixels. During AVG/modals, let CSS
   // stretch that frame; resize the buffer on resume without taking a paused physics step.
@@ -52,7 +64,7 @@
    try{built=await createRegionScene(engine,canvas,spawn,spawnFacing);built.suspendInput(true);built.setObjective(targetId);await waitForRegionReadiness(built.scene,readinessAbort.signal);return built;}
    catch(error){built?.dispose();if(live)onFailure(error);throw error;}
   },built=>{
-   region=built;built.setWaterRestored(waterRestored);built.setObjective(targetId);
+   region=built;built.setObjective(targetId);built.showLetters(letters);
    // Establish the AVG backdrop before onReady can pause the first visible frame.
    built.suspendInput(true);built.scene.resetLastAnimationTimeFrame();built.scene.render();
    lastPaused=undefined;syncPause();

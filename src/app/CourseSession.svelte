@@ -1,33 +1,34 @@
 <script lang="ts">
- import UiViewport from '../presentation/layout/UiViewport.svelte';
-  import {recordStageClear} from './stageRecords';
+  import UiViewport from '../presentation/layout/UiViewport.svelte';
+  import { recordStageClear } from './stageRecords';
   import { onMount, untrack } from 'svelte';
   import { retainMenuPortraitAfter } from '../presentation/menu/sharedMenuPortrait';
   import { Engine } from '@babylonjs/core/Engines/engine';
-  import { Vector3 } from '@babylonjs/core/Maths/math.vector';
   import { createLevelSwap } from './levelSwap';
-  import { createCourseScene, type CourseScene } from '../presentation/babylon/courseScene';
-  import {getCourseStage} from '../domain/course/courseStages';
-  import { createCourseRun, stepCourseRun } from '../domain/course/courseProgress';
+  import { createSpeedScene, type SpeedScene } from '../presentation/speed/speedScene';
+  import { getSpeedStage } from '../domain/speed/speedStages';
+  import { createSpeedRun, viewSpeedRun } from '../domain/speed/speedRun';
   import CourseHud from '../presentation/course/CourseHud.svelte';
 
-  let { stageId='course', onReady, onFailure, onExit, onComplete, exitLabel = '返回主選單' }: {
+  let { stageId = 'course', onReady, onFailure, onExit, onComplete, exitLabel = '返回主選單' }: {
     onReady: () => void; onFailure: (error: unknown) => void; onExit?: () => void;
-    stageId?:string; onComplete?: () => void; exitLabel?: string;
+    stageId?: string; onComplete?: () => void; exitLabel?: string;
   } = $props();
+  /** The knight runs on past the goal for a moment before the results cover the screen. */
+  const OUTRO_SECONDS = 1.3;
+  /** A frame longer than this plays in slow motion rather than skipping ahead. */
+  const LONGEST_FRAME = .05;
   // A mounted session owns one stage; entry changes remount it.
-  const stage = untrack(() => getCourseStage(stageId));
+  const stage = untrack(() => getSpeedStage(stageId));
   let canvas: HTMLCanvasElement;
-  let run = $state(createCourseRun());
-  let hudPlayer=$state({x:stage.spawn.x,y:stage.spawn.z});
-  let hudFacing=$state({x:0,y:1});
-  let defeated=$state(0), damage=$state(0);
+  let view = $state.raw(viewSpeedRun(createSpeedRun(stage)));
   let status = $state<'loading' | 'playing' | 'paused' | 'finished'>('loading');
-  let course: CourseScene | undefined;
-  let discardNextFrame = false;
+  let course: SpeedScene | undefined;
+  let discardNextFrame = false, outro = 0;
 
   function pause() {
-    if (status !== 'playing') return;
+    // The run is over once the goal is crossed: the results are on their way.
+    if (status !== 'playing' || course?.run.finished) return;
     status = 'paused'; course?.suspendInput(true);
   }
   function resume() {
@@ -41,12 +42,7 @@
     if (!course) return;
     discardNextFrame = true;
     course.scene.resetLastAnimationTimeFrame();
-    course.player.teleport(new Vector3(stage.spawn.x, stage.spawn.y, stage.spawn.z));
-    course.player.motion = { ...course.player.motion, facing: { x: 0, y: 1 } };
-    course.player.root.rotation.y = Math.PI;
-    hudPlayer={x:stage.spawn.x,y:stage.spawn.z};hudFacing={x:0,y:1};
-    course.resetCombat(true); defeated=0; damage=0;
-    course.follow.snap(); run = createCourseRun(); status = 'playing';
+    course.restart(); view = viewSpeedRun(course.run); status = 'playing';
     course.suspendInput(false); canvas.focus();
   }
   function leave() { course?.suspendInput(true); onExit?.(); }
@@ -66,29 +62,18 @@
     let engine: Engine;
     try { engine = new Engine(canvas, true, { preserveDrawingBuffer: import.meta.env.DEV, stencil: true }); }
     catch (error) { onFailure(error); return; }
-    const levels = createLevelSwap<CourseScene>({ disposeEngine: () => engine.dispose(), onShown: () => { canvas.tabIndex = -1; } });
+    const levels = createLevelSwap<SpeedScene>({ disposeEngine: () => engine.dispose(), onShown: () => { canvas.tabIndex = -1; } });
     engine.runRenderLoop(() => {
       if (status !== 'playing' || !course) return;
       if (document.hidden) { pause(); return; }
-      // Engine delta can still include hidden time; skip simulation and physics on this frame.
+      // Engine delta can still include hidden time; skip simulation on this frame.
       if (discardNextFrame) { discardNextFrame = false; course.scene.resetLastAnimationTimeFrame(); return; }
+      const dt = Math.min(LONGEST_FRAME, engine.getDeltaTime() / 1000);
+      const events = course.step(dt);
       course.scene.render();
-      run = {...run, health:course.combat.health};
-      defeated=course.combat.defeated; damage=course.combat.damage;
-      const stepped = stepCourseRun(run, {
-        position: course.player.capsulePosition(), grounded: !course.player.airborne,
-        dt: engine.getDeltaTime() / 1000, active: true,
-      }, stage.gates, stage.killY, stage.coins);
-      course.updateAudio(run,stepped.run);
-      run = stepped.run;
-      if (stepped.respawn) {
-        course.resetCombat(false);
-        const p = stepped.respawn;
-        course.player.teleport(new Vector3(p.x, p.y, p.z)); course.follow.snap();
-      }
-      const position=course.player.capsulePosition();
-      hudPlayer={x:position.x,y:position.z};hudFacing={...course.player.motion.facing};
-      if (run.finished) { status = 'finished'; course.suspendInput(true); recordStageClear(stage.id,run.elapsed);onComplete?.(); }
+      view = viewSpeedRun(course.run);
+      if (events.includes('finish')) { outro = OUTRO_SECONDS; recordStageClear(stage.id, course.run.time); onComplete?.(); }
+      else if (course.run.finished && (outro -= dt) <= 0) { status = 'finished'; course.suspendInput(true); }
     });
     const resize = () => engine.resize();
     const visibility = () => { if (document.hidden) pause(); };
@@ -96,7 +81,7 @@
     document.addEventListener('visibilitychange', visibility);
     engine.resize();
     levels.swap(async () => {
-      try { return await createCourseScene(engine, canvas, stage); }
+      try { return await createSpeedScene(engine, stage); }
       catch (error) { if (live) onFailure(error); throw error; }
     }, built => {
       course = built;
@@ -121,7 +106,6 @@
 <canvas bind:this={canvas} tabindex="-1" data-game-entry aria-label={`${stage.title}遊戲畫面`} style="width:100vw;height:100vh;display:block"></canvas>
 <UiViewport>
 {#if status !== 'loading'}
-  <CourseHud {stage} {run} {status} {defeated} {damage} player={hudPlayer} facing={hudFacing} checkpointLabel={stage.gates[run.checkpoint]!.label}
-    onPause={pause} onResume={resume} onRestart={restart} onExit={leave} {exitLabel} />
+  <CourseHud {stage} {view} {status} onPause={pause} onResume={resume} onRestart={restart} onExit={leave} {exitLabel} />
 {/if}
 </UiViewport>

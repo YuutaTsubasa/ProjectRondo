@@ -30,7 +30,7 @@ import { solverVelocity } from './slopeMotion';
  * getDeltaTime() can be many seconds, and one domain step with a huge dt (gravity*dt, a single
  * integrate move of hundreds of units) tunnels the capsule through the floor. Cap dt to ~2 frames.
  */
-const MAX_DT = 1 / 30;
+export const MAX_DT = 1 / 30;
 const DOWN = new Vector3(0, -1, 0);
 const NO_GRAVITY = Vector3.Zero(); // gravity lives in the domain; Havok must not add its own
 /**

@@ -3,7 +3,6 @@ import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import {mount,unmount,flushSync} from 'svelte';
 import {deviceInput} from '../../src/presentation/input/deviceInput';
 import {startInputRuntime} from '../../src/presentation/input/runtime';
-import {regionHeight} from '../../src/domain/region/regionLayout';
 import RegionSession from '../../src/app/RegionSession.svelte';
 import {REGION_SAVE_KEY} from '../../src/app/regionSave';
 vi.mock('../../src/app/RegionWorld.svelte',async()=>({default:(await import('./RegionWorldFixture.svelte')).default}));
@@ -17,7 +16,7 @@ const key=(value:string)=>window.dispatchEvent(new KeyboardEvent('keydown',{key:
 const skip=async()=>{button('SKIP').click();await settle();};
 const start=async()=>{app=mount(RegionSession,{target:document.body,props:{onReady:vi.fn(),onFailure:vi.fn(),onExit:vi.fn()}});await settle();};
 const move=async(id:string)=>{button('fixture '+id).click();await settle();};
-afterEach(async()=>{if(app)await unmount(app);app=undefined;document.body.innerHTML='';document.documentElement.removeAttribute('data-defer-region-ready');localStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();});
+afterEach(async()=>{if(app)await unmount(app);app=undefined;document.body.innerHTML='';document.documentElement.removeAttribute('data-defer-region-ready');localStorage.clear();vi.useRealTimers();vi.restoreAllMocks();vi.unstubAllGlobals();});
 it('starts directly in exploration with no mandatory story or tracked quest',async()=>{
  await start();expect(document.querySelector('.overlay')).toBeNull();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();expect(document.body.textContent).toContain('自由探索白色王城');
 });
@@ -26,20 +25,16 @@ it.each(['course','palace','course-2','course-3','course-4','course-5','palace-1
  button('開始遠征').click();await settle();expect(document.querySelector('[data-expedition]')?.getAttribute('data-expedition')).toBe(id);const returnPosition=JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position;
  button('fixture clear').click();await settle();button(id==='course'?'返回白塔廣場':'返回白色王城').click();await settle();
  expect(document.querySelector('.overlay')).toBeNull();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
- const saved=JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!);expect(saved.progress.chapter).toBe('arrival');expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!)).toEqual(returnPosition);
- expect(saved.progress.completedExpeditions).toEqual([]);
- if(id==='course')expect(saved.position).toEqual({x:-20,y:1.3,z:40});
+ const saved=JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!);expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!)).toEqual(returnPosition);
+ if(id==='course'||id==='palace')expect(saved.progress.completedExpeditions).toContain(id);
+ if(id==='course')expect(saved.position).toEqual({x:-20.5,y:7.3,z:57});
 });
-it.each(['relay-report','aqueduct-report'])('loads old %s progress without forcing a report',async(chapter)=>{
- const progress={version:1,chapter,discoveries:['ridge'],completedExpeditions:chapter==='relay-report'?['course']:['course','palace']};
- localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress,position:{x:0,y:1.3,z:-35}}));await start();expect(document.querySelector('.overlay')).toBeNull();
- window.dispatchEvent(new Event('pagehide'));await settle();expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).progress).toEqual(progress);
+it('loads a save from the removed story into free exploration and keeps its records',async()=>{
+ localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter:'relay-report',discoveries:['ridge'],completedExpeditions:['course']},position:{x:0,y:1.3,z:-35}}));await start();expect(document.querySelector('.overlay')).toBeNull();
+ window.dispatchEvent(new Event('pagehide'));await settle();expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).progress).toEqual({version:1,discoveries:['ridge'],completedExpeditions:['course']});
 });
-it('keeps old arrival story available by choice at the echo pipe',async()=>{
- await start();await move('homecoming');key('e');await settle();expect(document.querySelector('.overlay')).not.toBeNull();await skip();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
-});
-it('opens a city story out of order without directing the player to another stop',async()=>{
- await start();await move('city-forecourt');key('e');await settle();expect(document.querySelector('.overlay')).not.toBeNull();
+it.each([['homecoming','白塔廣場'],['signal','白石環']])('records %s as a vista without opening a dialogue',async(id,name)=>{
+ await start();await move(id);expect(document.body.textContent).toContain('發現 '+name+' · 1/5 處風景');key('e');await settle();expect(document.querySelector('.overlay')).toBeNull();
 });
 it('does not complete an abandoned expedition',async()=>{
  await start();await move('palace');key('e');await settle();button('開始遠征').click();await settle();button('返回白色王城').click();await settle();expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).progress.completedExpeditions).toEqual([]);
@@ -50,25 +45,9 @@ it('returns from a mission map to the same introduction and keeps the world paus
 it('saves the last safe ground position when leaving in midair',async()=>{
  await start();await move('signal');button('fixture airborne').click();await settle();window.dispatchEvent(new Event('pagehide'));await settle();expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position.z).toBe(-118);
 });
-it('fresh start does not replay mandatory dialogue or reuse the loaded chapter',async()=>{
- localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter:'relay',discoveries:[],completedExpeditions:[]},position:{x:0,y:1.3,z:-118}}));
- app=mount(RegionSession,{target:document.body,props:{onReady:vi.fn(),onFailure:vi.fn(),freshStart:true}});await settle();expect(document.querySelector('.overlay')).toBeNull();window.dispatchEvent(new Event('pagehide'));await settle();expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).progress.chapter).toBe('arrival');
-});
-
-it('plays a real chapter through both expedition finishes and a homecoming choice',async()=>{
- await start();await move('homecoming');key('e');await settle();expect(document.querySelector('.chapter .titles p')?.textContent).toContain('潮聲未到的午後');expect(document.querySelector('.overlay time')).not.toBeNull();expect(document.activeElement).toBe(button('advance dialogue'));expect(document.body.textContent).toContain('悠太翼');await skip();
- expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
- key('e');await settle();expect(button('SKIP')).toBeUndefined();
- await move('signal');key('e');await settle();expect(document.querySelector('.chapter .titles p')?.textContent).toContain('草原上的閉閘聲');await skip();
- await move('course');key('e');await settle();button('開始遠征').click();await settle();
- expect(document.querySelector('[data-expedition]')).not.toBeNull();button('fixture clear').click();await settle();
- expect(document.querySelector('[data-expedition]')).not.toBeNull();
- expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).progress.chapter).toBe('relay-report');
- button('返回白塔廣場').click();await settle();await move('homecoming');key('e');await settle();expect(document.activeElement).toBe(button('advance dialogue'));await skip();
- await move('palace');key('e');await settle();button('開始遠征').click();await settle();button('fixture clear').click();await settle();button('返回白色王城').click();await settle();await move('homecoming');key('e');await settle();await skip();
- await move('homecoming');key('e');await settle();await skip();
- [...document.querySelectorAll('button')].find(b=>b.textContent?.includes('就寫路過的人吧。'))!.click();await settle();await skip();
- expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).progress.chapter).toBe('complete');
+it('fresh start opens no dialogue and forgets the loaded records',async()=>{
+ localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter:'relay',discoveries:['cove'],completedExpeditions:[]},position:{x:0,y:1.3,z:-118}}));
+ app=mount(RegionSession,{target:document.body,props:{onReady:vi.fn(),onFailure:vi.fn(),freshStart:true}});await settle();expect(document.querySelector('.overlay')).toBeNull();window.dispatchEvent(new Event('pagehide'));await settle();expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).progress.discoveries).toEqual([]);
 });
 
 it('recovers an expedition loading failure back to the region',async()=>{
@@ -77,7 +56,8 @@ it('recovers an expedition loading failure back to the region',async()=>{
 });
 
 it('keeps world input suspended throughout the AVG outro and reuses its HUD',async()=>{
- await start();await move('homecoming');key('e');await settle();const hud=document.querySelector('.hud');expect(hud?.classList.contains('subdued')).toBe(true);
+ const {PARLOR_SAVE_KEY}=await import('../../src/app/parlorSave');localStorage.setItem(PARLOR_SAVE_KEY,JSON.stringify({version:1,talks:1}));
+ await start();await move('parlor door');key('e');await settle();await move('parlor host');key('e');await settle();button('聊天').click();await settle();const hud=document.querySelector('.hud');expect(hud?.classList.contains('subdued')).toBe(true);
  vi.stubGlobal('matchMedia',()=>({matches:false,addEventListener:()=>{},removeEventListener:()=>{}}));vi.useFakeTimers();
  button('SKIP').click();flushSync();
  expect(document.querySelector('.overlay.leaving')).not.toBeNull();expect(document.querySelector('[data-world-paused=true]')).not.toBeNull();
@@ -97,18 +77,6 @@ it('uses the designed loading page after results until the returning world is re
  key('e');key('Escape');await settle();expect(document.querySelector('[aria-label="載入畫面"]')).not.toBeNull();
  button('fixture world ready').click();await settle();
  expect(document.querySelector('[aria-label="載入畫面"]')).toBeNull();expect(document.querySelector('.overlay')).toBeNull();
-});
-
-it.each(['relay','relay-report'])('relocates a legacy %s save at the old course entrance to the city',async(chapter)=>{
- localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter,discoveries:[],completedExpeditions:chapter==='relay-report'?['course']:[]},position:{x:-64,y:regionHeight(-64,-170)+1.3,z:-170}}));
- await start();expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!)).toEqual({x:-20,y:1.3,z:40});
-
- expect(button('交談 · 嵐恩 · 白宮天廊')).toBeTruthy();
-});
-
-it('preserves a later free-roam save near the former course entrance',async()=>{
- localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter:'complete',discoveries:[],completedExpeditions:['course','palace']},position:{x:-64,y:regionHeight(-64,-170)+1.3,z:-170}}));
- await start();expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!).z).toBe(-170);
 });
 
 it('keeps the region paused through the mission introduction exit animation',async()=>{
@@ -138,7 +106,7 @@ it('opens and closes the region pause menu with controller Start during free exp
  } finally {stop();owner.dispose();deviceInput.poll(null,64);deviceInput.claim('keyboard');}
 });
 
-it('enters the mahjong parlor, talks to 一目元 without touching the chapter, and leaves at its door',async()=>{
+it('enters the mahjong parlor, talks to 一目元 and leaves at its door',async()=>{
  const {PARLOR_SAVE_KEY}=await import('../../src/app/parlorSave');
  const {PARLOR_RETURN,PARLOR_ARRIVAL}=await import('../../src/domain/town/mahjongParlor');
  const teleported=()=>JSON.parse(document.querySelector('[data-teleport]')!.getAttribute('data-teleport')!);
@@ -149,7 +117,7 @@ it('enters the mahjong parlor, talks to 一目元 without touching the chapter, 
  expect(teleported()).toEqual({point:PARLOR_ARRIVAL,facing:{x:0,z:1}});
  expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position).toEqual(PARLOR_RETURN);
  // Spawning beside the door offers leaving; the host is across the room.
- expect(button('離開 · 白石街')).toBeTruthy();
+ expect(button('離開 · 南門街')).toBeTruthy();
  await move('parlor host');expect(button('交談 · 一目元')).toBeTruthy();key('e');await settle();
  expect(document.body.textContent).toContain('一目元');expect(document.querySelector('.chapter h2')?.textContent).toBe('白石台麻館');
  expect(document.querySelector('[data-world-paused=true]')).not.toBeNull();
@@ -157,12 +125,17 @@ it('enters the mahjong parlor, talks to 一目元 without touching the chapter, 
  [...document.querySelectorAll('button')].find(b=>b.textContent?.includes('你在看哪裡？'))!.click();await settle();await skip();
  expect(button('SKIP')).toBeUndefined();
  expect(JSON.parse(localStorage.getItem(PARLOR_SAVE_KEY)!).talks).toBe(1);
- // Talking never moves the chapter story.
- expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).progress.chapter).toBe('arrival');
- key('e');await settle();expect(document.querySelector('.chapter .titles p')?.textContent).toContain('花牌要分開收');await skip();
+ // The introduction leads to the parlor menu; later visits open it directly.
+ const menu=()=>document.querySelector('[role=dialog][aria-label="白石台麻館"]');
+ expect(menu()).not.toBeNull();button('先不要').click();await settle();expect(menu()).toBeNull();
+ key('e');await settle();button('聊天').click();await settle();expect(document.querySelector('.chapter .titles p')?.textContent).toContain('花牌要分開收');await skip();expect(menu()).toBeNull();
+ key('e');await settle();button('打麻將').click();await settle();
+ expect(document.querySelector('[aria-label="白石台麻館牌桌"]')).not.toBeNull();expect(document.querySelector('[data-world-paused=true]')).not.toBeNull();
+ document.querySelector('.mahjong')!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await settle();
+ expect(document.querySelector('.mahjong')).toBeNull();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
  await move('parlor exit');key('e');await settle();
  expect(document.querySelector('[data-world-paused]')).toBe(worldNode);
- expect(teleported()).toEqual({point:PARLOR_RETURN,facing:{x:-1,z:0}});
+ expect(teleported()).toEqual({point:PARLOR_RETURN,facing:{x:0,z:-1}});
  expect(button('進入 · 白石台麻館')).toBeTruthy();
  expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position).toEqual(PARLOR_RETURN);
 });
@@ -170,7 +143,7 @@ it('enters the mahjong parlor, talks to 一目元 without touching the chapter, 
 it('returns from the parlor to the south gate from the pause menu',async()=>{
  await start();await move('parlor door');key('e');await settle();
  key('Escape');await settle();button('返回王城南門').click();await settle();
- expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position.z).toBe(-35);
+ expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position.z).toBe(-54);
 });
 
 it('NEW GAME forgets the parlor introduction once the new run saves',async()=>{
@@ -181,13 +154,13 @@ it('NEW GAME forgets the parlor introduction once the new run saves',async()=>{
  expect(JSON.parse(localStorage.getItem(PARLOR_SAVE_KEY)!).talks).toBe(0);
 });
 
-it('never saves a position inside the parlor and resumes a door save facing the street',async()=>{
+it('never saves a position inside the parlor and resumes a door save facing along it',async()=>{
  await start();await move('parlor door');key('e');await settle();
  await move('parlor host');window.dispatchEvent(new Event('pagehide'));await settle();
  const {PARLOR_RETURN}=await import('../../src/domain/town/mahjongParlor');
  expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position).toEqual(PARLOR_RETURN);
  await unmount(app!);app=undefined;document.body.innerHTML='';await start();
- expect(JSON.parse(document.querySelector('[data-spawn-facing]')!.getAttribute('data-spawn-facing')!)).toEqual({x:-1,z:0});
+ expect(JSON.parse(document.querySelector('[data-spawn-facing]')!.getAttribute('data-spawn-facing')!)).toEqual({x:0,z:-1});
 });
 
 it('shows the parlor door, not the far room, on the map while indoors',async()=>{
@@ -196,4 +169,79 @@ it('shows the parlor door, not the far room, on the map while indoors',async()=>
  key('e');await settle();await move('parlor host');
  button('開啟區域地圖').click();await settle();
  expect(document.querySelector('.region-map, [role=dialog]')?.textContent).toBe(atDoor);
+});
+
+it('looks through an overlook telescope without pausing the world, and leaves it with E or Escape',async()=>{
+ await start();await move('telescope');expect(button('觀看 · 港口')).toBeTruthy();
+ key('e');await settle();const world=()=>document.querySelector('[data-world-paused]')!;
+ expect(world().getAttribute('data-telescope')).toBe('0');expect(world().getAttribute('data-world-paused')).toBe('false');
+ expect(document.querySelector('[aria-label="望遠鏡"]')).not.toBeNull();expect(document.querySelector('.hud')?.classList.contains('subdued')).toBe(true);
+ // The map waits until the player has stepped back.
+ key('m');await settle();expect(document.querySelector('[data-region-atlas]')).toBeNull();
+ key('e');await settle();expect(world().getAttribute('data-telescope')).toBe('');expect(document.querySelector('[aria-label="望遠鏡"]')).toBeNull();
+ key('e');await settle();key('Escape');await settle();expect(world().getAttribute('data-telescope')).toBe('');expect(document.querySelector('[aria-label="暫停選單"]')).toBeNull();
+ key('e');await settle();button('離開望遠鏡').click();await settle();expect(world().getAttribute('data-telescope')).toBe('');
+ // A hidden tab pauses, and the pause takes the player off the telescope first.
+ key('e');await settle();button('fixture hidden').click();await settle();expect(world().getAttribute('data-telescope')).toBe('');expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();
+});
+
+it('plays beach volleyball from behind the baseline, leaves it with Escape, and a pause takes the player off the court',async()=>{
+ await start();await move('court');expect(button('打排球 · 潮音沙灘')).toBeTruthy();
+ const world=()=>document.querySelector('[data-world-paused]')!;
+ key('e');await settle();expect(world().getAttribute('data-volleyball')).toBe('true');expect(document.querySelector('[aria-label="沙灘排球"]')).not.toBeNull();
+ key('Escape');await settle();expect(world().getAttribute('data-volleyball')).toBe('false');expect(document.querySelector('[aria-label="暫停選單"]')).toBeNull();
+ key('e');await settle();button('fixture hidden').click();await settle();
+ expect(world().getAttribute('data-volleyball')).toBe('false');expect(document.querySelector('[aria-label="沙灘排球"]')).toBeNull();expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();
+});
+
+it('fishes off the end of the jetty, logs each catch, and Escape puts the rod away',async()=>{
+ await start();await move('jetty');expect(button('釣魚 · 潮音海灣')).toBeTruthy();
+ const world=()=>document.querySelector('[data-world-paused]')!;
+ key('e');await settle();expect(world().getAttribute('data-fishing')).toBe('true');expect(document.querySelector('[aria-label="釣魚"]')).not.toBeNull();
+ button('fixture catch').click();await settle();
+ expect(document.body.textContent).toContain('鱸魚');expect(document.body.textContent).toContain('第一次釣到');
+ expect(JSON.parse(localStorage.getItem('rondo.fishing.v1')!)).toEqual({version:1,records:{seabass:{count:1,best:52}}});
+ expect(document.querySelector('[aria-label="魚圖鑑"]')!.textContent).toContain('1');
+ key('Escape');await settle();expect(world().getAttribute('data-fishing')).toBe('false');expect(document.querySelector('[aria-label="釣魚"]')).toBeNull();expect(document.querySelector('[aria-label="暫停選單"]')).toBeNull();
+ key('e');await settle();button('fixture hidden').click();await settle();
+ expect(world().getAttribute('data-fishing')).toBe('false');expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();
+});
+
+it('takes a letter round from the post office counter, guides door to door and pays on the last letter',async()=>{
+ const {POST_SAVE_KEY}=await import('../../src/app/postSave');
+ await start();await move('post');expect(button('送信 · 白石郵政')).toBeTruthy();
+ const world=()=>document.querySelector('[data-world-paused]')!,letters=()=>JSON.parse(world().getAttribute('data-letters')!);
+ key('e');await settle();expect(document.querySelector('[role=dialog][aria-label="白石郵政櫃台"]')).not.toBeNull();expect(document.body.textContent).toContain('3 封信');
+ button('開始送信').click();await settle();
+ expect(world().getAttribute('data-world-paused')).toBe('false');expect(letters()).toHaveLength(3);
+ // The HUD stays up while walking the round, with its own overlay and guidance to a letter.
+ expect(document.querySelector('.hud')).not.toBeNull();expect(document.querySelector('.hud')!.closest('[hidden]')).toBeNull();
+ expect(document.querySelector('[aria-label="送信進度"]')).not.toBeNull();expect(document.querySelector('[aria-label="剩餘信件 3 封，共 3 封"]')).not.toBeNull();
+ expect(document.querySelector('.mission h1')?.textContent).toMatch(/^前往.+ \d+ 號$/);
+ for(const left of [2,1]){
+  await move('next letter');const deliver=[...document.querySelectorAll('button')].find(b=>b.getAttribute('aria-label')?.startsWith('投遞信件 · '));expect(deliver).toBeTruthy();
+  key('e');await settle();expect(letters()).toHaveLength(left);expect(document.body.textContent).toContain(`還有 ${left} 封`);
+ }
+ await move('next letter');key('e');await settle();
+ expect(letters()).toEqual([]);expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();
+ const card=document.querySelector('[role=dialog][aria-labelledby]')!;expect(card.textContent).toContain('送信完成');expect(card.textContent).toContain('最短路線');expect(card.textContent).toMatch(/郵資\+\d+/);
+ expect(world().getAttribute('data-world-paused')).toBe('true');
+ const book=JSON.parse(localStorage.getItem(POST_SAVE_KEY)!);expect(book.rounds).toBe(1);expect(book.pay).toBeGreaterThan(0);
+ button('收下郵資').click();await settle();expect(document.body.textContent).not.toContain('送信完成');expect(world().getAttribute('data-world-paused')).toBe('false');
+ await move('post');key('e');await settle();expect(document.body.textContent).toContain('已送 1 輪');
+});
+
+it('returns the letters on Escape, paying nothing, and keeps them through a pause',async()=>{
+ const {POST_SAVE_KEY}=await import('../../src/app/postSave');
+ await start();
+ const world=()=>document.querySelector('[data-world-paused]')!,letters=()=>JSON.parse(world().getAttribute('data-letters')!);
+ const begin=async()=>{await move('post');key('e');await settle();button('開始送信').click();await settle();expect(letters()).toHaveLength(3);};
+ await begin();await move('next letter');key('e');await settle();expect(letters()).toHaveLength(2);
+ key('Escape');await settle();
+ expect(letters()).toEqual([]);expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();expect(document.body.textContent).toContain('信件已退回郵局');
+ expect(document.querySelector('[aria-label="暫停選單"]')).toBeNull();expect(localStorage.getItem(POST_SAVE_KEY)).toBeNull();
+ await begin();button('fixture hidden').click();await settle();
+ expect(letters()).toHaveLength(3);expect(document.querySelector('[aria-label="暫停選單"]')).not.toBeNull();expect(document.querySelector('[aria-label="送信進度"]')).toBeNull();
+ // Back at the gate the round is over.
+ button('返回王城南門').click();await settle();expect(letters()).toEqual([]);expect(localStorage.getItem(POST_SAVE_KEY)).toBeNull();
 });

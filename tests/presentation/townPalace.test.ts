@@ -26,7 +26,7 @@ it('integrates a batched palace with real arch and column geometry beyond the co
 });
 it('supports the complete player-width route and cross-door without rail or wall barriers',()=>{
  const supports=bodies.filter(b=>b.mesh.name.startsWith('terrace-support-')).map(b=>b.mesh);
- const paths=[PALACE_WALK_ROUTE,[[-10,267],[29,267]] as const];
+ const paths=[PALACE_WALK_ROUTE,[[10,267],[-29,267]] as const];
  for(const route of paths)for(let i=1;i<route.length;i++){
   const [ax,az]=route[i-1],[bx,bz]=route[i],n=Math.ceil(Math.hypot(bx-ax,bz-az)*2);
   for(let j=0;j<=n;j++){
@@ -40,12 +40,12 @@ it('supports the complete player-width route and cross-door without rail or wall
  }
 });
 it('keeps a normal camera boom open along the entrance, nave and sea gallery',()=>{
- for(const [x,z] of [[-10,221],[-10,235],[-10,253],[-10,273],[-10,284],[29,239],[29,259],[29,277]]){
+ for(const [x,z] of [[10,221],[10,235],[10,253],[10,273],[10,284],[-29,239],[-29,259],[-29,277]]){
   const aim=new Vector3(x,13.6,z),desired=new Vector3(x,17.2,z-7);
   expect(townCameraPosition(aim,desired,result.cameraSolids).equalsWithEpsilon(desired,.01),`camera at ${x},${z}`).toBe(true);
  }
  // A zoomed overhead boom stops at the roof rather than entering it.
- const aim=new Vector3(-10,13.6,253),desired=new Vector3(-10,42,246);
+ const aim=new Vector3(10,13.6,253),desired=new Vector3(10,42,246);
  const adjusted=townCameraPosition(aim,desired,result.cameraSolids);
  expect(adjusted.y).toBeLessThan(34);
  expect(adjusted.y).toBeGreaterThan(18);

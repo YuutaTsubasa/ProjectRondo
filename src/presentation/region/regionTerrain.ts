@@ -8,27 +8,33 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
-import {townSurfaceHeight} from '../../domain/town/townTerraces';
-import {TOWN_BOUNDS} from '../../domain/town/townLayout';
-import { REGION_BOUNDS, REGION_TOWN_EDGE_Z, regionHeight, regionPathDistance } from '../../domain/region/regionLayout';
+import { MEADOW_BOUNDS, meadowHeight } from '../../domain/region/meadow';
+import { regionPathDistance } from '../../domain/region/regionLayout';
+import { createShoreMap } from '../../domain/region/shoreMap';
 import { createTownSea } from '../town/townSea';
 
-/** ~40k triangles at 1.5m spacing: physical relief without a huge region-wide physics mesh. */
+/** ~55k triangles at 1.5m spacing: physical relief without a huge region-wide physics mesh. */
 export function createRegionTerrain(scene: Scene) {
-  const width = REGION_BOUNDS.maxX - REGION_BOUNDS.minX, depth = REGION_TOWN_EDGE_Z - REGION_BOUNDS.minZ;
-  const ground = CreateGround('region-ground', { width, height: depth, subdivisions: 144 }, scene);
+  const width = MEADOW_BOUNDS.maxX - MEADOW_BOUNDS.minX, depth = MEADOW_BOUNDS.maxZ - MEADOW_BOUNDS.minZ;
+  const ground = CreateGround('region-ground', { width, height: depth, subdivisionsX: 190, subdivisionsY: 150 }, scene);
   const positions = ground.getVerticesData(VertexBuffer.PositionKind)!;
   const colors: number[] = [];
-  const grass = new Color3(.31, .44, .25), fresh = new Color3(.45, .53, .30), earth = new Color3(.55, .47, .34), sand = new Color3(.66, .61, .47);
+  // Picture-book greens: cool in the hollows, warm and yellow on the rises, with soft-edged patches.
+  const hollow = new Color3(.32, .6, .34), grass = new Color3(.42, .69, .28), fresh = new Color3(.62, .8, .3), crest = new Color3(.78, .86, .4);
+  const earth = new Color3(.86, .72, .48), sand = new Color3(1, .91, .7);
+  const band = (t: number, edge: number) => Math.max(0, Math.min(1, (t - edge) / .12 + .5));
   for (let i = 0; i < positions.length; i += 3) {
-    const x = positions[i] += (REGION_BOUNDS.minX + REGION_BOUNDS.maxX) / 2;
-    const z = positions[i + 2] += (REGION_BOUNDS.minZ + REGION_TOWN_EDGE_Z) / 2;
-    positions[i + 1] = regionHeight(x, z);
-    const patch = (Math.sin(x * .09 + Math.sin(z * .034) * 2) * Math.cos(z * .067) + 1) / 2;
-    let color = Color3.Lerp(grass, fresh, patch);
-    color = Color3.Lerp(color, sand, Math.max(0, Math.min(1, (x - 57) / 24)));
+    const x = positions[i] += (MEADOW_BOUNDS.minX + MEADOW_BOUNDS.maxX) / 2;
+    const z = positions[i + 2] += (MEADOW_BOUNDS.minZ + MEADOW_BOUNDS.maxZ) / 2;
+    const y = positions[i + 1] = meadowHeight(x, z);
+    const east = -x, patch = (Math.sin(east * .09 + Math.sin(z * .034) * 2) * Math.cos(z * .067) + 1) / 2;
+    const rise = Math.max(0, Math.min(1, (y + 1) / 13));
+    let color = Color3.Lerp(hollow, grass, band(rise + patch * .3, .2));
+    color = Color3.Lerp(color, fresh, band(patch, .62) * .8);
+    color = Color3.Lerp(color, crest, band(rise, .7) * .7);
+    color = Color3.Lerp(color, sand, Math.max(0, Math.min(1, (east - 57) / 24)));
     const distance = regionPathDistance(x, z);
-    color = Color3.Lerp(color, earth, Math.max(0, Math.min(1, (3.3 - distance) / 1.4)));
+    color = Color3.Lerp(color, earth, Math.max(0, Math.min(1, (3.1 - distance) / .7)));
     colors.push(color.r, color.g, color.b, 1);
   }
   ground.setVerticesData(VertexBuffer.PositionKind, positions, false);
@@ -48,58 +54,42 @@ export function createRegionTerrain(scene: Scene) {
   material.detailMap.diffuseBlendLevel = 1.1; material.detailMap.bumpLevel = 0;
   ground.material = material; ground.isPickable = false;
   new PhysicsAggregate(ground, PhysicsShapeType.MESH, { mass: 0, friction: .8 }, scene);
-  // The sea continues beneath the raised coastline. At X76..85 the terrain descends through it,
-  // producing a shoreline around the cove while retaining the town's eastern water frontage.
-  const sea = createTownSea(scene); sea.name = 'region-sea'; sea.position.x = 830;
-  createTownHeadland(scene,material);
+  // The sea continues beneath the raised coastline. From 76 to 85 m east the terrain descends through it,
+  // producing a shoreline around the cove while the city's harbour shares the same sea level.
+  const sea = createTownSea(scene, createShoreMap()); sea.name = 'region-sea'; sea.scaling.set(2.9, 1, 3); sea.position.x = -910;
   createRegionalBackdrop(scene);
   return { ground, sea };
 }
 
 function createRegionalBackdrop(scene: Scene): void {
   for (let layer = 0; layer < 2; layer++) {
-    const positions: number[] = [], indices: number[] = [], normals: number[] = [];
-    // Half-ring west and south; the east remains an open sea horizon.
-    const segments = 110, radius = 255 + layer * 65;
+    const positions: number[] = [], indices: number[] = [], normals: number[] = [], colors: number[] = [];
+    const crest = Color3.FromHexString(layer ? '#94b9c4' : '#739c9c'), haze = Color3.FromHexString(layer ? '#b3d1d8' : '#a2c4c8');
+    // Beyond the continent's own mountains, west, south and north; the east stays an open sea horizon.
+    const segments = 130, radius = 1000 + layer * 160;
     for (let i = 0; i <= segments; i++) {
-      const a = Math.PI / 2 + i / segments * Math.PI * 1.02;
-      const peak = 31 + layer * 18 + 13 * Math.sin(a * 6 + layer) + 7 * Math.sin(a * 13);
+      const a = Math.PI * .39 + i / segments * Math.PI * 1.13, north = Math.max(0, Math.sin(a));
+      const round = north > 0 ? .6 : 1, across = -Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** round;
+      // Both ends run down into the sea as headlands.
+      const end = Math.min(1, Math.min(i, segments - i) / (20 + layer * 6)), headland = end * end * (3 - 2 * end);
+      const peak = -8 + headland * (39 + 25 * north + layer * 18 + 13 * Math.sin(a * 6 + layer) + 7 * Math.sin(a * 13));
       for (let row = 0; row < 3; row++) {
         const t = row / 2, r = radius + t * 35;
-        positions.push(Math.cos(a) * r - 35, -8 + (peak + 8) * t, Math.sin(a) * r - 150 + Math.max(0, Math.sin(a) * r - 150) * 1.8);
+        const color = Color3.Lerp(haze, crest, t); colors.push(color.r, color.g, color.b, 1);
+        positions.push(300 + across * r, -8 + (peak + 8) * t * 2.6, -90 + (north > 0 ? 1.1 * north ** round : Math.sin(a)) * r);
       }
     }
     for (let i = 0; i < segments; i++) for (let row = 0; row < 2; row++) {
-      const a = i * 3 + row, b = a + 3; indices.push(a, a + 1, b, b, a + 1, b + 1);
+      const a = i * 3 + row, b = a + 3; indices.push(a, b, a + 1, b, b + 1, a + 1);
     }
     VertexData.ComputeNormals(positions, indices, normals);
     for (let i = 1; i < normals.length; i += 3) normals[i] = Math.abs(normals[i]);
     const mesh = new Mesh('region-distant-ridge-' + layer, scene), data = new VertexData();
-    data.positions = positions; data.indices = indices; data.normals = normals; data.applyToMesh(mesh);
+    data.positions = positions; data.indices = indices; data.normals = normals; data.colors = colors; data.applyToMesh(mesh);
     const mat = new StandardMaterial('region-ridge-material-' + layer, scene);
-    mat.diffuseColor = Color3.FromHexString(layer ? '#718c92' : '#536e64');
-    mat.specularColor = Color3.Black(); mat.backFaceCulling = false;
+    // Flat silhouettes with their own haze: at this distance the fog would turn them white.
+    mat.disableLighting = true; mat.emissiveColor = Color3.White(); mat.fogEnabled = false; mat.backFaceCulling = false;
     mesh.material = mat; mesh.isPickable = false; mesh.freezeWorldMatrix();
   }
 }
 
-/** Unreachable land beyond the town parapets connects its foundation to the western hills.
- * It stays below every playable town surface; the town walls retain the existing boundary. */
-function createTownHeadland(scene:Scene,material:StandardMaterial):void{
- const land=CreateGround('region-town-headland',{width:240,height:243,subdivisions:80},scene);
- const positions=land.getVerticesData(VertexBuffer.PositionKind)!;const colors:number[]=[];
- for(let i=0;i<positions.length;i+=3){const x=positions[i]-80,z=positions[i+2]+58.5;
-  const west=Math.max(0,Math.min(1,(-x-48)/85)),north=Math.max(0,Math.min(1,(z-64)/75));
-  const coast=Math.max(0,Math.min(1,(x-28)/12));
-  positions[i]=x;positions[i+2]=z;positions[i+1]=-2+west*west*(16+5*Math.sin(z*.026))+north*north*(22+5*Math.sin(x*.03))-coast*5;
-  // Lower a buffer wider than a grid cell: neighboring high vertices must not
-  // interpolate decorative terrain back through the playable stone terraces.
-  if(x>=TOWN_BOUNDS.minX-4&&x<=TOWN_BOUNDS.maxX+4&&z>=53&&z<=TOWN_BOUNDS.maxZ+4)positions[i+1]=Math.min(positions[i+1],-2);
-  const supported=townSurfaceHeight(x,z);if(supported!==null)positions[i+1]=Math.min(positions[i+1],supported-.6);
-  const patch=.5+.5*Math.sin(x*.08)*Math.cos(z*.06);colors.push(.29+patch*.09,.40+patch*.10,.24+patch*.05,1);
- }
- const normals:number[]=[];VertexData.ComputeNormals(positions,land.getIndices()!,normals);
- if(normals.filter((_,i)=>i%3===1).reduce((a,n)=>a+n,0)<0)for(let i=0;i<normals.length;i++)normals[i]*=-1;
- land.setVerticesData(VertexBuffer.PositionKind,positions);land.setVerticesData(VertexBuffer.NormalKind,normals);land.setVerticesData(VertexBuffer.ColorKind,colors);land.refreshBoundingInfo();
- land.material=material;land.isPickable=false;land.freezeWorldMatrix();
-}

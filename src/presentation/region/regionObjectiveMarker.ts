@@ -9,7 +9,7 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {Constants} from '@babylonjs/core/Engines/constants';
-import {REGION_INTERACTION_PLACES,regionHeight} from '../../domain/region/regionLayout';
+import {REGION_TARGETS,regionHeight} from '../../domain/region/regionLayout';
 
 /** One depth-tested world marker, moved with the tracked destination. No physics or shadows. */
 export function createRegionObjectiveMarker(scene:Scene){
@@ -46,7 +46,7 @@ export function createRegionObjectiveMarker(scene:Scene){
  });
  scene.onDisposeObservable.add(()=>scene.onBeforeRenderObservable.remove(observer));
  return {setTarget(id:string|null){
-  const place=REGION_INTERACTION_PLACES.find(p=>p.id===id);
+  const place=REGION_TARGETS.find(p=>p.id===id);
   root.setEnabled(!!place);
   if(place)root.position.set(place.x,regionHeight(place.x,place.z),place.z);
  }};

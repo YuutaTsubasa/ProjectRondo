@@ -2,7 +2,8 @@
 
 White Palace 1-1 is adapted from [ProjectAlmost](https://github.com/YuutaTsubasa/ProjectAlmost), pinned to revision `76b9ca1c680e98e27ac9f51871bf4feffb3f0bbc`.
 
-- Layout: `src/domain/gameplay/gameplayStageSources.ts`, entry `1-1`. The 9600 × 1080 source stage contains 16 platforms, 8 guards, 25 coins and 3 checkpoints. Rondo maps 50 source pixels to one world unit and converts surface height with `(512 - y) / 50`.
+- Layout: `src/domain/gameplay/gameplayStageSources.ts`, entry `1-1`. The 9600 × 1080 source stage contains 16 platforms, 8 guards, 25 coins and 3 checkpoints. Rondo maps 50 source pixels to one world unit and converts surface height with `(spawnSurfaceY - y) / 50`; every World 1 stage spawns at 512.
+- Emerald Sanctuary (World 2) 2-1 to 2-5: `stage-2-*.json` are `__prototype__/src/game/stages/2-*.json` at the same revision, saved byte for byte. Their spawns stand at 640 (704 in 2-4). Moving platforms and floor spikes follow `src/domain/gameplay/movingPlatform.ts` and `hazardActor.ts` there. No World 2 art is imported: the forest, ledges and thorns are built in code. Three checkpoints (2-2 `late-ferry-check`, 2-4 `high-canopy-check`, 2-5 `gauntlet-check-a`) respawn inside a thorn bed in the source; Rondo steps those respawns to the near side of the thorns.
 - Sky: original `public/assets/maps/white_palace_sky.webp`, rendered from `public/palace/white_palace_sky.webp` as an infinitely distant, aspect-preserving background.
 - Architectural background references (retained for provenance, no longer rendered): `public/assets/maps/white_palace_{far_bg,mid_bg_loop}.webp`.
 - Imported platform reference (no longer rendered): `public/assets/tiles/white_palace_platform_tiles.webp`.

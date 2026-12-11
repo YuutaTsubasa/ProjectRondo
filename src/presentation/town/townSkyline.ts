@@ -69,45 +69,45 @@ export function createTownSkyline(scene:Scene):Mesh[]{
   const m=new Mesh('royal-headland',scene),data=new VertexData(),p:number[]=[],indices:number[]=[],normals:number[]=[];
   const segments=48,rows=5;
   for(let i=0;i<=segments;i++)for(let r=0;r<rows;r++){
-   const x=-105+i*3.2,t=r/(rows-1),ripple=Math.sin(i*1.8)*1.1+Math.cos(i*.63)*2;
+   const x=105-i*3.2,t=r/(rows-1),ripple=Math.sin(i*1.8)*1.1+Math.cos(i*.63)*2;
    p.push(x,-5+t*(20+Math.sin(i*.3)*2),76+t*14+ripple*(1-t*.5));
   }
-  for(let i=0;i<segments;i++)for(let r=0;r<rows-1;r++){const a=i*rows+r,b=a+rows;indices.push(a,a+1,b,b,a+1,b+1);}
+  for(let i=0;i<segments;i++)for(let r=0;r<rows-1;r++){const a=i*rows+r,b=a+rows;indices.push(a,b,a+1,b,b+1,a+1);}
   VertexData.ComputeNormals(p,indices,normals);data.positions=p;data.indices=indices;data.normals=normals;data.applyToMesh(m);rock.backFaceCulling=false;add(m,rock);
  }
- box('royal-lower-terrace',-30,15,126,122,26,72);
- box('royal-lower-coping',-30,28.2,126,124,.7,74,light);
- box('royal-upper-terrace',-30,32,132,82,8,48);
- box('royal-upper-coping',-30,36.2,132,84,.65,50,light);
+ box('royal-lower-terrace',30,15,126,122,26,72);
+ box('royal-lower-coping',30,28.2,126,124,.7,74,light);
+ box('royal-upper-terrace',30,32,132,82,8,48);
+ box('royal-upper-coping',30,36.2,132,84,.65,50,light);
  // Recessed retaining arcades: dark bays behind real thick arches.
- for(let x=-84;x<=24;x+=9){
+ for(let x=-24;x<=84;x+=9){
   recess(x,10.5,20,89.05,6,4);
   arch(x,20,89.2,6,4,1,.7);
   for(const side of [-1,1])box('retaining-pier',x+side*3.65,13.5,89.2,.8,20,1.2,light);
-  cypress(x,28.55,96,6+(x%3+3));
+  cypress(x,28.55,96,9);
  }
- house(-30,36.525,134,44,17,24);
- house(-58,36.525,134,12,12,32);house(-2,36.525,134,12,12,32);
- tower(-30,36.525,134,5,43);
- for(const [x,z] of [[-67,113],[7,113],[-67,151],[7,151]])tower(x,36.525,z,2.6,19);
+ house(30,36.525,134,44,17,24);
+ house(58,36.525,134,12,12,32);house(2,36.525,134,12,12,32);
+ tower(30,36.525,134,5,43);
+ for(const [x,z] of [[67,113],[-7,113],[67,151],[-7,151]])tower(x,36.525,z,2.6,19);
  // Upper front gallery.
- for(let x=-60;x<=0;x+=6){arch(x,40,112,4.7,2.5,3);box('gallery-column',x-2.7,38.3,112,.65,3.4,3,light);}
- box('gallery-entablature',-30,43.25,112,67,.7,4,light);
- for(let x=-84;x<=24;x+=18)tower(x,28.55,94,1.4,8);
+ for(let x=0;x<=60;x+=6){arch(x,40,112,4.7,2.5,3);box('gallery-column',x+2.7,38.3,112,.65,3.4,3,light);}
+ box('gallery-entablature',30,43.25,112,67,.7,4,light);
+ for(let x=-24;x<=84;x+=18)tower(x,28.55,94,1.4,8);
  // Long coastal viaduct, with genuine openings visible from the town.
  district='viaduct';
  for(let i=0;i<8;i++){
-  const x=44+i*15;
+  const x=-44-i*15;
   arch(x,13,114,12.2,10,5,1.1);
-  box('viaduct-pier',x-7.5,7,114,2.1,27,5);
-  box('viaduct-capital',x-7.5,18,114,3.2,.8,6,light);
+  box('viaduct-pier',x+7.5,7,114,2.1,27,5);
+  box('viaduct-capital',x+7.5,18,114,3.2,.8,6,light);
  }
- box('viaduct-deck',96.5,25,114,124,1.7,6);
- for(const z of [111,117])box('viaduct-parapet',96.5,26.4,z,124,1.1,.45,light);
- tower(158,25.85,114,2.5,13);
+ box('viaduct-deck',-96.5,25,114,124,1.7,6);
+ for(const z of [111,117])box('viaduct-parapet',-96.5,26.4,z,124,1.1,.45,light);
+ tower(-158,25.85,114,2.5,13);
  // Gardens behind the playable terrace frame its open sea-facing view.
  district='west-garden';
- for(const [x,y,z] of [[-82,6,4],[-82,6,20],[-82,12,52],[-62,6,4]]){
+ for(const [x,y,z] of [[82,6,4],[82,6,20],[82,12,52],[62,6,4]]){
   box('garden-planter',x,y+.35,z,2,.7,2,light);cypress(x,y+.7,z,6);
  }
  const result:Mesh[]=[];

@@ -20,12 +20,16 @@ export type SoundCue =
   | 'stage.death'
   | 'stage.checkpoint'
   | 'stage.goal'
+  | 'mahjong.tile'
+  | 'mahjong.call'
+  | 'mahjong.win'
   | 'music.result'
   | 'music.palace'
   | 'music.course'
   | 'music.hub'
   | 'music.town'
   | 'music.meadow'
+  | 'music.parlor'
   | 'music.avg';
 
 /** The three mix groups. Master is the engine's own output, not a bus. */

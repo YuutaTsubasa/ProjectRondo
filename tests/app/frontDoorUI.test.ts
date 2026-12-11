@@ -116,7 +116,7 @@ it('requires confirmation for new game, backs up progress and preserves it until
  await render();button('進入主選單').click();await settle();button('開始遊戲').click();await settle();
  expect(load).not.toHaveBeenCalled();key('Escape');await settle();expect(localStorage.getItem(REGION_SAVE_KEY)).toBe(saved);
  button('開始遊戲').click();await settle();await confirmNew();
- expect(load).toHaveBeenCalledWith('region');expect(localStorage.getItem(REGION_SAVE_KEY+'.backup')).toBe(saved);expect(readRegionSave(localStorage).progress.chapter).toBe('signal');
+ expect(load).toHaveBeenCalledWith('region');expect(localStorage.getItem(REGION_SAVE_KEY+'.backup')).toBe(saved);expect(readRegionSave(localStorage).position.z).toBe(-54);
 });
 it('continues saved progress through LOAD GAME',async()=>{
  const saved=JSON.stringify({version:1,progress:{version:1,chapter:'signal',discoveries:[],completedExpeditions:[]},position:{x:0,y:1.3,z:-35}});
@@ -167,10 +167,10 @@ it.each([false,true])('enters the integrated city with the current save (existin
 });
 
 it('backs up an unreadable slot before the city entry can overwrite it',async()=>{
- localStorage.setItem(REGION_SAVE_KEY,'{corrupt');localStorage.setItem('rondo.city-journey.v1','{corrupt city');
+ localStorage.setItem(REGION_SAVE_KEY,'{corrupt');
  load.mockResolvedValue({default:GameFixture});await render();button('進入主選單').click();await settle();button('額外內容').click();await settle();button('白色王城').click();await settle();button('進入選擇內容').click();await settle();
  expect(load).toHaveBeenLastCalledWith('region');
- expect(localStorage.getItem(REGION_SAVE_KEY+'.backup')).toBe('{corrupt');expect(localStorage.getItem('rondo.city-journey.v1.backup')).toBe('{corrupt city');
+ expect(localStorage.getItem(REGION_SAVE_KEY+'.backup')).toBe('{corrupt');
 });
 it('keeps an unreadable slot and stays in the menu when its backup fails',async()=>{
  localStorage.setItem(REGION_SAVE_KEY,'{corrupt');

@@ -50,6 +50,46 @@
       "triangles": 8938,
       "textureMaxSize": 2048,
       "geometryRepaired": false
+    },
+    {
+      "kind": "harbour-house",
+      "file": "harbour-house.glb",
+      "sourceFile": "harbour-house.glb",
+      "sourceSha256": "18bb1aabe42154c6cf216f4de331f98047b0645a2c48d9872a11306d6dab1a1f",
+      "sha256": "75f656c93c61304794e1a1059114ae1fa5de518bfa54891823d2595ed4d95176",
+      "triangles": 7045,
+      "textureMaxSize": 2048,
+      "geometryRepaired": false
+    },
+    {
+      "kind": "townhouse",
+      "file": "townhouse.glb",
+      "sourceFile": "townhouse.glb",
+      "sourceSha256": "7ea500d733fdfc4cfa3742c993639111f685b069379add6372b14552c79a1070",
+      "sha256": "3a54b62631395986566371740cc82bab52d60056ecf4d67ecd4361dbee02af49",
+      "triangles": 6518,
+      "textureMaxSize": 2048,
+      "geometryRepaired": true
+    },
+    {
+      "kind": "villa",
+      "file": "villa.glb",
+      "sourceFile": "villa.glb",
+      "sourceSha256": "675d5a84ef8a93a407b91e020e2853fc84cfb22655d2ef7adab70cbcec80e9c9",
+      "sha256": "5ea52ba049b90ebcd19a49286dfaa748973ae1c6461f0004a570a9f8799badaf",
+      "triangles": 8762,
+      "textureMaxSize": 2048,
+      "geometryRepaired": false
+    },
+    {
+      "kind": "palace-wing",
+      "file": "palace-wing.glb",
+      "sourceFile": "palace-wing.glb",
+      "sourceSha256": "c499b651e147f1a963bcaaaed902f1856b95eb87a180f8bc17a2abed9cf1e696",
+      "sha256": "d7bbcf9ac202321f8197746adef59cb6fa14f1357bf9733ce2ada537aeaa400b",
+      "triangles": 8566,
+      "textureMaxSize": 2048,
+      "geometryRepaired": true
     }
   ]
 }

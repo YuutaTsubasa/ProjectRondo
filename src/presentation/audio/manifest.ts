@@ -67,6 +67,9 @@ export const MANIFEST = {
   'stage.death': { files: [`${AUDIO}/sfx/death.wav`], bus: 'sfx', volume: .7 },
   'stage.checkpoint': { files: [`${AUDIO}/sfx/checkpoint.wav`], bus: 'sfx', volume: .7 },
   'stage.goal': { files: [`${AUDIO}/sfx/goal.wav`], bus: 'sfx', volume: .7 },
+  'mahjong.tile': { files: [`${AUDIO}/sfx/mahjong-tile.wav`], bus: 'sfx', volume: .4 },
+  'mahjong.call': { files: [`${AUDIO}/sfx/mahjong-call.wav`], bus: 'sfx', volume: .35 },
+  'mahjong.win': { files: [`${AUDIO}/sfx/mahjong-win.wav`], bus: 'sfx', volume: .45 },
   'music.result': { files: [`${AUDIO}/music/result_victoire.ogg`], bus: 'music', volume: .5 },
 
   // Decode phrase loops once for gapless full-buffer playback.
@@ -74,6 +77,7 @@ export const MANIFEST = {
   'music.course': { files: [`${AUDIO}/music/course_cathartic.ogg`], bus: 'music', volume: 0.5 },
   'music.town': { files: [`${AUDIO}/music/town_tideglow.ogg`], bus: 'music', volume: 0.5 },
   'music.meadow': { files: [`${AUDIO}/music/meadow_tailwind.ogg`], bus: 'music', volume: 0.5 },
+  'music.parlor': { files: [`${AUDIO}/music/parlor_title.ogg`], bus: 'music', volume: 0.5 },
   'music.hub': { files: [`${AUDIO}/music/hub_theme.mp3`], bus: 'music', volume: 0.5, streaming: true },
   'music.avg': { files: [`${AUDIO}/music/avg_theme.mp3`], bus: 'music', volume: 0.55, streaming: true },
 } as const satisfies Record<SoundCue, CueSpec>;
