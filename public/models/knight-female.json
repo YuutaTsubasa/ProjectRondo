@@ -34,7 +34,7 @@
       "channels": 23
     }
   ],
-  "sourceSha256": "3470121d4dbf01b4577531ad6522aa9d51c7f9bab33ab5242ca094be4ce33597",
+  "sourceSha256": "859fe9c3544fb117645b917b65a16ae58342a8803d87469adb5231d05f807a1f",
   "donorSha256": "a4c21bc7d118f2d6a7f62b29d2106ad89e0853d8563eb0bea52b62bc132fe732",
   "boneMap": {
     "chest": "Chest",
@@ -134,7 +134,7 @@
     }
   },
   "sourceFile": "RondoKnight-Female_VRM1.vrm",
-  "outputSha256": "d79f5b51d022ef23a447607639892e1be780f0a285ff595eca72fddac00ea85b",
+  "outputSha256": "808c89d1fb949a7012af654505e1e14575c23d5ab46e1d40f89da04afa7affc2",
   "outputBytes": 11505932,
   "textures": [
     {
