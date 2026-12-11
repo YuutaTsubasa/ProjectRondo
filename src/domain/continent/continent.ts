@@ -51,6 +51,13 @@ export const CONTINENT_ROADS: readonly { readonly name: string; readonly path: P
   { name: '湯林道', path: [[420, -560], [280, -600], [140, -620], [40, -640]] },
 ];
 
+/**
+ * The east coast, carried on from the meadow's: the land starts down to the sea at x = -SHORE_X and is
+ * under water SHORE_WIDTH further east, where the meadow's own shore ends too.
+ */
+export const SHORE_X = 42, SHORE_WIDTH = 43;
+const SEA_FLOOR = -7;
+
 const smooth = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
 const bump = (x: number, z: number, cx: number, cz: number, width: number) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (width * width));
 
@@ -117,9 +124,11 @@ function wildHeight(x: number, z: number, roadDistance: number): number {
   const sorted = LANDS.map(land => Math.hypot(x - land.x, z - land.z)).sort((a, b) => a - b);
   const town = Math.min(...TOWNS.map(t => Math.hypot(x - t.x, z - t.z) - t.radius));
   y += 32 * Math.exp(-(((sorted[1] - sorted[0]) / 46) ** 2)) * smooth((roadDistance - 10) / 45) * smooth((town - 20) / 60);
-  // Mountains wall the continent in: a crest some way inside the edge, falling away beyond it into the sea.
-  const b = CONTINENT_BOUNDS, inside = Math.min(x - b.minX, b.maxX - x, z - b.minZ, b.maxZ - z);
+  // Mountains wall the continent in on the landward sides: a crest some way inside the edge, falling away
+  // beyond it into the sea. The east is the city's own sea, so there the land runs down to a shore instead.
+  const b = CONTINENT_BOUNDS, inside = Math.min(b.maxX - x, z - b.minZ, b.maxZ - z);
   y += inside > 75 ? 85 * smooth((150 - inside) / 75) : 85 * smooth(inside / 45) - 22 * (1 - smooth(inside / 30));
+  y += (SEA_FLOOR - y) * smooth((-x - SHORE_X) / SHORE_WIDTH);
   // Towns stand on level ground at the height the land had at their middle.
   for (const t of TOWNS) {
     const d = Math.hypot(x - t.x, z - t.z);

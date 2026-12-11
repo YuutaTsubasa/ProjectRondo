@@ -51,7 +51,7 @@ const PALETTE: Record<LandId, { low: Color3; high: Color3 }> = {
   ice: { low: new Color3(.5, .6, .73), high: new Color3(.74, .8, .87) },
 };
 const ROCK = new Color3(.55, .54, .52), SNOW = new Color3(.96, .97, 1), ROAD = new Color3(.7, .58, .42), PAVING = new Color3(.8, .77, .7);
-const MEADOW_GRASS = new Color3(.42, .69, .28), EMBER = new Color3(.62, .22, .12), ASH = new Color3(.24, .21, .2);
+const SAND = new Color3(.86, .8, .62), MEADOW_GRASS = new Color3(.42, .69, .28), EMBER = new Color3(.62, .22, .12), ASH = new Color3(.24, .21, .2);
 const ramp = (value: number) => Math.max(0, Math.min(1, value));
 
 function groundColor(x: number, z: number, y: number): Color3 {
@@ -67,6 +67,8 @@ function groundColor(x: number, z: number, y: number): Color3 {
   // Grass where the land meets the meadow and the city's hills.
   const core = Math.hypot(x - Math.min(x, CITY_BOUNDS.maxX), z - Math.max(MEADOW_BOUNDS.minZ, Math.min(CITY_BOUNDS.maxZ, z)));
   color = Color3.Lerp(color, MEADOW_GRASS, 1 - ramp(core / 90));
+  // Sand where the east coast runs down to the sea, as on the meadow's beach.
+  color = Color3.Lerp(color, SAND, ramp((2.5 - y) / 2) * ramp((-x - 20) / 20));
   const road = nearestRoad(x, z).distance;
   color = Color3.Lerp(color, ROAD, ramp((3.6 - road) / .8));
   for (const t of TOWNS) color = Color3.Lerp(color, PAVING, ramp((t.radius * .55 - Math.hypot(x - t.x, z - t.z)) / 4));
@@ -145,6 +147,7 @@ function dress(chunk: Chunk, props: Props): Mesh[] {
     const x = chunk.minX + random() * (chunk.maxX - chunk.minX), z = chunk.minZ + random() * (chunk.maxZ - chunk.minZ);
     if (nearestRoad(x, z).distance < 6 || TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < t.radius + 6)) continue;
     const y = continentHeight(x, z), w = landWeights(x, z), roll = random(), size = .75 + random() * .6;
+    if (y < 2.5) continue; // the sea and its sand
     if (y > 75 && w.volcano < .5) { if (roll < .025) put(props.snowrock, x, y, z, size * 1.5); continue; }
     if (w.forest > .55) { if (roll < .7) put(roll < .3 ? props.pine : props.broadleaf, x, y, z, size); else if (roll < .73) put(props.stone, x, y, z, size); }
     else if (w.desert > .55) { if (roll < .025) put(props.cactus, x, y, z, size); else if (roll < .04) put(props.stone, x, y, z, size * 1.4); }
