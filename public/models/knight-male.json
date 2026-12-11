@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "hipsNodeName": "Hips",
+  "rootNodeName": "Root",
+  "orientation": "gltf-positive-z-forward",
+  "headMaterialNames": [
+    "Rondo male head",
+    "Rondo male eyelid surface"
+  ],
+  "clips": [
+    {
+      "name": "Idle",
+      "durationSeconds": 9.933333396911621,
+      "channels": 23
+    },
+    {
+      "name": "Walk",
+      "durationSeconds": 1.0333333015441895,
+      "channels": 23
+    },
+    {
+      "name": "Run",
+      "durationSeconds": 0.6333333253860474,
+      "channels": 23
+    },
+    {
+      "name": "Jump",
+      "durationSeconds": 2.1666667461395264,
+      "channels": 23
+    },
+    {
+      "name": "FlyingKick",
+      "durationSeconds": 1.5,
+      "channels": 23
+    }
+  ],
+  "sourceSha256": "ace545429099fbad18212a7c14bd500fbe1e255e74bdd7a917c76f649b23d35f",
+  "donorSha256": "a4c21bc7d118f2d6a7f62b29d2106ad89e0853d8563eb0bea52b62bc132fe732",
+  "boneMap": {
+    "chest": "Chest",
+    "head": "Head",
+    "hips": "Hips",
+    "leftFoot": "Foot.L",
+    "leftHand": "Hand.L",
+    "leftLowerArm": "LowerArm.L",
+    "leftLowerLeg": "LowerLeg.L",
+    "leftShoulder": "Shoulder.L",
+    "leftToes": "Toes.L",
+    "leftUpperArm": "UpperArm.L",
+    "leftUpperLeg": "UpperLeg.L",
+    "neck": "Neck",
+    "rightFoot": "Foot.R",
+    "rightHand": "Hand.R",
+    "rightLowerArm": "LowerArm.R",
+    "rightLowerLeg": "LowerLeg.R",
+    "rightShoulder": "Shoulder.R",
+    "rightToes": "Toes.R",
+    "rightUpperArm": "UpperArm.R",
+    "rightUpperLeg": "UpperLeg.R",
+    "spine": "Spine",
+    "upperChest": "UpperChest"
+  },
+  "motionScale": 1.8712885360688003,
+  "blink": {
+    "targetName": "playerBlink",
+    "sourcePreset": "blink",
+    "sourceBindCount": 1,
+    "primitiveCount": 2,
+    "nodeNames": [
+      "Face.Rondo"
+    ]
+  },
+  "lipSeam": null,
+  "secondaryMotion": {
+    "constraints": [
+      {
+        "node": "KneeGuard.L",
+        "source": "LowerLeg.L",
+        "sourceRest": [
+          -3.4581595920180064e-10,
+          0.01597268134355545,
+          -8.274440688182949e-9,
+          0.9998724460601807
+        ],
+        "rollAxis": "X",
+        "weight": 0.5
+      },
+      {
+        "node": "KneeGuard.R",
+        "source": "LowerLeg.R",
+        "sourceRest": [
+          -3.4581595920180064e-10,
+          -0.01597268134355545,
+          8.274440688182949e-9,
+          0.9998724460601807
+        ],
+        "rollAxis": "X",
+        "weight": 0.5
+      }
+    ],
+    "springs": []
+  },
+  "settings": {
+    "maxTextureSize": 2048,
+    "textureFormat": "webp",
+    "textureQuality": 90,
+    "lipSeam": {
+      "version": 1,
+      "blendDistance": 0.006,
+      "sampleRadius": 0.006,
+      "colorStorage": "linear-vertex-blend"
+    },
+    "morphTargets": "preset-blink-only",
+    "decimation": false,
+    "quantization": false,
+    "retarget": "rest-world-axes-v1",
+    "relaxedPose": {
+      "idleLegOutwardDegrees": 4.5,
+      "gaitLegOutwardDegrees": 6.6,
+      "gaitToeOutwardDegrees": {
+        "Walk": 12,
+        "Run": 12
+      },
+      "fingerCurlDegrees": [
+        30,
+        45,
+        20
+      ],
+      "thumbCurlDegrees": [
+        8,
+        12,
+        8
+      ]
+    }
+  },
+  "sourceFile": "RondoKnight-Male_VRM1.vrm",
+  "outputSha256": "cdcf22fae1fdf7a5de6e2ff888eb5e66e82c4c2257a0cb2d14fc1eb8acce045a",
+  "outputBytes": 9566412,
+  "textures": [
+    {
+      "name": "knight_armor_3d_model_basecolor",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 562158
+    },
+    {
+      "name": "head-repaired.png.001",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 526420
+    }
+  ]
+}

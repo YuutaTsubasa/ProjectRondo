@@ -7,6 +7,9 @@
   import FrontDoor from '../presentation/menu/FrontDoor.svelte';
   import { stepFrontDoor, type FrontDoorAction, type FrontDoorPhase } from './frontDoor';
   import { loadGameSession, type GameEntry } from './loadGameSession';
+  import {readHero,writeHero} from './heroSave';
+  import {setPlayerHero} from '../presentation/babylon/playerModel';
+  import {heroChoice} from '../presentation/menu/heroChoice.svelte';
 
   import { createMenuMusic, type MenuMusic } from '../presentation/audio/menuMusic';
 
@@ -25,6 +28,9 @@
   let selectedStage=$state<StageId>('course');
   let freshStart = $state(false);
   const initialSave = inspectRegionSave(regionStorage());
+  // Every level and portrait loads the knight the saved journey plays as; set before any of them mounts.
+  heroChoice.saved = readHero(regionStorage());
+  setPlayerHero(heroChoice.saved);
   let saveAvailable = $state(initialSave.available);
   let saveProgress = $state(initialSave.progress);
   let menuError = $state('');
@@ -71,6 +77,9 @@
     if(action==='continue'&&!saveAvailable)return;
     if(action==='confirm-new'){
       if(!backupRegionSave(regionStorage())){menuError='無法保留目前的存檔，尚未開始新旅程。請確認瀏覽器儲存空間後再試。';return;}
+      const hero=heroChoice.picked??heroChoice.saved;
+      if(!writeHero(regionStorage(),hero)){menuError='無法記下選擇的騎士，尚未開始新旅程。請確認瀏覽器儲存空間後再試。';return;}
+      heroChoice.saved=hero;heroChoice.picked=null;setPlayerHero(hero);
       freshStart=true;
     }
     if(action==='town'&&hasUnloadableRegionSave(regionStorage())&&!backupRegionSave(regionStorage())){menuError='無法保留目前的存檔，尚未進入白色王城。請確認瀏覽器儲存空間後再試。';return;}

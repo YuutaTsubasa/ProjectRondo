@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import MenuPortrait from './MenuPortrait.svelte';
+  import {heroChoice} from './heroChoice.svelte';
   import HudWaves from '../hud/HudWaves.svelte';
   let { active = true, loading = false, settings = false, inner = false }: { active?: boolean; loading?: boolean; settings?:boolean; inner?:boolean } = $props();
   let artwork: HTMLDivElement;
@@ -55,7 +56,7 @@
   <div class="landscape"><img src="/title/white-palace-city-v1.png" alt="" draggable="false" fetchpriority="high" /></div>
   <div class="atmosphere"></div><div class="sun-haze"></div>
   <div class="mist distant"><img src="/title/sea-mist-v1.png" alt="" draggable="false" /></div>
-  <div class="foreground"><MenuPortrait {active} pose={loading?'loading':'menu'} /></div>
+  <div class="foreground"><MenuPortrait {active} pose={loading?'loading':heroChoice.choosing?'choose':'menu'} /></div>
   <div class="mist near"><img src="/title/sea-mist-v1.png" alt="" draggable="false" /></div>
   <div class="left-paper">
     <HudWaves edges={false} subtle {paused}/>

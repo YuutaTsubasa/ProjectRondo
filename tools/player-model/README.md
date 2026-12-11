@@ -1,10 +1,23 @@
 # Player model game derivative
 
-The authoring VRM stays outside this repository. The game loads `public/models/player-v20.glb`; its matching JSON receipt records the input/output checksums and all conversion settings.
+The authoring VRM stays outside this repository. The game loads one of two knights, `public/models/knight-male.glb` or `knight-female.glb`, chosen on the first page of NEW GAME and stored as `rondo.hero.v1`; each matching JSON receipt records the input/output checksums and all conversion settings.
 
 ## Current release
 
-The stable runtime filename `player-v20.glb` now contains **H01(Small Eyes)-B01** (cs02, y30 side plates, rebuilt soles), imported from
+The two knights were assembled in ProjectVtuber's vrm-model from Tripo heads and armour (2026-12-12), and imported from
+`ProjectVtuber/projects/vrm-model/output/trials/rondo-knights-2026-12-12/codex-astra3/{male,female}/RondoKnight-{Male,Female}_VRM1.vrm`.
+They have the 22 core humanoid bones (no fingers or eyes), a `blink` preset and no springs yet. The sword modelled at the hip is a
+mesh of its own, `HipSword` (body role): play hides it because the knight always holds a sword (`knightEquipment`), and the menu
+portrait keeps it. Later rounds (necks, the female's hair) replace these files under the same names:
+
+```powershell
+node tools/player-model/import.mjs <vrm-model trials>/<round>/male/RondoKnight-Male_VRM1.vrm public/models/knight-male.glb
+node tools/player-model/import.mjs <vrm-model trials>/<round>/female/RondoKnight-Female_VRM1.vrm public/models/knight-female.glb
+```
+
+## Earlier release (H01-B01)
+
+`player-v20.glb` is no longer loaded by the game; the importer's tests still use it as their fixture. It contains **H01(Small Eyes)-B01** (cs02, y30 side plates, rebuilt soles), imported from
 `ProjectVtuber/projects/vrm-model/output/trials/b01-soles-2026-11-02/H01-B01-small-eyes/H01-B01-small-eyes_face01-cuff01-lf01-js01-eo01-ec01-tf01-hb02-tsB-cs02-y30-soles_VRM1.vrm` on 2026-11-02
 (the soles rebuild had not yet been promoted to ProjectVtuber's `current`).
 Source SHA-256: `f2311a9fd27c2102ab96a0964deea3c7bcaba7fa9041a60c94cfa4b69105483d`.
