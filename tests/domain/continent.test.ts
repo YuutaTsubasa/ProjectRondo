@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CONTINENT_BOUNDS, CONTINENT_ROADS, LANDS, TOWNS, continentHeight, continentLocation, inCore, landAt, nearestRoad, onContinent, townGround,
+  COAST, CONTINENT_BOUNDS, CONTINENT_ROADS, LANDS, SHORE_X, coastInside, eastShoreX, TOWNS, continentHeight, continentLocation, inCore, landAt, nearestRoad, onContinent, townGround,
 } from '../../src/domain/continent/continent';
 import { TOWN_POST_OFFICES, townLots } from '../../src/domain/continent/towns';
 import { SIGNPOSTS } from '../../src/domain/continent/signposts';
@@ -82,14 +82,47 @@ describe('the continent beyond the meadow', () => {
       // Under the sea past the meadow's own shoreline, and nowhere rising again further out.
       for (let x = CONTINENT_BOUNDS.minX; x <= -100; x += 5) expect(continentHeight(x, z), `${x},${z}`).toBeLessThan(-2);
       // South of the meadow, from the shore inland the ground only climbs: no ridge between the beach and
-      // the forest. (In the far north the mountain wall comes down to the sea, crest and all.)
+      // the forest.
       if (z > 0) continue;
       let last = -Infinity;
       for (let x = -90; x <= -40; x += 2) { const y = continentHeight(x, z); expect(y, `${x},${z}`).toBeGreaterThanOrEqual(last - .05); last = y; }
     }
   });
 
-  it('names the regions and keeps the land beyond the mountains out of bounds', () => {
+  it('puts the sea all round the land, with a coast that wanders in and out', () => {
+    // Walking out from the middle of the land in any direction but the city's east, the ground goes under the
+    // sea and stays there, well inside the ground that is built.
+    const reach: number[] = [];
+    for (let degrees = -100; degrees <= 100; degrees += 5) {
+      const a = degrees * Math.PI / 180, dx = Math.cos(a), dz = Math.sin(a);
+      let r = 0;
+      while (continentHeight(COAST.x + dx * r, COAST.z + dz * r) > SEA_Y) r += 5;
+      reach.push(r);
+      const b = CONTINENT_BOUNDS, x = COAST.x + dx * (r + 60), z = COAST.z + dz * (r + 60);
+      expect(x <= b.maxX && z >= b.minZ && z <= b.maxZ, `${degrees}°`).toBe(true);
+      for (let out = r + 60; ; out += 10) {
+        const ox = COAST.x + dx * out, oz = COAST.z + dz * out;
+        if (ox > b.maxX || oz < b.minZ || oz > b.maxZ) break;
+        expect(continentHeight(ox, oz), `${degrees}° at ${out} m`).toBeLessThan(SEA_Y - 2);
+      }
+    }
+    // Not a box: the shore's distance from the middle swings by capes and bays, not only by the oval.
+    const westward = reach.slice(10, 31); // -50°..50°
+    expect(Math.max(...westward) - Math.min(...westward)).toBeGreaterThan(60);
+    // The east shore keeps the city's and the meadow's own beach line beside them, and wanders beyond.
+    for (let z = -290; z <= 390; z += 10) expect(eastShoreX(z)).toBe(-SHORE_X);
+    const north = [], south = [];
+    for (let z = 520; z <= 800; z += 10) north.push(eastShoreX(z));
+    for (let z = -1000; z <= -420; z += 10) south.push(eastShoreX(z));
+    for (const shore of [north, south]) expect(Math.max(...shore) - Math.min(...shore)).toBeGreaterThan(40);
+    // The shore lies where coastInside says, give or take the beach.
+    for (let degrees = -60; degrees <= 60; degrees += 20) {
+      const a = degrees * Math.PI / 180, r = reach[(degrees + 100) / 5];
+      expect(Math.abs(coastInside(COAST.x + Math.cos(a) * r, COAST.z + Math.sin(a) * r)), `${degrees}°`).toBeLessThan(40);
+    }
+  });
+
+  it('names the regions and keeps the sea beyond the coast out of bounds', () => {
     expect(new Set(LANDS.map(l => l.name))).toEqual(new Set(['妖精之森', '火山地區', '冰原地區', '沙漠地區']));
     expect(regionLocation(300, 10, -300)).toMatch(/·/);
     expect(onContinent(0, 0)).toBe(false);

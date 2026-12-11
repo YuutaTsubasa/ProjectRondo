@@ -34,7 +34,8 @@ export const TOWNS: readonly Town[] = [
   { id: 'oasis', land: 'desert', name: '綠洲之都', english: 'OASIS CAPITAL', x: 500, z: -60, radius: 56 },
   { id: 'ice-town', land: 'ice', name: '冰地鎮', english: 'ICE TOWN', x: 400, z: 420, radius: 42 },
 ];
-export const CONTINENT_BOUNDS = { minX: -200, maxX: 800, minZ: -900, maxZ: 720 } as const;
+/** Everything the continent's ground is built over: the land and a band of shallows round it. */
+export const CONTINENT_BOUNDS = { minX: -200, maxX: 1060, minZ: -1100, maxZ: 900 } as const;
 /** The volcano's summit, and the crater sunk into it. */
 export const VOLCANO = { x: 640, z: -720, height: 150, crater: 30 } as const;
 
@@ -57,6 +58,37 @@ export const CONTINENT_ROADS: readonly { readonly name: string; readonly path: P
  */
 export const SHORE_X = 42, SHORE_WIDTH = 43;
 const SEA_FLOOR = -7;
+
+/**
+ * The continent's coast on its landward sides (west, south and north): an oval round the four regions, pushed
+ * out into capes and pulled in to bays, so the sea goes all the way round and a boat can one day sail it. The
+ * east is the city's own sea and keeps its shore (SHORE_X).
+ */
+/** The oval's middle and its reach each way. Its east side lies out in the city's sea, past SHORE_X's shore. */
+export const COAST = { x: 330, z: -90, west: 600, east: 700, north: 900, south: 860 } as const;
+/** Capes and bays: a few slow waves round the oval, as fractions of its radius. */
+const coastWave = (angle: number) => .06 * Math.sin(3 * angle + .7) + .045 * Math.sin(5 * angle + 2.1) + .03 * Math.sin(8 * angle + 4) + .015 * Math.sin(13 * angle + 1);
+/**
+ * Metres from the landward coast, inland positive and out to sea negative. Measured along the oval's radius,
+ * which is near enough the true distance for an oval this round.
+ */
+export function coastInside(x: number, z: number): number {
+  const dx = x - COAST.x, dz = z - COAST.z, wide = dx >= 0 ? COAST.west : COAST.east, across = dz >= 0 ? COAST.north : COAST.south;
+  const ux = dx / wide, uz = dz / across, r = Math.hypot(ux, uz);
+  if (r === 0) return Math.min(wide, across);
+  const angle = Math.atan2(uz, ux), scale = Math.hypot(Math.cos(angle) * wide, Math.sin(angle) * across);
+  return (1 + coastWave(angle) - r) * scale;
+}
+/**
+ * Where the east shore starts down to the sea. Beside the city and the meadow it is their own beach line; away
+ * from them it wanders, inland into bays and out into capes, so the east coast is not ruled straight either.
+ */
+export function eastShoreX(z: number): number {
+  const beyond = Math.max(0, z - CITY_BOUNDS.maxZ, MEADOW_BOUNDS.minZ - z);
+  return -SHORE_X + smooth((beyond - 30) / 150) * (15 + 30 * Math.sin(z * .012 + .5) + 18 * Math.sin(z * .031 + 2));
+}
+/** The land starts down COAST_START in from the coast and is the sea floor COAST_WIDTH further out. */
+const COAST_START = 40, COAST_WIDTH = 70;
 
 const smooth = (value: number) => { const t = Math.max(0, Math.min(1, value)); return t * t * (3 - 2 * t); };
 const bump = (x: number, z: number, cx: number, cz: number, width: number) => Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (width * width));
@@ -131,7 +163,7 @@ export function nearestRoad(x: number, z: number): { x: number; z: number; dista
   return best;
 }
 
-/** The land before roads level it: regions, the ridges between them, the mountains round the edge, the towns. */
+/** The land before roads level it: regions, the ridges between them, the coast round them, the towns. */
 function wildHeight(x: number, z: number, roadDistance: number): number {
   const weights = landWeights(x, z);
   let y = 0;
@@ -140,11 +172,11 @@ function wildHeight(x: number, z: number, roadDistance: number): number {
   const sorted = LANDS.map(land => Math.hypot(x - land.x, z - land.z)).sort((a, b) => a - b);
   const town = Math.min(...TOWNS.map(t => Math.hypot(x - t.x, z - t.z) - t.radius));
   y += 32 * Math.exp(-(((sorted[1] - sorted[0]) / 46) ** 2)) * smooth((roadDistance - 10) / 45) * smooth((town - 20) / 60);
-  // Mountains wall the continent in on the landward sides: a crest some way inside the edge, falling away
-  // beyond it into the sea. The east is the city's own sea, so there the land runs down to a shore instead.
-  const b = CONTINENT_BOUNDS, inside = Math.min(b.maxX - x, z - b.minZ, b.maxZ - z);
-  y += inside > 75 ? 85 * smooth((150 - inside) / 75) : 85 * smooth(inside / 45) - 22 * (1 - smooth(inside / 30));
-  y += (SEA_FLOOR - y) * smooth((-x - SHORE_X) / SHORE_WIDTH);
+  // The coast: here and there a line of hills stands back from it as a headland; then the land runs down to the
+  // sea floor all round, west, south and north as on the city's east shore.
+  const inside = coastInside(x, z), along = Math.atan2(z - COAST.z, x - COAST.x);
+  y += 26 * Math.max(0, Math.sin(5 * along + 1)) ** 2 * smooth(1 - Math.abs(inside - 95) / 60);
+  y += (SEA_FLOOR - y) * Math.max(smooth((COAST_START - inside) / COAST_WIDTH), smooth((eastShoreX(z) - x) / SHORE_WIDTH));
   // Towns stand on level ground at the height the land had at their middle.
   for (const t of TOWNS) {
     const d = Math.hypot(x - t.x, z - t.z);

@@ -14,7 +14,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
-import { CITY_BOUNDS } from '../../domain/city/cityPlan';
+import { CITY_BOUNDS, SEA_Y } from '../../domain/city/cityPlan';
 import { MEADOW_BOUNDS } from '../../domain/region/meadow';
 import {
   CONTINENT_BOUNDS, TOWNS, VOLCANO, continentHeight, landWeights, nearestRoad, type LandId,
@@ -29,6 +29,15 @@ const SPACING = 2.5;
 /** Metres from the player's ground position: drawn within DRAW, solid within SOLID. */
 const DRAW = 900, KEEP = 1000, SOLID = 140, LOOSEN = 220;
 
+/** Out past the shallows the sea floor is never seen through the water: a chunk wholly that deep is not built. */
+const DEEP = SEA_Y - 2.5;
+function openSea(c: { minX: number; maxX: number; minZ: number; maxZ: number }): boolean {
+  for (let i = 0; i <= 8; i++) for (let j = 0; j <= 8; j++) {
+    if (continentHeight(c.minX + (c.maxX - c.minX) * i / 8, c.minZ + (c.maxZ - c.minZ) * j / 8) > DEEP) return false;
+  }
+  return true;
+}
+
 /** The land outside the core, tiled so no tile overlaps the city or the meadow. */
 export function continentChunks(): Chunk[] {
   const b = CONTINENT_BOUNDS, chunks: Chunk[] = [];
@@ -42,7 +51,7 @@ export function continentChunks(): Chunk[] {
   tile(CITY_BOUNDS.maxX, b.maxX, b.minZ, b.maxZ); // west of the city and the meadow
   tile(b.minX, CITY_BOUNDS.maxX, b.minZ, MEADOW_BOUNDS.minZ); // south of the meadow
   tile(b.minX, CITY_BOUNDS.maxX, CITY_BOUNDS.maxZ, b.maxZ); // north of the city
-  return chunks;
+  return chunks.filter(c => !openSea(c));
 }
 
 const PALETTE: Record<LandId, { low: Color3; high: Color3 }> = {
@@ -52,7 +61,7 @@ const PALETTE: Record<LandId, { low: Color3; high: Color3 }> = {
   ice: { low: new Color3(.5, .6, .73), high: new Color3(.74, .8, .87) },
 };
 const ROCK = new Color3(.55, .54, .52), SNOW = new Color3(.96, .97, 1), ROAD = new Color3(.7, .58, .42), PAVING = new Color3(.8, .77, .7);
-const SAND = new Color3(.86, .8, .62), MEADOW_GRASS = new Color3(.42, .69, .28), EMBER = new Color3(.62, .22, .12), ASH = new Color3(.24, .21, .2);
+const SAND = new Color3(.86, .8, .62), SHINGLE = new Color3(.74, .77, .8), MEADOW_GRASS = new Color3(.42, .69, .28), EMBER = new Color3(.62, .22, .12), ASH = new Color3(.24, .21, .2);
 const ramp = (value: number) => Math.max(0, Math.min(1, value));
 
 function groundColor(x: number, z: number, y: number): Color3 {
@@ -68,8 +77,10 @@ function groundColor(x: number, z: number, y: number): Color3 {
   // Grass where the land meets the meadow and the city's hills.
   const core = Math.hypot(x - Math.min(x, CITY_BOUNDS.maxX), z - Math.max(MEADOW_BOUNDS.minZ, Math.min(CITY_BOUNDS.maxZ, z)));
   color = Color3.Lerp(color, MEADOW_GRASS, 1 - ramp(core / 90));
-  // Sand where the east coast runs down to the sea, as on the meadow's beach.
-  color = Color3.Lerp(color, SAND, ramp((2.5 - y) / 2) * ramp((-x - 20) / 20));
+  // A beach wherever the land runs down to the sea, as on the meadow's: black sand under the volcano, pale
+  // shingle in the ice.
+  const beach = Color3.Lerp(Color3.Lerp(SAND, ASH, weights.volcano), SHINGLE, weights.ice);
+  color = Color3.Lerp(color, beach, ramp((2.5 - y) / 2));
   const road = nearestRoad(x, z).distance;
   color = Color3.Lerp(color, ROAD, ramp((3.6 - road) / .8));
   for (const t of TOWNS) color = Color3.Lerp(color, PAVING, ramp((t.radius * .55 - Math.hypot(x - t.x, z - t.z)) / 4));
