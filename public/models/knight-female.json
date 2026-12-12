@@ -5,7 +5,9 @@
   "orientation": "gltf-positive-z-forward",
   "headMaterialNames": [
     "Rondo female head",
-    "Rondo female eyelid surface"
+    "Rondo female eyelid surface",
+    "Rondo female posterior hair",
+    "Hair.Scalp.SameAtlas"
   ],
   "clips": [
     {
@@ -34,7 +36,7 @@
       "channels": 23
     }
   ],
-  "sourceSha256": "859fe9c3544fb117645b917b65a16ae58342a8803d87469adb5231d05f807a1f",
+  "sourceSha256": "87bd33e177168c8df24ac3c7739bd6b1956f50b245c48c1129b06dfa6616fb1d",
   "donorSha256": "a4c21bc7d118f2d6a7f62b29d2106ad89e0853d8563eb0bea52b62bc132fe732",
   "boneMap": {
     "chest": "Chest",
@@ -65,7 +67,7 @@
     "targetName": "playerBlink",
     "sourcePreset": "blink",
     "sourceBindCount": 1,
-    "primitiveCount": 2,
+    "primitiveCount": 3,
     "nodeNames": [
       "Face.Rondo"
     ]
@@ -134,8 +136,8 @@
     }
   },
   "sourceFile": "RondoKnight-Female_VRM1.vrm",
-  "outputSha256": "808c89d1fb949a7012af654505e1e14575c23d5ab46e1d40f89da04afa7affc2",
-  "outputBytes": 11505932,
+  "outputSha256": "7f7c51056d6b3818f074afa858db3c5fd920c66bd15e71a8d1e3ea4fe03dfa32",
+  "outputBytes": 22081160,
   "textures": [
     {
       "name": "body-repaired.png",
@@ -144,10 +146,10 @@
       "bytes": 548704
     },
     {
-      "name": "head-repaired.png",
+      "name": "hair-atlas.png",
       "width": 2048,
       "height": 2048,
-      "bytes": 231668
+      "bytes": 252554
     }
   ]
 }
