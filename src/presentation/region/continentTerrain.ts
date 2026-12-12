@@ -83,7 +83,7 @@ function groundColor(x: number, z: number, y: number): Color3 {
   color = Color3.Lerp(color, beach, ramp((2.5 - y) / 2));
   const road = nearestRoad(x, z).distance;
   color = Color3.Lerp(color, ROAD, ramp((3.6 - road) / .8));
-  for (const t of TOWNS) color = Color3.Lerp(color, PAVING, ramp((t.radius * .55 - Math.hypot(x - t.x, z - t.z)) / 4));
+  for (const t of TOWNS) color = Color3.Lerp(color, PAVING, ramp((t.radius * .92 - Math.hypot(x - t.x, z - t.z)) / 4));
   return color;
 }
 

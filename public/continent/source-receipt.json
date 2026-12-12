@@ -1,0 +1,125 @@
+{
+  "generator": "Blender glTF import and export; see tools/continent/import-glb.py",
+  "assets": [
+    {
+      "kind": "mushroom-house",
+      "file": "mushroom-house.glb",
+      "creation": "9ZxD8VsNYZ",
+      "sourceFile": "mushroom-house.glb",
+      "sourceSha256": "c2ca32777d7971c47cdaf3783f6eb27081caf8dd7b4064aa6017ca4de8693e8a",
+      "sha256": "d00b94d214e11602b25b220acc0b00b14a4b2eea0605dd842b61069ba8a61fa1",
+      "triangles": 11962,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "great-tree",
+      "file": "great-tree.glb",
+      "creation": "3zlXhdkREY",
+      "sourceFile": "great-tree.glb",
+      "sourceSha256": "ff3a9816deabea951c8a86cabede2b17a65dcd78aea72631bfdcfebb5f04f5e8",
+      "sha256": "a0368d9750010aa9df0cd67b32a4b6f228234f1dc1c67010cf6ad716395bf59a",
+      "triangles": 19728,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "timber-house",
+      "file": "timber-house.glb",
+      "creation": "KLt9292kqp",
+      "sourceFile": "timber-house.glb",
+      "sourceSha256": "6a3c0db03d1a5763eafb79f1af5c8fe33eb8412131b6f938dda5207cf9bfdb58",
+      "sha256": "a094d48017c403ed06e7a33190e6dbb494ba6e71b0f5ddcdd89c14f7d5f31cb9",
+      "triangles": 11478,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "bathhouse",
+      "file": "bathhouse.glb",
+      "creation": "s7E2cAOl8e",
+      "sourceFile": "bathhouse.glb",
+      "sourceSha256": "90a869933fcd58808903b3abb75ac7686d126d5a3509f439e40549c9b8cb3091",
+      "sha256": "83b15299ded494beb44a0be7382da33efcaf1a92348bf85603480ad4d15bac76",
+      "triangles": 15480,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "snow-house",
+      "file": "snow-house.glb",
+      "creation": "UPHnMYQwny",
+      "sourceFile": "snow-house.glb",
+      "sourceSha256": "3088c48be9f3e2a326ce1dfea9282786038e29c901f3de067b0f884328a10a43",
+      "sha256": "4a0726515df933f90e7d9b859de88bc0a73a77cb050cfe8932f1336ababa489f",
+      "triangles": 11924,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "ice-tower",
+      "file": "ice-tower.glb",
+      "creation": "LwCZWANswO",
+      "sourceFile": "ice-tower.glb",
+      "sourceSha256": "40c7c42f9065f10941637774077319af59c4635d33eca8a838a50e1cb00dbfc0",
+      "sha256": "69f6f031407d1a0c6b85e6aef4f3074e4feb4c599a97a23fba3955b418ddfa94",
+      "triangles": 13890,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "adobe-house",
+      "file": "adobe-house.glb",
+      "creation": "lJuA0zkgv9",
+      "sourceFile": "adobe-house.glb",
+      "sourceSha256": "930eb905ec80abec6d5a2ec1d924e69e5cf4efbee849be871d93c3749c7aee54",
+      "sha256": "eb0345b651cfbdbe1cba5150ca0d445889785fcd0e92551c403b97051dcaa979",
+      "triangles": 11462,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "oasis-palace",
+      "file": "oasis-palace.glb",
+      "creation": "79bWpT8JAL",
+      "sourceFile": "oasis-palace.glb",
+      "sourceSha256": "b4e143d362acf8cfe6ff38e2577c4de4a2d22cb0d9a0600a57a4ca8aaeddca91",
+      "sha256": "bc811d4a0694e5cb9f2a3ee0df285341993e9c140689ff3a927ef409de1d9382",
+      "triangles": 19402,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "palm",
+      "file": "palm.glb",
+      "creation": "lJuA0Yygv9",
+      "sourceFile": "palm.glb",
+      "sourceSha256": "ab4331b779e456661925014d49c146f819d8b325dbaff88a76161654cdc2e2de",
+      "sha256": "80cd7daffe91910aa519ff8566c93c4c72534fb047939d513b30e80616a32425",
+      "triangles": 5862,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "post-office",
+      "file": "post-office.glb",
+      "creation": "p8RHrKPehw",
+      "sourceFile": "post-office.glb",
+      "sourceSha256": "5bf6fb2270b9df3b91d37483fa417e70f7fc703bceb4948dd8ab9c7fed6a2b68",
+      "sha256": "3bfcfa5b2d5876f7ff9431da09f59defec4ba0e87ea82dda10392b7cf38295b8",
+      "triangles": 13652,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "snow-pine",
+      "file": "snow-pine.glb",
+      "creation": "Do3F1Khpcl",
+      "sourceFile": "snow-pine.glb",
+      "sourceSha256": "6d4474407c57d12702b34f586043d5b42f356013f6533e0eda07a76751d83d4c",
+      "sha256": "67f6a1e16a858dfa35c28557eb281912f840338ffa773e98824dae3909435e64",
+      "triangles": 5944,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "glow-mushrooms",
+      "file": "glow-mushrooms.glb",
+      "creation": "N2jpIoJ6D9",
+      "sourceFile": "glow-mushrooms.glb",
+      "sourceSha256": "226530821f6aa8baaae3873cc3ecae22fe64f7220e04a77269a296ff6b4d4f46",
+      "sha256": "ab32cf311c9f02b933fb1df3a672a5e59ee81391f350d54aac629f65588764a0",
+      "triangles": 5844,
+      "textureMaxSize": 1024
+    }
+  ]
+}
