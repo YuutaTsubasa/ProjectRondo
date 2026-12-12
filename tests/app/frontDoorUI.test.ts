@@ -15,7 +15,7 @@ let app: ReturnType<typeof mount> | undefined;
 const settle = async () => { flushSync(); await new Promise(r => setTimeout(r, 0)); flushSync(); };
 const button = (name: string) => [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === name || b.textContent?.trim() === name)!;
 const key = (value: string, repeat = false) => window.dispatchEvent(new KeyboardEvent('keydown', { key: value, repeat, bubbles: true, cancelable: true }));
-async function confirmNew(){button('繼續至遊戲設定').click();await settle();button('前往開始確認').click();await settle();button('確認開始新旅程').click();await settle();}
+async function confirmNew(){button('以男騎士出發，繼續至旅程介紹').click();await settle();button('繼續至遊戲設定').click();await settle();button('前往開始確認').click();await settle();button('確認開始新旅程').click();await settle();}
 async function render() { app = mount(App, { target: document.body }); await settle(); }
 afterEach(async () => { if (app) await unmount(app); app = undefined; document.body.innerHTML = ''; load.mockReset(); localStorage.clear(); platform.isTauri.mockReturnValue(false); platform.invoke.mockReset().mockResolvedValue(undefined); vi.restoreAllMocks(); });
 
@@ -117,6 +117,16 @@ it('requires confirmation for new game, backs up progress and preserves it until
  expect(load).not.toHaveBeenCalled();key('Escape');await settle();expect(localStorage.getItem(REGION_SAVE_KEY)).toBe(saved);
  button('開始遊戲').click();await settle();await confirmNew();
  expect(load).toHaveBeenCalledWith('region');expect(localStorage.getItem(REGION_SAVE_KEY+'.backup')).toBe(saved);expect(readRegionSave(localStorage).position.z).toBe(-54);
+ expect(localStorage.getItem('rondo.hero.v1')).toBe('male');
+});
+it('starts a new journey as the knight picked on its first page, and remembers them',async()=>{
+ load.mockResolvedValue({default:GameFixture});
+ await render();button('進入主選單').click();await settle();button('開始遊戲').click();await settle();
+ document.querySelectorAll<HTMLButtonElement>('.hero-choice button')[1]!.click();await settle();
+ expect(localStorage.getItem('rondo.hero.v1')).toBeNull();
+ button('以女騎士出發，繼續至旅程介紹').click();await settle();button('繼續至遊戲設定').click();await settle();button('前往開始確認').click();await settle();button('確認開始新旅程').click();await settle();
+ expect(load).toHaveBeenCalledWith('region');expect(localStorage.getItem('rondo.hero.v1')).toBe('female');
+ expect((await import('../../src/presentation/babylon/playerModel')).PLAYER_MODEL.url).toContain('knight-female.glb');
 });
 it('continues saved progress through LOAD GAME',async()=>{
  const saved=JSON.stringify({version:1,progress:{version:1,chapter:'signal',discoveries:[],completedExpeditions:[]},position:{x:0,y:1.3,z:-35}});

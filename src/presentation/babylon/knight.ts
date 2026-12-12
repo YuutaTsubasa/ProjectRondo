@@ -12,7 +12,7 @@ import type { PhysicsEngine as PhysicsEngineV2 } from '@babylonjs/core/Physics/v
 import '@babylonjs/loaders/glTF';
 import { CAPSULE_HALF, CAPSULE_RADIUS } from './capsule';
 import { measureSkinnedSole } from './skinnedSole';
-import { PLAYER_MODEL } from './playerModel';
+import { PLAYER_MODEL, isHipSword } from './playerModel';
 import { createKnightEquipment, type KnightEquipment } from './knightEquipment';
 import { applyPlayerMaterials } from './playerMaterials';
 import { attachPlayerBlink } from './playerBlink';
@@ -121,8 +121,6 @@ export interface Knight {
 const GROUND_PROBE_ABOVE = 0.25;
 const GROUND_PROBE_BELOW = 1;
 
-/** Target on-screen height of the knight, in world units (roughly the physics capsule height; see capsule.ts). */
-const TARGET_HEIGHT = PLAYER_MODEL.height;
 /** Fraction of the idle animation's motion to keep (0 = frozen, 1 = full sway). Kills the side rock. */
 const IDLE_SWAY_KEEP = 0.2;
 
@@ -310,11 +308,11 @@ export function anchorKnightTrail(
   // preserves the origin when the pose raises or leans the body relative to the capsule.
   const chest = importedNodes.find((node) => node.name === PLAYER_MODEL.trailTorsoNode && node.isDescendantOf(root));
   generator.parent = chest ?? root;
-  generator.position.set(0, chest ? 0 : (TARGET_HEIGHT / 2 - CAPSULE_HALF - root.position.y) / root.scaling.y, 0);
+  generator.position.set(0, chest ? 0 : (PLAYER_MODEL.height / 2 - CAPSULE_HALF - root.position.y) / root.scaling.y, 0);
 }
 /**
  * Loads the knight GLB, parents it to `parent` (the physics-driven player root), scales it to
- * {@link TARGET_HEIGHT}, seats its feet at the capsule bottom, and returns the five animation
+ * the knight's height (PLAYER_MODEL.height), seats its feet at the capsule bottom, and returns the five animation
  * groups with Idle playing. The mesh inherits the parent's facing rotation. `motion` is polled each
  * frame to keep the feet planted only while the character is actually on the ground.
  *
@@ -335,6 +333,8 @@ export async function loadKnight(
   // limbs at some camera angles (a foot vanishes, then reappears when you rotate). Force the knight
   // meshes to always render — it's one character, the cull savings don't matter.
   for (const mesh of result.meshes) mesh.alwaysSelectAsActiveMesh = true;
+  // In play the knight always holds a sword (knightEquipment), so the one modelled at the hip is put away.
+  for (const mesh of result.meshes) if (isHipSword(mesh)) mesh.setEnabled(false);
 
   // The whole knight casts — including the head, so its shadow lands on the ground and the
   // shoulders. Only the body receives; a shadow edge across the face reads badly.
@@ -343,7 +343,7 @@ export async function loadKnight(
 
   const raw = root.getHierarchyBoundingVectors(true);
   const rawHeight = raw.max.y - raw.min.y;
-  if (rawHeight > 0) root.scaling.scaleInPlace(TARGET_HEIGHT / rawHeight);
+  if (rawHeight > 0) root.scaling.scaleInPlace(PLAYER_MODEL.height / rawHeight);
 
   // The scene is right-handed (see hubScene), so the glTF loads natively with no handedness
   // reflection — skinning stays correct under any parent yaw. The model faces +Z on import;

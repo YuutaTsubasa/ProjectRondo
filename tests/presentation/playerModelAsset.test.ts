@@ -2,25 +2,23 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { PLAYER_MODEL, readPlayerMaterial } from '../../src/presentation/babylon/playerModel';
+import { PLAYER_MODELS, isHipSword, readPlayerMaterial } from '../../src/presentation/babylon/playerModel';
+import { HEROES } from '../../src/domain/hero';
 
-const modelPath=fileURLToPath(new URL('../../public/models/player-v20.glb',import.meta.url));
-const receiptPath=fileURLToPath(new URL('../../public/models/player-v20.json',import.meta.url));
-let bytes: Buffer;
-let gltf: any;
-let receipt: any;
-beforeAll(()=>{
- bytes=readFileSync(modelPath);
- expect(bytes.toString('ascii',0,4)).toBe('glTF');
- gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
- receipt=JSON.parse(readFileSync(receiptPath,'utf8'));
-});
-
-describe('active player asset contract',()=>{
+describe.each(HEROES)('the %s knight asset contract',hero=>{
+ let bytes: Buffer;
+ let gltf: any;
+ let receipt: any;
+ beforeAll(()=>{
+  bytes=readFileSync(fileURLToPath(new URL(`../../public/models/knight-${hero}.glb`,import.meta.url)));
+  expect(bytes.toString('ascii',0,4)).toBe('glTF');
+  gltf=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)).toString());
+  receipt=JSON.parse(readFileSync(fileURLToPath(new URL(`../../public/models/knight-${hero}.json`,import.meta.url)),'utf8'));
+ });
  it('ties the runtime URL to the actual generated binary and receipt',()=>{
   const sha=createHash('sha256').update(bytes).digest('hex');
   expect(receipt.outputSha256).toBe(sha);
-  expect(PLAYER_MODEL.url).toContain(sha.slice(0,12));
+  expect(PLAYER_MODELS[hero].url).toContain(`knight-${hero}.glb?v=${sha.slice(0,12)}`);
   expect(receipt.outputBytes).toBe(bytes.length);
   expect(bytes.readUInt32LE(8)).toBe(bytes.length);
  });
@@ -54,5 +52,9 @@ describe('active player asset contract',()=>{
   expect(receipt.blink.targetName).toBe('playerBlink');
   expect(receipt.settings.morphTargets).toBe('preset-blink-only');
   expect(gltf.extensionsUsed??[]).not.toContain('VRMC_vrm');
+ });
+ it('keeps the sword at the hip a mesh of its own, so play can put it away',()=>{
+  const swords=gltf.nodes.filter((node:any)=>node.mesh!==undefined&&isHipSword({name:node.name}));
+  expect(swords).toHaveLength(1);
  });
 });

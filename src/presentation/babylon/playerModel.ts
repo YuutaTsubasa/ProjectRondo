@@ -1,4 +1,6 @@
-import receipt from '../../../public/models/player-v20.json';
+import male from '../../../public/models/knight-male.json';
+import female from '../../../public/models/knight-female.json';
+import type { Hero } from '../../domain/hero';
 import type { SecondaryMotionSettings } from './secondaryMotion';
 
 /** Runtime contract written by tools/player-model/import.mjs into each material's glTF extras. */
@@ -16,19 +18,50 @@ export interface PlayerMaterialSettings {
   readonly outlineColorFactor: readonly [number, number, number];
 }
 
-/** Shared by both levels. Content hash changes the fetch URL on every successful re-import. */
-export const PLAYER_MODEL = {
-  url: `/models/player-v20.glb?v=${receipt.outputSha256.slice(0, 12)}`,
-  height: 1.9,
-  boneMap: receipt.boneMap,
-  facingYaw: Math.PI,
-  /** Half-width of the soft blue dash sheath, in world units. */
-  trailRadius: 0.16,
-  /** Animated chest joint from this derivative's import receipt. */
-  trailTorsoNode: receipt.boneMap.chest,
-  /** Side-plate roll constraints and springs the importer kept from the VRM extensions. */
-  secondaryMotion: receipt.secondaryMotion as SecondaryMotionSettings,
-} as const;
+type Receipt = typeof male;
+/** The humanoid joints every knight's import receipt names. */
+export type PlayerBone = keyof Receipt['boneMap'];
+
+function modelOf(receipt: Receipt, file: string, height: number) {
+  return {
+    /** Content hash changes the fetch URL on every successful re-import. */
+    url: `/models/${file}?v=${receipt.outputSha256.slice(0, 12)}`,
+    /** Standing height, hair included, in world units. */
+    height,
+    boneMap: receipt.boneMap as Readonly<Record<PlayerBone, string>>,
+    facingYaw: Math.PI,
+    /** Half-width of the soft blue dash sheath, in world units. */
+    trailRadius: 0.16,
+    /** Animated chest joint from this derivative's import receipt. */
+    trailTorsoNode: receipt.boneMap.chest,
+    /** Side-plate roll constraints and springs the importer kept from the VRM extensions. */
+    secondaryMotion: receipt.secondaryMotion as SecondaryMotionSettings,
+  } as const;
+}
+export type PlayerModel = ReturnType<typeof modelOf>;
+
+/**
+ * The two knights a new journey can start as. Heights are the top of the head in metres: the
+ * model is scaled to it, so lowering a knight's head (vrm-model round 9: male 25 mm, female 20 mm)
+ * lowers the height too, keeping the body, stride and sword the size they were tuned at.
+ */
+export const PLAYER_MODELS: Readonly<Record<Hero, PlayerModel>> = {
+  male: modelOf(male, 'knight-male.glb', 1.87),
+  female: modelOf(female as Receipt, 'knight-female.glb', 1.8),
+};
+
+/**
+ * The knight this journey plays as, read by every level and portrait when it loads its player. The app sets it
+ * from the save before any of them load, and again when a new journey picks its knight (setPlayerHero).
+ */
+export let PLAYER_MODEL: PlayerModel = PLAYER_MODELS.male;
+export let PLAYER_HERO: Hero = 'male';
+export function setPlayerHero(hero: Hero): void { PLAYER_HERO = hero; PLAYER_MODEL = PLAYER_MODELS[hero]; }
+
+/** The sword modelled at the knight's hip (the `HipSword` mesh, or one of its glTF primitives). */
+export function isHipSword(node: { readonly name: string; readonly parent?: { readonly name: string } | null }): boolean {
+  return /^HipSword(_primitive\d+)?$/.test(node.name) || node.parent?.name === 'HipSword';
+}
 
 const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === 'object' ? value as Record<string, unknown> : {};

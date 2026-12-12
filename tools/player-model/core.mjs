@@ -6,7 +6,8 @@ const IDENTITY = [0, 0, 0, 1];
 // These authored skin patches have internal edges, not character silhouettes.
 const INTERNAL_FACE_SKIN = /^(Repaired lower face skin|Rebuilt lip skin|Original eyelid skin cleaned|Jaw silhouette skin)(?:$| -)/;
 // H01-B01 split the boots, soles and undersuit lining out of Armor; they stay body (shadow receivers).
-const BODY_MESH = /^(Armor|Preserved boot rim\.[LR]0|Closed metal sole\.[LR]|V39 continuous (right arm|torso) lining)$/i;
+// The Rondo knights keep the armour's own sword apart, so the game can hide it while a sword is drawn in hand.
+const BODY_MESH = /^(Armor|HipSword|Preserved boot rim\.[LR]0|Closed metal sole\.[LR]|V39 continuous (right arm|torso) lining)$/i;
 const HEAD_MESH = /^(Brow|Face|FaceDetail|Glint|Hair|Iris|Lash|MouthCavity|NeckCap|Sclera|Teeth|Tongue)(\.|$)/i;
 const MTOON_DEFAULTS = { shadeColorFactor: [1, 1, 1], shadingShiftFactor: 0, shadingToonyFactor: 0.9, giEqualizationFactor: 0.9, outlineWidthFactor: 0, outlineColorFactor: [0, 0, 0] };
 export const multiply = (a, b) => [

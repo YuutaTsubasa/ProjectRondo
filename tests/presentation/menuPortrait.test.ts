@@ -25,7 +25,7 @@ function model(scene:Scene){
 it('uses a transparent right-handed scene, shares the player model and reframes for Loading',async()=>{
  engine=new NullEngine();stub.load.mockImplementation((_url,scene)=>Promise.resolve(model(scene)));
  const view=createMenuPortraitScene(engine);await view.ready;
- expect(stub.load.mock.calls[0][0]).toMatch(/player-v20.glb/);
+ expect(stub.load.mock.calls[0][0]).toMatch(/knight-male.glb/);
  expect(view.scene.clearColor.a).toBe(0);expect(view.scene.useRightHandedSystem).toBe(true);
  expect(stub.blink).toHaveBeenCalledOnce();
  // The side plates follow the idle thighs on the ground, without air lift.
@@ -84,4 +84,26 @@ it('finishes priming when the portrait is released mid-wait instead of hanging',
  vi.spyOn(view.scene,'whenReadyAsync').mockReturnValue(new Promise<void>(()=>{}));
  const primed=view.prime();view.dispose();
  await expect(primed).resolves.toBeUndefined();
+});
+
+it('stands both knights side by side to choose, turns the one pointed at to the camera, and lets the other go after',async()=>{
+ engine=new NullEngine();stub.load.mockImplementation((_url,scene)=>Promise.resolve(model(scene)));
+ const view=createMenuPortraitScene(engine,'male');await view.ready;
+ vi.spyOn(view.scene,'render').mockImplementation(()=>{});
+ view.setFocus('male');view.setPresentation('choose',true,true);
+ expect(stub.load.mock.calls.map(call=>call[0])).toEqual([expect.stringMatching(/knight-male.glb/),expect.stringMatching(/knight-female.glb/)]);
+ await new Promise(resolve=>setTimeout(resolve,0));
+ view.render();
+ const male=view.scene.getTransformNodeByName('portrait:male')!,female=view.scene.getTransformNodeByName('portrait:female')!;
+ expect(male.isEnabled()).toBe(true);expect(female.isEnabled()).toBe(true);
+ expect(male.position.x).toBeLessThan(0);expect(female.position.x).toBeGreaterThan(0);
+ const camera=view.scene.activeCamera!.position;
+ const facing=(node:TransformNode)=>Math.abs(node.rotation.y-Math.atan2(camera.x-node.position.x,camera.z-node.position.z));
+ expect(facing(male)).toBeLessThan(.01);expect(facing(female)).toBeGreaterThan(.5);
+ view.setFocus('female');view.render();
+ expect(facing(female)).toBeLessThan(.01);expect(facing(male)).toBeGreaterThan(.5);
+ view.setHero('female');view.setPresentation('menu',true,true);
+ expect(view.scene.getTransformNodeByName('portrait:male')).toBeNull();
+ view.render();expect(female.position.x).toBe(0);expect(female.rotation.y).toBe(0);
+ view.dispose();
 });

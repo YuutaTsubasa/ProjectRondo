@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "hipsNodeName": "Hips",
+  "rootNodeName": "Root",
+  "orientation": "gltf-positive-z-forward",
+  "headMaterialNames": [
+    "Rondo female head",
+    "Rondo female eyelid surface",
+    "Rondo female posterior hair",
+    "Hair.Scalp.SameAtlas"
+  ],
+  "clips": [
+    {
+      "name": "Idle",
+      "durationSeconds": 9.933333396911621,
+      "channels": 23
+    },
+    {
+      "name": "Walk",
+      "durationSeconds": 1.0333333015441895,
+      "channels": 23
+    },
+    {
+      "name": "Run",
+      "durationSeconds": 0.6333333253860474,
+      "channels": 23
+    },
+    {
+      "name": "Jump",
+      "durationSeconds": 2.1666667461395264,
+      "channels": 23
+    },
+    {
+      "name": "FlyingKick",
+      "durationSeconds": 1.5,
+      "channels": 23
+    }
+  ],
+  "sourceSha256": "17fc8161b857cd65b6e60b13e2f4107dffd984f1a2bb4ea5f15641cb067f08fe",
+  "donorSha256": "a4c21bc7d118f2d6a7f62b29d2106ad89e0853d8563eb0bea52b62bc132fe732",
+  "boneMap": {
+    "chest": "Chest",
+    "head": "Head",
+    "hips": "Hips",
+    "leftFoot": "Foot.L",
+    "leftHand": "Hand.L",
+    "leftLowerArm": "LowerArm.L",
+    "leftLowerLeg": "LowerLeg.L",
+    "leftShoulder": "Shoulder.L",
+    "leftToes": "Toes.L",
+    "leftUpperArm": "UpperArm.L",
+    "leftUpperLeg": "UpperLeg.L",
+    "neck": "Neck",
+    "rightFoot": "Foot.R",
+    "rightHand": "Hand.R",
+    "rightLowerArm": "LowerArm.R",
+    "rightLowerLeg": "LowerLeg.R",
+    "rightShoulder": "Shoulder.R",
+    "rightToes": "Toes.R",
+    "rightUpperArm": "UpperArm.R",
+    "rightUpperLeg": "UpperLeg.R",
+    "spine": "Spine",
+    "upperChest": "UpperChest"
+  },
+  "motionScale": 1.7839617923202071,
+  "blink": {
+    "targetName": "playerBlink",
+    "sourcePreset": "blink",
+    "sourceBindCount": 1,
+    "primitiveCount": 3,
+    "nodeNames": [
+      "Face.Rondo"
+    ]
+  },
+  "lipSeam": null,
+  "secondaryMotion": {
+    "constraints": [
+      {
+        "node": "KneeGuard.L",
+        "source": "LowerLeg.L",
+        "sourceRest": [
+          -1.4446699836412336e-8,
+          0.002239321358501911,
+          -1.1566783975069939e-8,
+          0.9999974966049194
+        ],
+        "rollAxis": "X",
+        "weight": 0.5
+      },
+      {
+        "node": "KneeGuard.R",
+        "source": "LowerLeg.R",
+        "sourceRest": [
+          -1.4446699836412336e-8,
+          -0.002239321358501911,
+          1.1566783975069939e-8,
+          0.9999974966049194
+        ],
+        "rollAxis": "X",
+        "weight": 0.5
+      }
+    ],
+    "springs": []
+  },
+  "settings": {
+    "maxTextureSize": 2048,
+    "textureFormat": "webp",
+    "textureQuality": 90,
+    "lipSeam": {
+      "version": 1,
+      "blendDistance": 0.006,
+      "sampleRadius": 0.006,
+      "colorStorage": "linear-vertex-blend"
+    },
+    "morphTargets": "preset-blink-only",
+    "decimation": false,
+    "quantization": false,
+    "retarget": "rest-world-axes-v1",
+    "relaxedPose": {
+      "idleLegOutwardDegrees": 4.5,
+      "gaitLegOutwardDegrees": 6.6,
+      "gaitToeOutwardDegrees": {
+        "Walk": 12,
+        "Run": 12
+      },
+      "fingerCurlDegrees": [
+        30,
+        45,
+        20
+      ],
+      "thumbCurlDegrees": [
+        8,
+        12,
+        8
+      ]
+    }
+  },
+  "sourceFile": "RondoKnight-Female_VRM1.vrm",
+  "outputSha256": "ef4cf262228c3517eeae285f5eeae9bbe2a7f48e7173700ce9dff433f3cb90bb",
+  "outputBytes": 22081160,
+  "textures": [
+    {
+      "name": "body-repaired.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 548704
+    },
+    {
+      "name": "hair-atlas.png",
+      "width": 2048,
+      "height": 2048,
+      "bytes": 252554
+    }
+  ]
+}
