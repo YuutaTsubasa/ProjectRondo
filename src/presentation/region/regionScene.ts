@@ -158,6 +158,7 @@ export async function createRegionScene(
       crystals: createCrystals(scene, []),
       initialYaw: arrivalYaw,
       interact: true,
+      dash: true,
       // Depth precision falls with the near plane: any closer and distant streets flicker. The camera keeps .3 m off walls.
       cameraFraming: { distance: 7.5, height: 1.8, initialPitch: -.035, nearPlane: .15 },
       descentFollow: false,
@@ -240,6 +241,8 @@ export async function createRegionScene(
     };
     const reset = () => teleport(REGION_SPAWN, REGION_SPAWN_FACING);
     let seconds = 0, playSeconds = 0;
+    // A dash widens the view a little, so the speed reads; it eases back when the dash ends.
+    const followFov = rig.follow.camera.fov, DASH_FOV = 1.14, FOV_EASE = 5;
     scene.onBeforeRenderObservable.add(() => {
       const position = rig.player.capsulePosition();
       const dt = Math.min(.05, engine.getDeltaTime() / 1000);
@@ -251,6 +254,10 @@ export async function createRegionScene(
           const ground = regionHeight(position.x, position.z, position.y);
           if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
         }
+      }
+      if (!view && !volley.playing && !fishing.playing) {
+        const fov = followFov * (rig.player.dashing ? DASH_FOV : 1);
+        rig.follow.camera.fov += (fov - rig.follow.camera.fov) * (1 - Math.exp(-FOV_EASE * dt));
       }
       continent.update(position.x, position.z); castNear(volley.playing ? COURT_CENTRE : position, !!view); stageHosts.update(position, dt); folk.update(dt); volley.update(dt); fishing.update(dt);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));

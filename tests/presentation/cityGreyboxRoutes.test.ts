@@ -41,7 +41,7 @@ beforeAll(async () => {
   createCityWorld(scene); createOverlook(scene);
   scene.getPhysicsEngine()!._step(DT);
   const follow = { planarBasis: () => ({ right: { x: 1, z: 0 }, forward: { x: 0, z: 1 } }) } as unknown as FollowCamera;
-  const input = { axis: () => axis, consumeJump: () => false, consumeAttack: () => false, isWalkHeld: () => false, setEnabled() {}, dispose() {} };
+  const input = { axis: () => axis, consumeJump: () => false, consumeAttack: () => false, isWalkHeld: () => false, isDashHeld: () => false, setEnabled() {}, dispose() {} };
   player = createPlayer(scene, new TransformNode('player', scene), follow, input, { positions: [], flash() {} }, new Vector3(0, spawnCentreY(0), -50));
 }, 60000);
 afterAll(() => { player?.dispose(); scene?.dispose(); engine?.dispose(); });

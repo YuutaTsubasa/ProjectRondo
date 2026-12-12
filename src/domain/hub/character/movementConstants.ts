@@ -17,6 +17,11 @@
  */
 export const MovementConstants = {
   maxSpeed: 4, runSpeed: 8, turnRate: 10, acceleration: 13, deceleration: 17, gravity: 24, jumpSpeed: 9,
+  /**
+   * The overworld dash: three times the run, about what the speed stages cruise at before a boost,
+   * so the continent's kilometre between towns takes under a minute. It builds up over about .6 s.
+   */
+  dashSpeed: 24, dashAcceleration: 28,
 
   /**
    * Homing attack. ALL FIVE ARE UNTUNED — four are derived starting points and `homingRange` is a

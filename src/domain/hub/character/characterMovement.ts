@@ -176,9 +176,11 @@ const nextPlanarVelocity = (
   const current = vec2(motion.velocity.x, motion.velocity.z);
   if (isZero(input.direction)) return moveToward(current, ZERO, config.deceleration * delta);
 
-  const topSpeed = input.runRequested ? config.runSpeed : config.maxSpeed;
-  const requested = topSpeed * Math.min(1, length(input.direction.value));
-  return scale(facing, moveTowardScalar(length(current), requested, config.acceleration * delta));
+  const topSpeed = input.dashRequested ? config.dashSpeed : input.runRequested ? config.runSpeed : config.maxSpeed;
+  const requested = topSpeed * Math.min(1, length(input.direction.value)), speed = length(current);
+  // Building up to a dash is quicker than a walk's start; coming down from one (above a run) eases like a stop.
+  const rate = input.dashRequested && speed < requested ? config.dashAcceleration : speed > requested && speed > config.runSpeed ? config.deceleration : config.acceleration;
+  return scale(facing, moveTowardScalar(speed, requested, rate * delta));
 };
 
 const nextVerticalSpeed = (

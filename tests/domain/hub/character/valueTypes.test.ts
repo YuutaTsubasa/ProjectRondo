@@ -7,7 +7,7 @@ import { isZero } from '../../../../src/domain/kernel/normalizedPlanarDirection'
 describe('character value types', () => {
   it('DEFAULT_CONFIG matches MovementConstants', () => {
     expect(DEFAULT_CONFIG).toEqual({
-      maxSpeed: 4, runSpeed: 8, turnRate: 10, acceleration: 13, deceleration: 17, gravity: 24, jumpSpeed: 9,
+      maxSpeed: 4, runSpeed: 8, turnRate: 10, acceleration: 13, deceleration: 17, gravity: 24, jumpSpeed: 9, dashSpeed: 24, dashAcceleration: 28,
       homingRange: 12, homingConeHalfAngle: 0.6109, homingSpeed: 24, homingBounceSpeed: 9, homingMaxDuration: 0.6,
     });
   });
