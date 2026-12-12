@@ -34,7 +34,7 @@
       "channels": 23
     }
   ],
-  "sourceSha256": "6083284d7754c18006f3dff6359e57cb9829d318e1d10a051084fb751fad81de",
+  "sourceSha256": "e4e849f814719e69e9c21eb16cde0bd204b6421888375df6b2ad9870814d0a2a",
   "donorSha256": "a4c21bc7d118f2d6a7f62b29d2106ad89e0853d8563eb0bea52b62bc132fe732",
   "boneMap": {
     "chest": "Chest",
@@ -134,8 +134,8 @@
     }
   },
   "sourceFile": "RondoKnight-Male_VRM1.vrm",
-  "outputSha256": "5cb3cfa63d6416334e3a578561236fc9deff9c2b051a59aeda6442da4e941d2a",
-  "outputBytes": 9566096,
+  "outputSha256": "00a2978fc0acc3e40f82a2bca8f33c45e6ac0290bd3316cdab1df09563937e94",
+  "outputBytes": 9566080,
   "textures": [
     {
       "name": "knight_armor_3d_model_basecolor",
