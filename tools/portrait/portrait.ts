@@ -1,5 +1,5 @@
 // Renders the HUD avatar and the dialogue standing portrait from the knights' own 3D models, through the same
-// scene, materials and painting pass as the title-menu portrait. Dev server only: open /tools/portrait/ and
+// scene, materials and lights as the title-menu portrait. Dev server only: open /tools/portrait/ and
 // call `await portraitTool.render(hero, kind)` for a transparent PNG data URL. See README.md.
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';

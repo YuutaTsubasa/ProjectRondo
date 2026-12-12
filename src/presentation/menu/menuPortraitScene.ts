@@ -13,7 +13,6 @@ import {HEROES,type Hero} from '../../domain/hero';
 import {PLAYER_HERO,PLAYER_MODELS} from '../babylon/playerModel';
 import {waitForSceneReadiness} from '../babylon/sceneReadiness';
 import {applyPlayerMaterials} from '../babylon/playerMaterials';
-import {applyPortraitPainting} from './portraitPainting';
 import {attachPlayerBlink} from '../babylon/playerBlink';
 import {attachSecondaryMotion} from '../babylon/secondaryMotion';
 import {attachRigidSkinnedMeshes} from '../babylon/rigidAttachments';
@@ -29,7 +28,7 @@ const LOOK_AWAY=.85;
 
 interface Figure {
  readonly hero:Hero;readonly holder:TransformNode;readonly ready:Promise<void>;
- container?:AssetContainer;releaseBlink?:()=>void;releaseSecondary?:()=>void;releasePainting?:()=>void;
+ container?:AssetContainer;releaseBlink?:()=>void;releaseSecondary?:()=>void;
  loaded:boolean;dropped:boolean;
  /** Stood in its place at least once: a knight that has just appeared is put there, not slid in. */
  placed:boolean;
@@ -57,7 +56,7 @@ export function createMenuPortraitScene(engine:AbstractEngine,initial:Hero=PLAYE
 
  function drop(figure:Figure){
   if(figure.dropped)return;figure.dropped=true;figures.delete(figure.hero);
-  figure.releaseBlink?.();figure.releaseSecondary?.();figure.releasePainting?.();
+  figure.releaseBlink?.();figure.releaseSecondary?.();
   figure.container?.dispose();figure.holder.dispose();
  }
  function dispose(){
@@ -76,7 +75,6 @@ export function createMenuPortraitScene(engine:AbstractEngine,initial:Hero=PLAYE
    for(const root of roots)root.parent=holder;
    for(const mesh of asset.meshes)mesh.alwaysSelectAsActiveMesh=true;
    applyPlayerMaterials(asset.meshes,scene);
-   figure.releasePainting=applyPortraitPainting(scene,camera,asset.meshes);
    holder.setEnabled(true);
    const bounds=holder.getHierarchyBoundingVectors(true),height=bounds.max.y-bounds.min.y;
    if(height>0)holder.scaling.setAll(model.height/height);

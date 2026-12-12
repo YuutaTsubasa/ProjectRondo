@@ -9,11 +9,15 @@ let app:ReturnType<typeof mount>;
 afterEach(async()=>{await unmount(app);document.body.innerHTML='';vi.unstubAllGlobals();vi.useRealTimers();});
 const button=(label:string)=>[...document.querySelectorAll<HTMLButtonElement>('button')].find(e=>e.getAttribute('aria-label')===label||e.textContent?.includes(label))!;
 const settle=async()=>{flushSync();await new Promise(r=>setTimeout(r,0));flushSync();};
-it('keeps settings inside the new-game flow and starts only from confirmation',async()=>{
+it('starts a new journey straight from the choice of knight, with nothing else to step through',async()=>{
  vi.stubGlobal('matchMedia',()=>({matches:true}));const action=vi.fn();app=mount(MenuSubpages,{target:document.body,props:{phase:'new-game',onAction:action}});await settle();
- button('以男騎士出發，繼續至旅程介紹').click();await settle();button('繼續至遊戲設定').click();await settle();button('顯示與音效').click();await settle();expect(document.querySelector('.settings-screen')).not.toBeNull();
- document.activeElement?.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await settle();expect(document.querySelector('.settings-screen')).toBeNull();expect(action).not.toHaveBeenCalled();expect(document.activeElement).toBe(button('顯示與音效'));
- button('前往開始確認').click();await settle();expect(action).not.toHaveBeenCalled();button('確認開始新旅程').click();await settle();expect(action).toHaveBeenCalledWith('confirm-new');
+ expect(document.querySelector('.journey-rail nav')).toBeNull();expect(document.querySelector('.journey-preview')).toBeNull();
+ button('以男騎士開始遊戲').click();await settle();expect(action).toHaveBeenCalledExactlyOnceWith('confirm-new');
+});
+it('warns once, briefly, that a new journey backs up the current one',async()=>{
+ vi.stubGlobal('matchMedia',()=>({matches:true}));
+ app=mount(MenuSubpages,{target:document.body,props:{phase:'new-game',onAction:vi.fn(),saveAvailable:true}});await settle();
+ expect(document.querySelector('.save-warning')?.textContent).toContain('備份');
 });
 it('shows saved progress and keeps the unavailable slot disabled',async()=>{
  app=mount(MenuSubpages,{target:document.body,props:{phase:'load-game',onAction:vi.fn(),saveAvailable:true,saveProgress:{version:1,discoveries:['ridge'],completedExpeditions:['course']}}});await settle();expect(document.body.textContent).toContain('自由探索白色王城');expect(document.querySelector('.save-details')?.textContent).toContain('1/ 5');expect(button('繼續旅程').disabled).toBe(false);
@@ -22,17 +26,14 @@ it('filters extras, selects without loading, and ignores repeated launch during 
  vi.stubGlobal('matchMedia',()=>({matches:false}));vi.useFakeTimers();const action=vi.fn();app=mount(MenuSubpages,{target:document.body,props:{phase:'extras',onAction:action}});flushSync();button('王城漫遊').click();flushSync();expect(document.querySelectorAll('.extra-options button')).toHaveLength(1);expect(action).not.toHaveBeenCalled();button('進入選擇內容').click();button('進入選擇內容').click();flushSync();expect(action).not.toHaveBeenCalled();vi.advanceTimersByTime(240);expect(action).toHaveBeenCalledExactlyOnceWith('town');
 });
 
-it('defaults every NEW GAME step to Continue or Start for controller confirmation',async()=>{
+it('focuses Start Game for controller confirmation, and Back leaves New Game',async()=>{
  vi.stubGlobal('matchMedia',()=>({matches:true}));const action=vi.fn();
  app=mount(MenuSubpages,{target:document.body,props:{phase:'new-game',onAction:action}});await settle();
- expect(document.activeElement).toBe(button('以男騎士出發，繼續至旅程介紹'));
- navigateUi('confirm');await settle();expect(document.activeElement).toBe(button('繼續至遊戲設定'));
- navigateUi('confirm');await settle();expect(document.activeElement).toBe(button('前往開始確認'));
- navigateUi('confirm');await settle();expect(document.activeElement).toBe(button('確認開始新旅程'));
- expect(action).not.toHaveBeenCalled();
- navigateUi('back');await settle();expect(document.activeElement).toBe(button('前往開始確認'));
- navigateUi('confirm');await settle();navigateUi('confirm');await settle();
- expect(action).toHaveBeenCalledExactlyOnceWith('confirm-new');
+ expect(document.activeElement).toBe(button('以男騎士開始遊戲'));
+ navigateUi('confirm');await settle();expect(action).toHaveBeenCalledExactlyOnceWith('confirm-new');
+ await unmount(app);action.mockClear();
+ app=mount(MenuSubpages,{target:document.body,props:{phase:'new-game',onAction:action}});await settle();
+ navigateUi('back');await settle();expect(action).toHaveBeenCalledExactlyOnceWith('back');
 });
 
 it.each(STAGE_CATALOG)('launches the actual selected $id definition from EXTRA',async(stage)=>{
@@ -54,8 +55,7 @@ it('opens NEW GAME on the choice of knight: pointing turns one to look, picking 
  female!.dispatchEvent(new Event('pointerleave'));await settle();expect(heroChoice.focus).toBe('male');
  female!.click();await settle();expect(heroChoice.picked).toBe('female');expect(heroChoice.focus).toBe('female');
  expect(female!.getAttribute('aria-checked')).toBe('true');
- button('以女騎士出發，繼續至旅程介紹').click();await settle();
- expect(heroChoice.choosing).toBe(false);expect(heroChoice.picked).toBe('female');
+ button('以女騎士開始遊戲').click();await settle();expect(heroChoice.picked).toBe('female');
  await unmount(app);app=mount(MenuSubpages,{target:document.body,props:{phase:'load-game',onAction:vi.fn()}});await settle();
  expect(heroChoice.picked).toBeNull();expect(heroChoice.choosing).toBe(false);
 });
