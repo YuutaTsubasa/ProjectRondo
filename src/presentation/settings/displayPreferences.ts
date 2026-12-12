@@ -1,13 +1,13 @@
 import {writable} from 'svelte/store';
-export interface DisplaySettings {renderScale:number;brightness:number;contrast:number;bloom:boolean;shadows:boolean;samples:1|2|4;}
-export const DEFAULT_DISPLAY:Readonly<DisplaySettings>={renderScale:1,brightness:100,contrast:100,bloom:true,shadows:true,samples:4};
+export interface DisplaySettings {renderScale:number;brightness:number;contrast:number;bloom:boolean;shadows:boolean;occlusion:boolean;samples:1|2|4;}
+export const DEFAULT_DISPLAY:Readonly<DisplaySettings>={renderScale:1,brightness:100,contrast:100,bloom:true,shadows:true,occlusion:true,samples:4};
 export function displayDefaults(userAgent:string):Readonly<DisplaySettings>{
- return /Android/i.test(userAgent)?{...DEFAULT_DISPLAY,renderScale:.75,samples:2,bloom:false}:DEFAULT_DISPLAY;
+ return /Android/i.test(userAgent)?{...DEFAULT_DISPLAY,renderScale:.75,samples:2,bloom:false,occlusion:false}:DEFAULT_DISPLAY;
 }
 export const DISPLAY_STORAGE_KEY='project-rondo.display-preferences.v1';
 type StorageAdapter=Pick<Storage,'getItem'|'setItem'>;
 function valid(key:keyof DisplaySettings,value:unknown){
- if(key==='bloom'||key==='shadows')return typeof value==='boolean';
+ if(key==='bloom'||key==='shadows'||key==='occlusion')return typeof value==='boolean';
  if(typeof value!=='number'||!Number.isFinite(value))return false;
  if(key==='samples')return [1,2,4].includes(value);
  if(key==='renderScale')return [.5,.75,1].includes(value);
