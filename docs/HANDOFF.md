@@ -1344,5 +1344,59 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
 - Plants are primitives.
 - No regional music yet: anywhere on the continent plays the meadow track (`regionScene`, `onContinent`).
 - Towns have no NPCs or doors.
-- Money, items, the regional games (妖精網球, 溫泉經營, 打雪仗, 沙漠機車), the 40 regional stages and the town marathons are later work.
+- Money, items, the 40 regional stages and the town marathons are later work (the regional games have first versions, below).
 
+
+
+## Towns, post between them and the towns' games (2026-12-13)
+
+**Overworld dash** (PR #64): hold F or L (pad B/○ or RB/R1; touch 衝刺) to run at 24 m/s anywhere in the region. It is off during a letter round, whose par is a run. The FOV widens while dashing.
+
+**Bigger towns**
+
+- Radii are now 72 m (fairy village, hot spring, ice town) and 90 m (oasis). The fairy village moved to x 80 so it fits; its roads moved with it.
+- `towns.ts` lays houses on three rings (0.42, 0.62 and 0.82 of the radius), one every 13 m, facing in, off the road exits and the square (`TOWN_SQUARES`). That gives about 45–55 houses a town.
+- `townWalkGrid(town)` is a one-metre walk grid over the town's level ground, round every house and the square. It uses `walkGridOver` from `cityWalks.ts`, which the city's grid now uses too.
+- Gate signposts stand where each road reaches the town's edge (`gate()` in `signposts.ts`).
+
+**Letter rounds in every town**
+
+- Each town's post office runs letter rounds like 白石郵政. `LetterTown` takes an optional `addressName`; towns number their houses (`溫泉鄉 46 號`).
+- The route sheet, overlay and result card show the office's name.
+
+**Mail between towns** (`domain/post/crossMail.ts`)
+
+- `OFFICES` is the White City's office plus one per town.
+- Calling at an office joins it to the network (`rondo.mail.v1`); the White City's is on it from the start.
+- Any office on the network offers a parcel for each other office on it. The clock starts when the parcel is taken and stops at the other counter; the dash is allowed, and the HUD guides you there.
+- `roadDistance` measures the way by road.
+  - Par is `distance / 24 m/s × 1.3 + 12 s`.
+  - Grades: S ≤ par, A ≤ 1.2×, B ≤ 1.5×, otherwise C.
+  - Pay is `(40 + 12 per 100 m) × grade`.
+- Each route's best time is kept.
+- A parcel goes back to its office if you reset, fail, or enter a stage.
+
+**Tripo models** (`public/continent`, README there)
+
+- Twelve models via Magnific/Tripo, about 7000 credits in all. The originals are in `Data/20_Assets/Art/2026-12-13_rondo-continent-models`.
+- `tools/continent/import-glb.py` packs them with a 1024 px texture cap and a `-far` copy.
+- `continentTowns.ts` keeps plain solids for collision and shows greybox stand-ins until the models load. It then places one house model per town, the post office on each post lot, each town's landmark, and palms, snow pines or glow mushrooms round the edge.
+- `loadUnitModel` in `townModels.ts` loads any one-mesh GLB at a metre tall.
+
+**The towns' games** (`domain/minigames`, `presentation/minigames`)
+
+- Each town has a pennant and mat in its square (`MINIGAME_SPOTS`). Pressing E there opens `MinigameBoard`, a 640×360 canvas over the paused world.
+- The games:
+  - 妖精網球: tennis against a fairy, first to 5.
+  - 溫泉旅館: seat guests in three cooling baths and stoke the fires, for 90 s.
+  - 打雪仗: hit children popping up behind five walls, and duck their throws, for 60 s with 3 lives.
+  - 沙漠機車: race three bikes down three lanes, past cacti and rocks, over ramps and boost strips.
+- Each game is a pure `MinigameRules` (`create`/`step`/`hud`/`result`) with a seeded RNG. Tests play them with bots.
+- Keyboard, pad (read in the board's loop), mouse and touch buttons all work. Best scores are kept in `rondo.minigames.v1`.
+
+**Not done**
+
+- The continent atlas (map and letter sheet backdrop) still shows the old small towns. Re-bake it with `tools/maps/bake-region.html` → 生成大陸地圖 after the models load, and install it with `--continent`.
+- The games are first versions: 2D boards, no sound of their own, no NPC hosts, and no rewards beyond the score book.
+- Parcels are carried on foot; the plan's idea of speed courses between towns is open.
+- Houses are one model per town, in regular rings; streets are not paved.
