@@ -16,7 +16,7 @@ function support(){
  vi.stubGlobal('ResizeObserver',class{observe(){}disconnect(){}});
 }
 function renderer(ready=Promise.resolve()){
- return {ready,resize:vi.fn(),start:vi.fn(),stop:vi.fn(),dispose:vi.fn(),setPresentation:vi.fn(),snapToPose:vi.fn(),prime:vi.fn(),hide:vi.fn()};
+ return {ready,resize:vi.fn(),start:vi.fn(),stop:vi.fn(),dispose:vi.fn(),setPresentation:vi.fn(),setHero:vi.fn(),setFocus:vi.fn(),snapToPose:vi.fn(),prime:vi.fn(),hide:vi.fn()};
 }
 it('shows the canvas when ready, pauses while hidden and keeps the shared renderer on removal',async()=>{
  support();const view=renderer();stub.mount.mockReturnValue(view);
