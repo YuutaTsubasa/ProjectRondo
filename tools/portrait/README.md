@@ -2,7 +2,7 @@
 
 `public/portraits/knight-<hero>-face.webp` (the stage HUD's avatar) and `knight-<hero>-stand.webp` (the dialogue's
 standing portrait) are rendered from the knights' own 3D models, through the title menu's portrait scene: the same
-materials, lights and painting pass, the Idle clip's first frame, eyes open. No generated illustration.
+materials and lights, plain shading, the Idle clip's first frame, eyes open. No generated illustration.
 
 Re-render whenever a knight's model changes (`tools/player-model/import.mjs`):
 

@@ -8,7 +8,6 @@ import type {Scene} from '@babylonjs/core/scene';
 import {createMenuPortraitScene} from '../../src/presentation/menu/menuPortraitScene';
 const stub=vi.hoisted(()=>({load:vi.fn(),blink:vi.fn(()=>vi.fn()),releaseSecondary:vi.fn(),secondary:vi.fn()}));
 vi.mock('@babylonjs/core/Loading/sceneLoader',()=>({LoadAssetContainerAsync:stub.load}));
-vi.mock('../../src/presentation/menu/portraitPainting',()=>({applyPortraitPainting:vi.fn(()=>vi.fn())}));
 vi.mock('../../src/presentation/babylon/playerMaterials',()=>({applyPlayerMaterials:vi.fn()}));
 vi.mock('../../src/presentation/babylon/playerBlink',()=>({attachPlayerBlink:stub.blink}));
 vi.mock('../../src/presentation/babylon/secondaryMotion',()=>({attachSecondaryMotion:stub.secondary}));

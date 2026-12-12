@@ -15,7 +15,7 @@ let app: ReturnType<typeof mount> | undefined;
 const settle = async () => { flushSync(); await new Promise(r => setTimeout(r, 0)); flushSync(); };
 const button = (name: string) => [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === name || b.textContent?.trim() === name)!;
 const key = (value: string, repeat = false) => window.dispatchEvent(new KeyboardEvent('keydown', { key: value, repeat, bubbles: true, cancelable: true }));
-async function confirmNew(){button('以男騎士出發，繼續至旅程介紹').click();await settle();button('繼續至遊戲設定').click();await settle();button('前往開始確認').click();await settle();button('確認開始新旅程').click();await settle();}
+async function confirmNew(){button('以男騎士開始遊戲').click();await settle();}
 async function render() { app = mount(App, { target: document.body }); await settle(); }
 afterEach(async () => { if (app) await unmount(app); app = undefined; document.body.innerHTML = ''; load.mockReset(); localStorage.clear(); platform.isTauri.mockReturnValue(false); platform.invoke.mockReset().mockResolvedValue(undefined); vi.restoreAllMocks(); });
 
@@ -34,7 +34,7 @@ describe('title and main menu', () => {
     expect(document.activeElement).toBe(button('開始遊戲'));
     expect(load).not.toHaveBeenCalled();
     button('開始遊戲').click(); await settle();
-    expect(load).not.toHaveBeenCalled();expect(document.body.textContent).toContain('旅程介紹');
+    expect(load).not.toHaveBeenCalled();expect(document.body.textContent).toContain('選擇騎士');
     await confirmNew();
     expect(load).toHaveBeenCalledTimes(1);
     expect(music.setActive).toHaveBeenLastCalledWith(false);
@@ -124,7 +124,7 @@ it('starts a new journey as the knight picked on its first page, and remembers t
  await render();button('進入主選單').click();await settle();button('開始遊戲').click();await settle();
  document.querySelectorAll<HTMLButtonElement>('.hero-choice button')[1]!.click();await settle();
  expect(localStorage.getItem('rondo.hero.v1')).toBeNull();
- button('以女騎士出發，繼續至旅程介紹').click();await settle();button('繼續至遊戲設定').click();await settle();button('前往開始確認').click();await settle();button('確認開始新旅程').click();await settle();
+ button('以女騎士開始遊戲').click();await settle();
  expect(load).toHaveBeenCalledWith('region');expect(localStorage.getItem('rondo.hero.v1')).toBe('female');
  expect((await import('../../src/presentation/babylon/playerModel')).PLAYER_MODEL.url).toContain('knight-female.glb');
 });
