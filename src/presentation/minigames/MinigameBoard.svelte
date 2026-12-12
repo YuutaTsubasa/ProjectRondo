@@ -83,7 +83,7 @@
    <button class="close" onclick={onClose} aria-label="離開">✕</button>
   </header>
   <div class="board">
-   <canvas bind:this={canvas} width={BOARD.width*2} height={BOARD.height*2} onpointerdown={pointerDown} onpointermove={pointerMove} onpointerup={pointerUp} onpointerleave={pointerUp} aria-label={`${spot.name}遊戲畫面`}></canvas>
+   <canvas bind:this={canvas} tabindex="0" data-game-entry width={BOARD.width*2} height={BOARD.height*2} onpointerdown={pointerDown} onpointermove={pointerMove} onpointerup={pointerUp} onpointerleave={pointerUp} aria-label={`${spot.name}遊戲畫面`}></canvas>
    {#if result}
     <div class="result">
      <p class="grade"><small>評價</small><b>{result.grade}</b></p>
