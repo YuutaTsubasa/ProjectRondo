@@ -5,7 +5,7 @@ The authoring VRM stays outside this repository. The game loads one of two knigh
 ## Current release
 
 The two knights were assembled in ProjectVtuber's vrm-model from Tripo heads and armour (2026-12-12), and imported from
-`ProjectVtuber/projects/vrm-model/output/trials/rondo-knights-2026-12-12/codex-astra6/{male,female}/RondoKnight-{Male,Female}_VRM1.vrm` (round 6: heads lowered 9 cm from round 3, the female with round 5's longer hair; the game heights went from 1.9/1.82 m to 1.8/1.73 m so the bodies keep their size).
+`ProjectVtuber/projects/vrm-model/output/trials/rondo-knights-2026-12-12/codex-astra4/male/RondoKnight-Male_VRM1.vrm` (round 4) and `…/codex-astra5/female/RondoKnight-Female_VRM1.vrm` (round 5, longer hair).
 They have the 22 core humanoid bones (no fingers or eyes), a `blink` preset and no springs yet. The sword modelled at the hip is a
 mesh of its own, `HipSword` (body role): play hides it because the knight always holds a sword (`knightEquipment`), and the menu
 portrait keeps it. Later rounds (necks, the female's hair) replace these files under the same names:

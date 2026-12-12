@@ -36,7 +36,7 @@
       "channels": 23
     }
   ],
-  "sourceSha256": "e810322fa8b8ac4d550df69a4fa35ab2fb64de7f7f139dd290b71ccfdb5c7f46",
+  "sourceSha256": "87bd33e177168c8df24ac3c7739bd6b1956f50b245c48c1129b06dfa6616fb1d",
   "donorSha256": "a4c21bc7d118f2d6a7f62b29d2106ad89e0853d8563eb0bea52b62bc132fe732",
   "boneMap": {
     "chest": "Chest",
@@ -136,8 +136,8 @@
     }
   },
   "sourceFile": "RondoKnight-Female_VRM1.vrm",
-  "outputSha256": "9babed2735c500d6c8e962611bc5416c3ddb70d8b4c9ce9b4aa43a5de462e08f",
-  "outputBytes": 22081320,
+  "outputSha256": "7f7c51056d6b3818f074afa858db3c5fd920c66bd15e71a8d1e3ea4fe03dfa32",
+  "outputBytes": 22081160,
   "textures": [
     {
       "name": "body-repaired.png",
