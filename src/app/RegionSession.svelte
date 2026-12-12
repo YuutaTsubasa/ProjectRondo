@@ -27,6 +27,9 @@
  import {POST_OFFICE} from '../domain/post/postOffice';
  import {OFFICES,officeAt,officeById,parcelsAt,deliverParcel,joinNetwork,logParcel,type Office,type Parcel,type ParcelResult} from '../domain/post/crossMail';
  import {readMailLog,writeMailLog} from './mailSave';
+ import {readMinigameLog,writeMinigameLog} from './minigameSave';
+ import {logMinigame,minigameAt,type MinigameResult,type MinigameSpot} from '../domain/minigames/minigame';
+ import MinigameBoard from '../presentation/minigames/MinigameBoard.svelte';
  import {TOWNS} from '../domain/continent/continent';
  import {townHomes,townWalkGrid} from '../domain/continent/towns';
  import ParcelOverlay from '../presentation/region/ParcelOverlay.svelte';
@@ -55,7 +58,7 @@
  let safePosition:RegionPoint={...saved.position};
  let mode=$state<'world'|StageId>('world'),loading=$state(true),epoch=$state(0),readySent=$state(false);
  let mapFromIntroduction=$state(false);
- let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|'post'|'post-plan'|'post-result'|'parcel-result'|null>(null),pendingExpedition=$state<StageId>('course');
+ let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|'post'|'post-plan'|'post-result'|'parcel-result'|'minigame'|null>(null),pendingExpedition=$state<StageId>('course');
  /** The telescope being looked through. Not a modal: the world it shows goes on. */
  let telescope=$state<number|null>(null);
  /** A beach volleyball match in progress, and its score. Like the telescope, not a modal. */
@@ -72,6 +75,8 @@
  /** A parcel being carried to another town's office, and its clock. Like a letter round, not a modal: the player runs the roads with it. */
  let parcel=$state<Parcel|null>(null),parcelClock=$state(0),parcelStartedAt=0,parcelTicker:ReturnType<typeof setInterval>|undefined;
  let parcelResult=$state<{result:ParcelResult;record:boolean}|null>(null);
+ /** The towns' games: the one being played, and the book of best scores. */
+ let playing=$state<MinigameSpot|null>(null),minigameLog=$state(untrack(()=>readMinigameLog(freshStart?undefined:storage)));
  let heading=$state(0);
  let playerHeading=$state(180);
  let error=$state(''),locationLabel=$state('白色王城'),notice=$state(''),saveWarning=$state(false);
@@ -94,13 +99,14 @@
  const nearCourt=$derived(mode==='world'&&!indoors&&nearBeachCourt(position.x,position.z));
  const nearJettyEnd=$derived(mode==='world'&&!indoors&&nearFishingSpot(position.x,position.z));
  const office=$derived(mode==='world'&&!indoors&&!round?officeAt(position):undefined);
+ const gameSpot=$derived(mode==='world'&&!indoors&&!round?minigameAt(position.x,position.z):undefined);
  const letterHere=$derived(round&&mode==='world'?letterAt(round,position):undefined);
  const pendingDoors=$derived(round?round.addresses.filter((_,i)=>!round!.delivered.includes(i)):parcel?[officeById(parcel.to).counter]:[]);
  const nextLetter=$derived(round?nearestLetter(round,position.x,position.z):undefined);
  const letterGuide=$derived(nextLetter?{name:nextLetter.name,x:nextLetter.x,z:nextLetter.z,instruction:'投遞信件'}:parcel?{name:officeById(parcel.to).name,x:officeById(parcel.to).counter.x,z:officeById(parcel.to).counter.z,instruction:'交付包裹'}:null);
  const parcelOffers=$derived(modal==='post'&&!parcel?parcelsAt(counter.id,mailLog.network,seededRandom(offerSeed)):[]);
  const postOffer=$derived(parcel?`你正帶著寄往${officeById(parcel.to).name}的包裹（${parcel.goods}）。送到那裡的櫃台才算完成；要退回的話，包裹不會計入紀錄。`:`今天有 ${lettersForRound(letterLog.rounds)} 封信要送到${counter.town}的人家。領信後先看路線單，按「出發」才開始計時；路線越順，評價和郵資越高。${parcelOffers.length?'　也有寄往其他城鎮郵局的包裹：領取後立即計時，走大路衝刺最快。':'　到過其他城鎮的郵局後，這裡也會有寄往那裡的包裹。'}${letterLog.rounds||mailLog.parcels?`　已送 ${letterLog.rounds} 輪信 · ${mailLog.parcels} 件包裹 · 累計郵資 ${letterLog.pay+mailLog.pay}`:''}`);
- const prompt=$derived(round&&letterHere!==undefined?`投遞信件 · ${round.addresses[letterHere].name}`:office?`${parcel?.to===office.id?'交付包裹':'郵局'} · ${office.name}`:nearCourt?'打排球 · 潮音沙灘':nearJettyEnd?'釣魚 · 潮音海灣':parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:nearTelescope!==undefined?`觀看 · ${nearTelescope===2?'海上':'港口'}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
+ const prompt=$derived(round&&letterHere!==undefined?`投遞信件 · ${round.addresses[letterHere].name}`:office?`${parcel?.to===office.id?'交付包裹':'郵局'} · ${office.name}`:gameSpot?`遊玩 · ${gameSpot.name}`:nearCourt?'打排球 · 潮音沙灘':nearJettyEnd?'釣魚 · 潮音海灣':parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:nearTelescope!==undefined?`觀看 · ${nearTelescope===2?'海上':'港口'}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
  // The talk count is saved with the region, so NEW GAME replaces it only when the new run first saves.
  function persist(){saveWarning=!writeRegionSave(storage,{progress,position:safePosition});writeParlorTalks(storage,parlorTalks);lastSavedAt=Date.now();}
  function inform(text:string){notice=text;if(noticeTimer)clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice='',5000);}
@@ -133,6 +139,7 @@
   if(telescope!==null){telescope=null;return;}
   if(round&&letterHere!==undefined){deliver(letterHere);return;}
   if(office){openCounter(office);return;}
+  if(gameSpot){playing=gameSpot;modal='minigame';world?.playCue('ui.confirm');return;}
   // Anything that takes the player away from the streets ends the round.
   if(round&&(nearCourt||nearJettyEnd||parlorSpot||nearDoor||(nearby&&isStageId(nearby.id))))returnLetters();
   if(nearCourt){volleyState=null;volleyball=true;return;}
@@ -211,6 +218,13 @@
   mailLog=log;writeMailLog(storage,log);parcelResult={result,record};parcel=null;
   world?.playCue('stage.goal');modal='parcel-result';
  }
+ function finishMinigame(result:MinigameResult):{record:boolean}{
+  if(!playing)return {record:false};
+  const {log,record}=logMinigame(minigameLog,playing.id,result.score);minigameLog=log;writeMinigameLog(storage,log);
+  world?.playCue(result.grade==='C'?'ui.back':'stage.goal');
+  return {record};
+ }
+ function closeMinigame(){playing=null;resume();}
  const PARCEL_WORDS={S:'比馬車還快！',A:'跑得真快',B:'平安送達',C:'下次走大路試試'} as const;
  /** A door is a short fade and a teleport within the same world: no scene load. */
  function passDoor(point:RegionPoint,facing:{x:number;z:number}){
@@ -236,7 +250,7 @@
  function leave(){persist();onExit?.();}
  function reset(){returnLetters();returnParcel();world?.reset();position={...REGION_SPAWN};safePosition={...REGION_SPAWN};spawn={...REGION_SPAWN};persist();resume();inform('已返回王城南門');}
  function keydown(event:KeyboardEvent){
-  if(modal==='expedition'||modal==='parlor'||modal==='mahjong'||modal==='post'||modal==='post-plan'||modal==='post-result'||modal==='parcel-result')return;
+  if(modal==='expedition'||modal==='parlor'||modal==='mahjong'||modal==='post'||modal==='post-plan'||modal==='post-result'||modal==='parcel-result'||modal==='minigame')return;
   if(event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||mode!=='world'||loading||fading||dialogue||error)return;
   if(telescope!==null&&!modal){if(event.key==='Escape'||event.key.toLowerCase()==='e'){event.preventDefault();telescope=null;}return;}
   if(fishing&&!modal){if(event.key==='Escape'){event.preventDefault();fishing=false;}return;}
@@ -303,6 +317,7 @@
   {label:'好',english:'OK',run:()=>{parcelResult=null;resume();},primary:true}
  ]}/>
 {/if}
+{#if modal==='minigame'&&playing&&!error}<MinigameBoard spot={playing} best={minigameLog.best[playing.id]} onFinish={finishMinigame} onClose={closeMinigame}/>{/if}
 {#if modal==='mahjong'&&!error}<MahjongTable onClose={resume} playCue={cue=>world?.playCue(cue)}/>{/if}
 {#if error}
  <InformationDialog title="暫時無法抵達" body={error} actions={[

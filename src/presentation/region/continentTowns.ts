@@ -11,6 +11,7 @@ import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugi
 import { TOWNS, nearestRoad, townGround, type Town, type TownId } from '../../domain/continent/continent';
 import { OASIS_PALACE, townLots } from '../../domain/continent/towns';
 import { loadUnitModel, type TownModel } from '../city/townModels';
+import { MINIGAME_SPOTS, spotPoint } from '../../domain/minigames/minigame';
 
 /** The continent's Tripo models, packed by tools/continent/import-glb.py into public/continent. */
 export const CONTINENT_MODELS = ['mushroom-house', 'great-tree', 'timber-house', 'bathhouse', 'snow-house', 'ice-tower', 'adobe-house', 'oasis-palace', 'palm', 'post-office', 'snow-pine', 'glow-mushrooms'] as const;
@@ -63,6 +64,13 @@ export function createContinentTowns(scene: Scene): { readonly meshes: readonly 
       roof.position.set(lot.x, y + wall, lot.z); roof.rotation.set(0, lot.yaw, Math.PI / 4); add(standIn, roof, post ? '#c0392b' : '#6b7d8f');
     }
     landmark(town);
+    // Each town's game is played at a striped pole with a pennant, in the town's own colour.
+    for (const spot of MINIGAME_SPOTS.filter(g => g.town === town.id)) {
+      const { x, z } = spotPoint(spot), colour = { 'fairy-village': '#7fd8f0', 'hot-spring': '#ff8a3a', oasis: '#f2c64a', 'ice-town': '#3a7bd5' }[town.id];
+      const pole = CreateCylinder('game-pole', { height: 4.2, diameter: .22, tessellation: 8 }, scene); pole.position.set(x + 1.6, y + 2.1, z); add(kept, pole, '#b8b0a0');
+      const flag = CreateBox('game-flag', { width: 1.6, height: .9, depth: .06 }, scene); flag.position.set(x + .8, y + 3.6, z); add(kept, flag, colour, .12);
+      const mat = CreateCylinder('game-mat', { height: .06, diameter: 3.6, tessellation: 24 }, scene); mat.position.set(x, y + .03, z); add(kept, mat, colour, .04);
+    }
     function landmark(t: Town): void {
       if (t.id === 'fairy-village') {
         const trunk = CreateCylinder('great-trunk', { height: 22, diameterTop: 3.2, diameterBottom: 6, tessellation: 12 }, scene); trunk.position.set(t.x, y + 11, t.z); solid(trunk, PhysicsShapeType.CYLINDER);
