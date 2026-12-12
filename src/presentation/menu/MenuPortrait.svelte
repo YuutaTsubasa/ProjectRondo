@@ -2,6 +2,7 @@
  import {onMount} from 'svelte';
  import type {PortraitPose} from './menuPortraitScene';
  import {acquireMenuPortrait,type PortraitRenderer} from './sharedMenuPortrait';
+ import {heroChoice,shownHero} from './heroChoice.svelte';
  let {active=true,pose='menu'}:{active?:boolean;pose?:PortraitPose}=$props();
  let host:HTMLDivElement;
  let lease:ReturnType<typeof acquireMenuPortrait>|undefined;
@@ -9,6 +10,7 @@
  let ready=$state(false),hidden=$state(false),reduced=$state(false);
  $effect(()=>{
   if(!renderer||!lease?.owns())return;
+  renderer.setHero(shownHero());renderer.setFocus(heroChoice.focus);
   renderer.setPresentation(pose,active&&!hidden,reduced);
   if(active&&!hidden)renderer.start();else renderer.stop();
  });
