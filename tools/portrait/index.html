@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>騎士頭像 · 算圖工具</title>
+<style>
+html,body{margin:0;background:#26344a;color:#eef4ff;font:14px/1.7 system-ui}
+main{display:flex;gap:16px;padding:16px;align-items:flex-start;flex-wrap:wrap}
+canvas{display:block;background:repeating-conic-gradient(#3a4a62 0 25%,#2c3a50 0 50%) 0 0/24px 24px}
+p{margin:0 16px}
+</style>
+</head>
+<body>
+<p id="status" role="status">載入中…</p>
+<p>用遊戲裡的騎士模型算出 HUD 與對話頭像（透明背景）。在主控台呼叫 <code>await portraitTool.render('male','face')</code> 取得 PNG 的 data URL；說明見 tools/portrait/README.md。</p>
+<main><canvas id="view"></canvas></main>
+<script type="module" src="./portrait.ts"></script>
+</body>
+</html>

@@ -52,6 +52,8 @@ export function createMenuPortraitScene(engine:AbstractEngine,initial:Hero=PLAYE
  const targets={menu:new Vector3(0,1.03,0),loading:new Vector3(0,1.57,0),choose:new Vector3(.17,.8,0)};
  camera.setTarget(target);
  const figures=new Map<Hero,Figure>();
+ /** A framing set by `aim`, in place of the pose's; only the portrait render tool uses it. */
+ let aimed:{position:Vector3;target:Vector3}|undefined;
 
  function drop(figure:Figure){
   if(figure.dropped)return;figure.dropped=true;figures.delete(figure.hero);
@@ -129,6 +131,9 @@ export function createMenuPortraitScene(engine:AbstractEngine,initial:Hero=PLAYE
   /** While choosing, the knight being pointed at turns to look at the player; null when neither is. */
   setFocus(next:Hero|null){if(disposed||focus===next)return;focus=next;dirty=true;},
   invalidate(){dirty=true;},
+  /** Frames the camera at `position` looking at `target`, instead of the pose's framing, from the next render.
+   * For tools/portrait, which renders the HUD and dialogue portraits from the knights. */
+  aim(position:Vector3,target:Vector3){aimed={position:position.clone(),target:target.clone()};snap=true;dirty=true;},
   /** Released by its screen: the next show must restart the animation clock, not catch up the gap. */
   hide(){if(disposed)return;active=false;},
   /** A new screen took the portrait over: frame its pose at once instead of gliding from the last screen's. */
@@ -148,8 +153,8 @@ export function createMenuPortraitScene(engine:AbstractEngine,initial:Hero=PLAYE
    if(disposed||!active||reduced&&!dirty)return;
    if(![...figures.values()].some(figure=>figure.loaded))return;
    const blend=reduced||snap?1:1-Math.exp(-Math.min(.05,engine.getDeltaTime()/1000)*9);snap=false;
-   Vector3.LerpToRef(camera.position,positions[pose],blend,camera.position);
-   Vector3.LerpToRef(target,targets[pose],blend,target);camera.setTarget(target);
+   Vector3.LerpToRef(camera.position,aimed?.position??positions[pose],blend,camera.position);
+   Vector3.LerpToRef(target,aimed?.target??targets[pose],blend,target);camera.setTarget(target);
    place(blend);
    // A reduced-motion render is a still pose, including the independently driven blink.
    for(const figure of figures.values()){

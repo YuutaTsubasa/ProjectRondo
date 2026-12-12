@@ -1,54 +1,31 @@
 //
-// Resolves a PortraitKey to portrait art. Mirrors the Godot `PortraitLibrary` stub: every key falls
-// back to the neutral portrait until per-emotion art exists (add a whole set to the map for each).
+// Resolves a PortraitKey to portrait art. Mirrors the Godot `PortraitLibrary` stub: every key falls back to the
+// neutral portrait until per-emotion art exists.
 //
-// Three forms per key, because the neutral portrait is an animated idle and no single encoding is
-// both small and universal. The WebP is the baseline and the WebM is the upgrade, never the other
-// way round: a wrong or slow probe then costs bytes rather than painting a black rectangle over the
-// scene. Each accessor says which is which.
+// The art is rendered from the knights' own 3D models by tools/portrait (no generated illustration), one set per
+// knight, so a journey's portraits are always the knight it plays as.
 //
+import type { Hero } from '../../domain/hero';
+import { PLAYER_HERO } from '../babylon/playerModel';
 
-/**
- * All three encodings of one portrait, together.
- *
- * They are one value rather than three maps because the three are the same drawing, and a key that
- * had only some of them would be a bug nothing could see: an angry still under a neutral animation
- * puts two different frames of art on screen in the same beat, chosen by which branch the engine
- * happened to take. Whole sets make that unrepresentable — adding a key means supplying all three.
- */
-type PortraitSet = { readonly still: string; readonly animated: string; readonly webm: string };
+/** One knight's portraits: the standing figure the dialogue shows, and the face the stage HUD crops. */
+type PortraitSet = { readonly stand: string; readonly face: string };
 
-const NEUTRAL = {
-  still: '/portraits/knight_idle_still.webp',
-  animated: '/portraits/knight_idle.webp',
-  webm: '/portraits/knight_idle.webm',
-} as const satisfies PortraitSet;
+const NEUTRAL: Readonly<Record<Hero, PortraitSet>> = {
+  male: { stand: '/portraits/knight-male-stand.webp', face: '/portraits/knight-male-face.webp' },
+  female: { stand: '/portraits/knight-female-stand.webp', face: '/portraits/knight-female-face.webp' },
+};
 
-const byKey: Record<string, PortraitSet> = {};
+const byKey: Record<string, Readonly<Record<Hero, PortraitSet>>> = {};
 
-const setFor = (key: string): PortraitSet => byKey[key] ?? NEUTRAL;
+const setFor = (key: string, hero: Hero): PortraitSet => (byKey[key] ?? NEUTRAL)[hero];
 
-/**
- * The **still**. Always available, always correct.
- *
- * Shown immediately while the engine is being probed, and permanently under
- * `prefers-reduced-motion`, since an `<img>` animation cannot be paused. Also the `<video>` poster.
- */
-export const resolvePortrait = (key: string): string => setFor(key).still;
+/** The dialogue's standing portrait for `key`, of the knight this journey plays as unless `hero` says otherwise. */
+export const resolvePortrait = (key: string, hero: Hero = PLAYER_HERO): string => setFor(key, hero).stand;
 
-/**
- * Animated WebP: the baseline animation.
- *
- * Carries alpha in Safari 14+, Chromium and Firefox alike, so it is the answer whenever the probe
- * says no or cannot say. About five times the bytes of the WebM.
- */
-export const resolvePortraitAnimated = (key: string): string => setFor(key).animated;
+/** The stage HUD's avatar: the knight's face, square, for the HUD to crop to its diamond. */
+export const resolvePortraitFace = (hero: Hero = PLAYER_HERO): string => NEUTRAL[hero].face;
 
-/**
- * VP9 in WebM: the upgrade, and only where the engine honours VP9's alpha.
- *
- * WKWebView does not — it plays the file and ignores the channel — and that is the engine Tauri
- * renders through on macOS, which `tauri.conf.json` bundles for. Gated behind `supportsVp9Alpha()`;
- * reaching for it ungated is the black-rectangle bug.
- */
-export const resolvePortraitWebm = (key: string): string => setFor(key).webm;
+/** Every portrait file the game can ask for, for the asset checks. */
+export const allPortraits = (): readonly string[] =>
+  [...new Set([NEUTRAL, ...Object.values(byKey)].flatMap(sets => Object.values(sets).flatMap(set => [set.stand, set.face])))];

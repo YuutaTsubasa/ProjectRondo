@@ -5,12 +5,6 @@
 // how the overlay is mounted, has to be found and applied twice, and the copy that is missed fails as
 // an environment crash in one file alone.
 //
-// This module is the only place in the test tree that imports DialogueOverlay, which is what keeps
-// the mock below reliable rather than a matter of import order. `vi.mock` is hoisted to the top of
-// the file it is written in, so registering it here -- above this file's own import of the component
-// -- runs before anything the component pulls in. A test file importing the component itself would
-// hand that ordering back to the caller, where nothing states it.
-//
 // Named without `.test.`, so vite.config.ts' `include` does not collect it as a suite of its own.
 import { vi } from 'vitest';
 import { mount, unmount, flushSync } from 'svelte';
@@ -18,21 +12,8 @@ import DialogueOverlay from '../../../src/presentation/dialogue/DialogueOverlay.
 import { createDialogueSession } from '../../../src/presentation/dialogue/dialogueSession.svelte';
 import { parse } from '../../../src/domain/dialogue/script/parser';
 
-// Mounting the overlay mounts Portrait, which would otherwise run the real VP9 probe: jsdom decodes
-// nothing, so it only leaves a 2s timer and an unresolved promise outliving files that finish in a
-// third of a second, plus a "Not implemented: play()" line in the console. Answered `false` here so
-// that it resolves at once rather than never: neither caller is about the probe, and one left hanging
-// is only a way for one suite's leftovers to turn up in another's. Which portrait that renders is
-// pinned in portraitSource.test.ts.
-vi.mock('../../../src/presentation/dialogue/vp9Alpha', () => ({
-  supportsVp9Alpha: () => Promise.resolve(false),
-}));
-
-// jsdom does not implement matchMedia, and Portrait reads it to honour prefers-reduced-motion.
-// Stubbed here rather than guarded in the component: every real browser has matchMedia, so a guard
-// there would defend against a case only this environment has. (The component does branch on
-// MediaQueryList.addEventListener, which pre-14 WebKit genuinely lacks -- that one is pinned in
-// portraitSource.test.ts.) Reports "no preference", so motion is not the thing suppressing it.
+// jsdom does not implement matchMedia, which code under the overlay may read for prefers-reduced-motion.
+// Stubbed here rather than guarded in components: every real browser has matchMedia. Reports "no preference".
 if (!window.matchMedia) {
   window.matchMedia = ((query: string) => ({
     matches: false,
