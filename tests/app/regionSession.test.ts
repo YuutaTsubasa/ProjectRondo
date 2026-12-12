@@ -209,7 +209,7 @@ it('fishes off the end of the jetty, logs each catch, and Escape puts the rod aw
 
 it('takes a letter round from the post office counter, guides door to door and pays on the last letter',async()=>{
  const {POST_SAVE_KEY}=await import('../../src/app/postSave');
- await start();await move('post');expect(button('送信 · 白石郵政')).toBeTruthy();
+ await start();await move('post');expect(button('郵局 · 白石郵政')).toBeTruthy();
  const world=()=>document.querySelector('[data-world-paused]')!,letters=()=>JSON.parse(world().getAttribute('data-letters')!);
  key('e');await settle();expect(document.querySelector('[role=dialog][aria-label="白石郵政櫃台"]')).not.toBeNull();expect(document.body.textContent).toContain('3 封信');
  button('開始送信').click();await settle();

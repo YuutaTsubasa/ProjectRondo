@@ -14,7 +14,7 @@
   * the round it opens again (M) with the delivered ones ticked and the player's place, and the clock stops while
   * it is open.
   */
- let {round,office,position,started,seconds,onDepart,onReturn,onClose}:{round:LetterRound;office:MapPoint;position:RegionPoint;started:boolean;seconds:number;onDepart:()=>void;onReturn:()=>void;onClose:()=>void}=$props();
+ let {round,office,officeName='白石郵政',position,started,seconds,onDepart,onReturn,onClose}:{round:LetterRound;office:MapPoint;officeName?:string;position:RegionPoint;started:boolean;seconds:number;onDepart:()=>void;onReturn:()=>void;onClose:()=>void}=$props();
  const titleId=$props.id();
  /** Metres around the outermost stops: the marks are drawn about 12 m across on a city-wide sheet. */
  const ASPECT=1.35,MARGIN=28;
@@ -35,7 +35,7 @@
 <div class="letter-plan" role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1" use:regionModal onkeydown={key} onkeyup={event=>event.stopPropagation()}>
  <section class="sheet">
   <header>
-   <p class="eyebrow">ROUTE SHEET · 白石郵政</p>
+   <p class="eyebrow">ROUTE SHEET · {officeName}</p>
    <h2 id={titleId}>送信路線單</h2>
    <p class="lead">{started?`還有 ${round.addresses.length-round.delivered.length} 封 · 看路線單時計時暫停`:`${round.addresses.length} 封信 · 按「出發」才開始計時，先想好順序`}</p>
   </header>

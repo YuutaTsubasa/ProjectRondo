@@ -10,7 +10,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { TOWNS, townGround, type Town, type TownId } from '../../domain/continent/continent';
-import { townLots, type TownLot } from '../../domain/continent/towns';
+import { OASIS_PALACE, townLots, type TownLot } from '../../domain/continent/towns';
 
 /**
  * The four towns as greybox: each its own shapes and colours, so they read apart from a distance. Every
@@ -50,7 +50,7 @@ export function createContinentTowns(scene: Scene): { readonly meshes: readonly 
         return;
       }
       // Boxy houses: timber in the hot spring town, mud brick at the oasis, and every post office.
-      const width = post ? 8 : 7, depth = post ? 6.5 : 6, wall = post ? 5 : 4.5;
+      const { width, depth } = lot, wall = post ? 5 : 4.5;
       const walls = { 'hot-spring': '#9a6a45', oasis: '#d6a266', 'fairy-village': '#efe3c4', 'ice-town': '#e9eef3' }[id];
       const house = CreateBox('house', { width, height: wall, depth }, scene); at(house, lot, wall / 2); add(house, post ? '#f2ece0' : walls); solid(house, PhysicsShapeType.BOX);
       if (id === 'oasis' && !post) {
@@ -94,8 +94,8 @@ export function createContinentTowns(scene: Scene): { readonly meshes: readonly 
             leaf.position.set(px + Math.sin(k * 1.26) * 1.3, y + 7, pz + Math.cos(k * 1.26) * 1.3); add(leaf, '#4c8a3a');
           }
         }
-        const palace = CreateBox('palace', { width: 26, height: 10, depth: 16 }, scene); palace.position.set(t.x, y + 5, t.z + t.radius * .35 + 14); add(palace, '#e0bf86'); solid(palace, PhysicsShapeType.BOX);
-        const dome = CreateSphere('palace-dome', { diameter: 13, segments: 12, slice: .5 }, scene); dome.position.set(t.x, y + 10, t.z + t.radius * .35 + 14); add(dome, '#e9b949', .1);
+        const palace = CreateBox('palace', { width: OASIS_PALACE.width, height: 10, depth: OASIS_PALACE.depth }, scene); palace.position.set(t.x, y + 5, t.z + OASIS_PALACE.dz); add(palace, '#e0bf86'); solid(palace, PhysicsShapeType.BOX);
+        const dome = CreateSphere('palace-dome', { diameter: 13, segments: 12, slice: .5 }, scene); dome.position.set(t.x, y + 10, t.z + OASIS_PALACE.dz); add(dome, '#e9b949', .1);
       } else {
         // A tower of blue ice in the square.
         const tower = at(CreateCylinder('ice-tower', { height: 24, diameterTop: 3, diameterBottom: 6.5, tessellation: 6 }, scene), centre, 12); add(tower, '#9fd0f2', .3); solid(tower, PhysicsShapeType.CYLINDER);
