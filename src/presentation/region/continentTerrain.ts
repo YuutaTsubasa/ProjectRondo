@@ -16,6 +16,7 @@ import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { CITY_BOUNDS, SEA_Y } from '../../domain/city/cityPlan';
 import { MEADOW_BOUNDS } from '../../domain/region/meadow';
+import { onDesertCourse } from '../../domain/minigames/desertBike';
 import {
   CONTINENT_BOUNDS, TOWNS, VOLCANO, continentHeight, landWeights, nearestRoad, type LandId,
 } from '../../domain/continent/continent';
@@ -157,7 +158,7 @@ function dress(chunk: Chunk, props: Props): Mesh[] {
   const area = (chunk.maxX - chunk.minX) * (chunk.maxZ - chunk.minZ);
   for (let n = 0; n < area / 45; n++) {
     const x = chunk.minX + random() * (chunk.maxX - chunk.minX), z = chunk.minZ + random() * (chunk.maxZ - chunk.minZ);
-    if (nearestRoad(x, z).distance < 6 || TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < t.radius + 6)) continue;
+    if (nearestRoad(x, z).distance < 6 || TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < t.radius + 6) || onDesertCourse(x, z, 1)) continue;
     const y = continentHeight(x, z), w = landWeights(x, z), roll = random(), size = .75 + random() * .6;
     if (y < 2.5) continue; // the sea and its sand
     if (y > 75 && w.volcano < .5) { if (roll < .025) put(props.snowrock, x, y, z, size * 1.5); continue; }

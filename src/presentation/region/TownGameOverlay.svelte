@@ -12,9 +12,9 @@
  /** How to play, for keyboard, pad and touch. The inn is played on foot, with the knight's own controls. */
  const HELP:Record<MinigameId,{keys:string;pad:(p:typeof pad)=>string;touch:string}>={
   'fairy-tennis':{keys:'WASD／方向鍵 移動　J／Enter 揮劍擊球（球進到身邊時）　推 W／S 打深／打短，A／D 斜線',pad:p=>`左搖桿 移動　${p.act} 揮劍擊球　擊球時推搖桿控制方向`,touch:'揮劍：球到身邊時按，推搖桿控制方向'},
-  'hot-spring-inn':{keys:'走到門口按 E 帶客人，到浴池按 E 讓客人入浴，到爐灶按 E 加柴',pad:p=>`走到門口、浴池、爐灶按 ${p.act}`,touch:'走到門口、浴池、爐灶按「互動」'},
+  'hot-spring-inn':{keys:'WASD 走路　在門口按 E／J 帶客人，到空浴池按 E 讓客人入浴，到爐灶按 E 加柴（地上的金圈是按鍵會做的事）',pad:p=>`走到門口、浴池、爐灶按 ${p.act}`,touch:'走到門口、浴池、爐灶按「互動」'},
   'snowball-fight':{keys:'A／D 瞄準　J／Enter 丟雪球　按住 空白鍵／K 蹲下躲雪球',pad:p=>`左搖桿 瞄準　${p.act} 丟雪球　按住 ${p.alt} 蹲下`,touch:'推搖桿瞄準，按住「蹲下」躲雪球'},
-  'desert-bike':{keys:'A／D 換車道　按住 空白鍵／K 煞車　油門自動',pad:p=>`左搖桿 換車道　按住 ${p.alt} 煞車`,touch:'推搖桿換車道，按住「煞車」減速'},
+  'desert-bike':{keys:'A／D 左右閃避（彎道內側比較近）　按住 空白鍵／K 煞車　油門自動',pad:p=>`左搖桿 左右閃避　按住 ${p.alt} 煞車`,touch:'推搖桿左右閃避，按住「煞車」減速'},
  };
  const help=$derived($inputStatus.device==='gamepad'?HELP[spot.id].pad(pad)+`　${pad.leave} 離開`:$inputStatus.device==='touch'?HELP[spot.id].touch:HELP[spot.id].keys+'　Esc 離開');
  // On a pad, A plays again once the game is over.

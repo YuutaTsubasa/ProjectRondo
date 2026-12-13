@@ -1383,20 +1383,29 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
 - `continentTowns.ts` keeps plain solids for collision and shows greybox stand-ins until the models load. It then places one house model per town, the post office on each post lot, each town's landmark, and palms, snow pines or glow mushrooms round the edge.
 - `loadUnitModel` in `townModels.ts` loads any one-mesh GLB at a metre tall.
 
-**The towns' games** (`domain/minigames`, `presentation/minigames`)
+**The towns' games** (`domain/minigames`, `presentation/region/townGames`)
 
-- Each town has a pennant and mat in its square (`MINIGAME_SPOTS`). Pressing E there opens `MinigameBoard`, a 640×360 canvas over the paused world.
+- They are played **in the 3D world**, like beach volleyball. The first version drew them on 2D canvas boards; the user rejected that ("these games are designed for 3D").
+- Each town has a pennant and mat by its arena (`MINIGAME_SPOTS`). Pressing E there sets the session's `townGame`; `RegionWorld` calls `region.playTownGame`, and `TownGameOverlay.svelte` shows the score, a call, the help line and the result card.
+- The contract is in `townGames/townGame.ts`:
+  - a `TownGame` builds its arena in its town, reads `createGameControls` (move, `act`, `alt`; the pad's volley mapping; touch buttons named per game), steps a pure domain simulation in metres, and poses the scene;
+  - a game with a `view` gets a knight double (`host.knight`), and the walking knight is hidden and held;
+  - a game with `view: null` is played on foot with the walking knight (the inn).
 - The games:
-  - 妖精網球: tennis against a fairy, first to 5.
-  - 溫泉旅館: seat guests in three cooling baths and stoke the fires, for 90 s.
-  - 打雪仗: hit children popping up behind five walls, and duck their throws, for 60 s with 3 lives.
-  - 沙漠機車: race three bikes down three lanes, past cacti and rocks, over ramps and boost strips.
-- Each game is a pure `MinigameRules` (`create`/`step`/`hud`/`result`) with a seeded RNG. Tests play them with bots.
-- Keyboard, pad (read in the board's loop), mouse and touch buttons all work. Best scores are kept in `rondo.minigames.v1`.
+  - 妖精網球: a court south of the great tree. The ball has height, bounces, and can land out. The knight swings its sword. First to 5.
+  - 溫泉旅館: a yard of three baths south of the bathhouse, played on foot. Lead a guest from the noren gate to a bath, and stoke the stoves to keep each bath at the guest's wish. 90 s.
+  - 打雪仗: a yard south of the ice tower. Children (townsfolk at 0.75 scale) rise behind five walls and throw. Aim, throw and duck. 60 s with 3 lives.
+  - 沙漠機車: a 3-lap ring road round the oasis, about 123 m out (outside the palms), with three rival riders, cacti, rocks, boost strips and ramps. `continentTerrain` keeps its scatter off the course.
+- Tests play each game with bots (`tests/domain/minigames/`). Best scores are kept in `rondo.minigames.v1`.
+- A `DynamicTexture` must be `update()`d once when made: the region's load waits on every texture, and an unpainted one timed it out.
 
 **Not done**
 
 - The continent atlas (map and letter sheet backdrop) still shows the old small towns. Re-bake it with `tools/maps/bake-region.html` → 生成大陸地圖 after the models load, and install it with `--continent`.
-- The games are first versions: 2D boards, no sound of their own, no NPC hosts, and no rewards beyond the score book.
+- The games are first versions:
+  - no sounds of their own and no NPC hosts;
+  - no rewards beyond the score book;
+  - difficulty is tuned only by the test bots, not by play;
+  - the knight on the bike uses the jump pose.
 - Parcels are carried on foot; the plan's idea of speed courses between towns is open.
 - Houses are one model per town, in regular rings; streets are not paved.

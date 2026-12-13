@@ -82,7 +82,7 @@
  let playerHeading=$state(180);
  let error=$state(''),locationLabel=$state('白色王城'),notice=$state(''),saveWarning=$state(false);
  let dialogueId=$state<ParlorTalkId|null>(null),dialogue=$state<DialogueSession>();
- let tracked=$state<RegionPlaceId|null>(null),world=$state<{reset:()=>void;playCue:(cue:SoundCue)=>void;teleport:(point:RegionPoint,facing:{x:number;z:number})=>void;restartVolleyball:()=>void;letterTown:()=>LetterTown|null;playTime:()=>number}>();
+ let tracked=$state<RegionPlaceId|null>(null),world=$state<{reset:()=>void;playCue:(cue:SoundCue)=>void;teleport:(point:RegionPoint,facing:{x:number;z:number})=>void;restartVolleyball:()=>void;restartTownGame:()=>void;letterTown:()=>LetterTown|null;playTime:()=>number}>();
  let parlorTalks=untrack(()=>readParlorTalks(freshStart?undefined:storage)),fading=$state(false),fadeTimer:ReturnType<typeof setTimeout>|undefined;
  let noticeTimer:ReturnType<typeof setTimeout>|undefined,lastSavedAt=0,live=true;
  const objective=explorationObjective;
@@ -136,7 +136,7 @@
  /** The introduction ends with an invitation, so it leads straight to the parlor menu. */
  function finishTalk(){const introduced=parlorTalks===0;parlorTalks++;writeParlorTalks(storage,parlorTalks);dialogue=undefined;dialogueId=null;if(introduced)modal='parlor';}
  function interact(){
-  if(paused)return;
+  if(paused||townGame)return; // a town game reads its own buttons
   if(telescope!==null){telescope=null;return;}
   if(round&&letterHere!==undefined){deliver(letterHere);return;}
   if(office){openCounter(office);return;}

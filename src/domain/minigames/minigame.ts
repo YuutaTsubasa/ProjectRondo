@@ -12,9 +12,9 @@ export interface MinigameResult { readonly score: number; readonly grade: Miniga
 export interface MinigameSpot { readonly id: MinigameId; readonly town: TownId; readonly name: string; readonly english: string; readonly dx: number; readonly dz: number }
 export const MINIGAME_SPOTS: readonly MinigameSpot[] = [
   { id: 'fairy-tennis', town: 'fairy-village', name: '妖精網球', english: 'FAIRY TENNIS', dx: 10, dz: -12 },
-  { id: 'hot-spring-inn', town: 'hot-spring', name: '溫泉旅館', english: 'HOT SPRING INN', dx: 0, dz: -18 },
-  { id: 'desert-bike', town: 'oasis', name: '沙漠機車', english: 'DESERT BIKE RACE', dx: 0, dz: -21 },
-  { id: 'snowball-fight', town: 'ice-town', name: '打雪仗', english: 'SNOWBALL FIGHT', dx: 0, dz: -13 },
+  { id: 'hot-spring-inn', town: 'hot-spring', name: '溫泉旅館', english: 'HOT SPRING INN', dx: -11.5, dz: -16 },
+  { id: 'desert-bike', town: 'oasis', name: '沙漠機車', english: 'DESERT BIKE RACE', dx: 8, dz: 84 },
+  { id: 'snowball-fight', town: 'ice-town', name: '打雪仗', english: 'SNOWBALL FIGHT', dx: -1, dz: -26 },
 ];
 export const spotPoint = (spot: MinigameSpot) => { const t = TOWNS.find(t => t.id === spot.town)!; return { x: t.x + spot.dx, z: t.z + spot.dz }; };
 const SPOT_REACH = 3;
