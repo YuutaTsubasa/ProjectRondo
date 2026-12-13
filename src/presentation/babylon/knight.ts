@@ -61,6 +61,8 @@ export interface KnightMotionSample {
    * Kick clip onto the dash's real screen time — see {@link KICK_STRIKE_START}.
    */
   readonly homingEntrySeconds: number | null;
+  /** The overworld dash is on (`Player.dashing`): the ribbon streams behind the knight as it does for a homing dash. */
+  readonly dashing?: boolean;
   /**
    * A homing dash arrived at its crystal on THIS frame, as opposed to timing out — `Player.homingBounced`,
    * decided there from the domain's own result. Not derived from a vertical velocity read here: by the
@@ -649,7 +651,7 @@ export function driveKnightAnimation(
   let jumpWeight = 0;
   let kickWeight = 0;
   let jumpPose = INITIAL_JUMP_POSE;
-  let wasHoming = false;
+  let wasHoming = false, wasStreaming = false;
 
   const observer = scene.onBeforeRenderObservable.add(() => {
     const dt = scene.getEngine().getDeltaTime() / 1000;
@@ -725,10 +727,11 @@ export function driveKnightAnimation(
       // silently no-ops on an already-playing group, which would leave a second dash mid-flight with no clip.
       if (!knight.equipment) playSegment(kick, KICK_STRIKE_START, KICK_STRIKE_END, kickRatio);
     }
-    if (!homing && wasHoming) {
-      knight.trail.stop();
-    }
-    wasHoming = homing;
+    // The ribbon also streams through an overworld dash; it stops when neither is on.
+    const streaming = homing || !!sample.dashing;
+    if (streaming && !wasStreaming && !homing) knight.trail.start();
+    if (!streaming && wasStreaming) knight.trail.stop();
+    wasHoming = homing; wasStreaming = streaming;
 
     // **The airborne pose owns the blend for as long as the character is off the ground**, whether or
     // not the clip is still running its retimed segment — which is why the target is `offGround`

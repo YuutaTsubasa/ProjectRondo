@@ -66,3 +66,13 @@ it('only attacks on its own canvas, and 3D requires pointer lock first',()=>{
 it('does not treat shared UI commands as keyboard gameplay input',()=>{
  const input=createInput();deviceInput.claim('touch');window.dispatchEvent(new KeyboardEvent('keydown',{key:'e'}));expect(deviceInput.getState().device).toBe('touch');input.dispose();
 });
+
+it('dashes on F or L, or the touch dash, only where the overworld asked for it',()=>{
+ const plain=createInput();press('f');expect(plain.isDashHeld()).toBe(false);release('f');plain.dispose();
+ const input=createInput({dash:true});deviceInput.claim('keyboard');
+ press('f');expect(input.isDashHeld()).toBe(true);release('f');expect(input.isDashHeld()).toBe(false);
+ press('l');expect(input.isDashHeld()).toBe(true);input.setEnabled(false);expect(input.isDashHeld()).toBe(false);input.setEnabled(true);release('l');
+ expect(deviceInput.getState().dash).toBe(true);
+ deviceInput.touchHold('boost',true);expect(input.isDashHeld()).toBe(true);deviceInput.touchHold('boost',false);expect(input.isDashHeld()).toBe(false);
+ input.dispose();expect(deviceInput.getState().dash).toBe(false);
+});

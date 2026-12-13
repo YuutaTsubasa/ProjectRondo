@@ -10,7 +10,7 @@
  import type {VolleyState} from '../presentation/region/beachVolleyball';
  import type {FishingView} from '../presentation/region/coveFishing';
  import type {LetterTown} from '../domain/post/letterRound';
- let {paused,telescope=null,volleyball=false,onVolley,fishing=false,onFish,letters=[],targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;telescope?:number|null;volleyball?:boolean;onVolley?:(state:VolleyState)=>void;fishing?:boolean;onFish?:(view:FishingView)=>void;letters?:readonly RegionPoint[];targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
+ let {paused,dash=true,telescope=null,volleyball=false,onVolley,fishing=false,onFish,letters=[],targetId=null,spawn,spawnFacing,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;/** The overworld dash; off during a timed letter round, whose par is a run. */dash?:boolean;telescope?:number|null;volleyball?:boolean;onVolley?:(state:VolleyState)=>void;fishing?:boolean;onFish?:(view:FishingView)=>void;letters?:readonly RegionPoint[];targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
  let canvas:HTMLCanvasElement;
  let region:RegionScene|undefined;
  let lastPaused:boolean|undefined,discardNextFrame=true;
@@ -31,6 +31,7 @@
  $effect(()=>{const on=volleyball;region?.playVolleyball(on&&onVolley?onVolley:null);});
  $effect(()=>{const on=fishing;region?.fish(on&&onFish?onFish:null);});
  $effect(()=>{const doors=letters;region?.showLetters(doors);});
+ $effect(()=>{const on=dash;if(region)region.player.dashAllowed=on;});
  /** The houses and the walk grid a letter round is planned on, once the city is built. */
  export function letterTown():LetterTown|null{return region?{homes:region.homes,grid:region.walkGrid}:null;}
  /** Seconds of play, which stop while the world is paused. */
@@ -64,7 +65,7 @@
    try{built=await createRegionScene(engine,canvas,spawn,spawnFacing);built.suspendInput(true);built.setObjective(targetId);await waitForRegionReadiness(built.scene,readinessAbort.signal);return built;}
    catch(error){built?.dispose();if(live)onFailure(error);throw error;}
   },built=>{
-   region=built;built.setObjective(targetId);built.showLetters(letters);
+   region=built;built.player.dashAllowed=dash;built.setObjective(targetId);built.showLetters(letters);
    // Establish the AVG backdrop before onReady can pause the first visible frame.
    built.suspendInput(true);built.scene.resetLastAnimationTimeFrame();built.scene.render();
    lastPaused=undefined;syncPause();

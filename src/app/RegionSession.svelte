@@ -212,7 +212,7 @@
 <svelte:window onkeydown={keydown}/>
 {#if !error}
  {#key epoch}
-  {#if mode==='world'}<RegionWorld bind:this={world} {paused} {telescope} {volleyball} onVolley={state=>volleyState=state} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
+  {#if mode==='world'}<RegionWorld bind:this={world} {paused} dash={!round} {telescope} {volleyball} onVolley={state=>volleyState=state} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
   {:else if stageKind(mode)==='course'}<CourseSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel={mode==='course'?'返回白塔廣場':'返回白色王城'}/>
   {:else}<PalaceSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>{/if}
  {/key}

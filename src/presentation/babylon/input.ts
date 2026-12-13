@@ -13,6 +13,9 @@ export interface InputState {
   /** True while a Shift key is held, asking the character to walk instead of its default run. A
    *  modifier is a state, so it is polled rather than consumed. */
   isWalkHeld(): boolean;
+  /** True while the dash is held (F or L, pad B or RB, the touch 衝刺 button). Always false unless the
+   *  input was made with `dash`: only the overworld dashes. */
+  isDashHeld(): boolean;
   /** Enables/disables reading input (e.g. while an AVG overlay owns focus). While disabled, the raw
    * key handlers are inert (no tracking, no preventDefault, so the overlay's own Enter/Space still
    * work), and any already-held keys/queued actions are dropped. */
@@ -26,13 +29,15 @@ const isJumpKey = (k: string): boolean => k === ' ' || k === 'spacebar';
 const WALK_KEY = 'shift';
 /** Keys the game consumes; their browser defaults (Space scrolls/activates focus) are suppressed. */
 const GAME_KEYS = new Set(['w', 'a', 's', 'd', ' ', 'spacebar', 'j', WALK_KEY]);
+/** The speed stages' boost keys, held for the overworld dash. */
+const DASH_KEYS = ['f', 'l'];
 
-export function createInput(options: {canvas?:HTMLCanvasElement;camera?:boolean;interact?:boolean} = {}): InputState {
+export function createInput(options: {canvas?:HTMLCanvasElement;camera?:boolean;interact?:boolean;dash?:boolean} = {}): InputState {
   const down = new Set<string>();
   let jumpQueued = false;
   let attackQueued = false;
   let enabled = true;
-  const owner=deviceInput.registerGameplay(!!options.camera,!!options.interact);owner.setEnabled(true);
+  const owner=deviceInput.registerGameplay(!!options.camera,!!options.interact,false,false,false,false,!!options.dash);owner.setEnabled(true);
   const stopActions=deviceInput.onAction(action=>{if(enabled){if(action==='jump')jumpQueued=true;else attackQueued=true;}});
   const pointer=(event:PointerEvent)=>{
     if(!enabled||event.pointerType==='touch'||event.button!==0||event.target!==options.canvas)return;
@@ -45,9 +50,9 @@ export function createInput(options: {canvas?:HTMLCanvasElement;camera?:boolean;
     if (!enabled) return; // inert while suspended: no tracking, no preventDefault (overlay owns the key)
     if((e.target as Element)?.closest?.('input,select,textarea,[contenteditable=true]'))return;
     const k = e.key.toLowerCase();
-    if(!GAME_KEYS.has(k)||e.ctrlKey||e.metaKey||e.altKey)return;
+    if(!(GAME_KEYS.has(k)||options.dash&&DASH_KEYS.includes(k))||e.ctrlKey||e.metaKey||e.altKey)return;
     deviceInput.claim('keyboard');
-    if (GAME_KEYS.has(k)) e.preventDefault();
+    e.preventDefault();
     if (!e.repeat && !down.has(k) && isJumpKey(k)) jumpQueued = true;
     if (!e.repeat && !down.has(k) && k === 'j') attackQueued = true;
     down.add(k);
@@ -78,6 +83,8 @@ export function createInput(options: {canvas?:HTMLCanvasElement;camera?:boolean;
       const {x,y}=deviceInput.axis(),tilt=Math.hypot(x,y);
       return tilt>0 && tilt<.55;
     },
+    isDashHeld: () => enabled && !!options.dash
+      && (deviceInput.getState().device === 'keyboard' ? DASH_KEYS.some(k => down.has(k)) : deviceInput.held().has('boost')),
     consumeJump: () => {
       if (!enabled) { jumpQueued = false; return false; }
       const j = jumpQueued;

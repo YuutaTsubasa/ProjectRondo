@@ -32,6 +32,8 @@ export interface CharacterRigOptions {
   /** Initial heading around the player; existing levels retain zero. */
   readonly initialYaw?: number;
     readonly interact?: boolean;
+    /** The overworld dash (held F/L, pad B/RB, touch 衝刺). Off unless asked for. */
+    readonly dash?: boolean;
   readonly cameraFraming?: Partial<Pick<FollowCameraConfig, 'distance' | 'height' | 'aimHeight' | 'initialPitch' | 'nearPlane'>>;
 }
 
@@ -178,7 +180,7 @@ async function buildCharacterRig(
   scene.activeCamera = follow.camera;
   const shadows = options.makeShadows(follow.camera);
 
-  const input = createInput({canvas:options.canvas,camera:true,interact:options.interact});
+  const input = createInput({canvas:options.canvas,camera:true,interact:options.interact,dash:options.dash});
   pieces.input = input;
   // Suspended from here, not from the `return` below: everything after this line can await — the
   // knight's GLB alone is most of a second — and the listeners are already bound by now. See this
@@ -200,6 +202,7 @@ async function buildCharacterRig(
       bounced: player.homingBounced,
       airJumped: player.airJumped,
       swordSeconds: player.swordSeconds,
+      dashing: player.dashing,
     };
   };
   const knight = await loadKnight(scene, root, shadows, options.groundHeight);

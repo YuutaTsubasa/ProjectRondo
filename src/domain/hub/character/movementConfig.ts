@@ -11,6 +11,10 @@ import { type HomingSelectionConfig } from './homingTarget';
 export interface MovementConfig extends HomingSelectionConfig {
   readonly maxSpeed: number;
   readonly runSpeed: number;
+  /** Top speed of the overworld dash (`MovementInput.dashRequested`), world units per second. */
+  readonly dashSpeed: number;
+  /** How fast speed builds towards `dashSpeed`; easing off it uses `deceleration`. */
+  readonly dashAcceleration: number;
   /** How fast the heading swings toward the input direction, in radians per second. */
   readonly turnRate: number;
   readonly acceleration: number;

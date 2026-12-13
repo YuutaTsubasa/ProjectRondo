@@ -84,6 +84,13 @@ export interface Player {
   /** Elapsed slash time, or null while no sword attack is active. */
   swordSeconds: number | null;
   /**
+   * Whether the overworld dash may be used now. The scene turns it off where speed would spoil a
+   * game (a timed letter round); the input only offers the button at all in the overworld.
+   */
+  dashAllowed: boolean;
+  /** Dash held, allowed and moving faster than a run this frame: drives the trail and the camera. */
+  dashing: boolean;
+  /**
    * The physics capsule's CENTRE this frame — the character's real position, and the one any rule
    * that decides something must read.
    *
@@ -188,7 +195,7 @@ export function createPlayer(
   let homingLock = NO_HOMING_LOCK;
 
   const player: Player = {
-    root, motion: IDLE, airborne: false, config, homingEntrySeconds: null, homingBounced: false, airJumped: false, swordSeconds: null,
+    root, motion: IDLE, airborne: false, config, homingEntrySeconds: null, homingBounced: false, airJumped: false, swordSeconds: null, dashAllowed: true, dashing: false,
     capsulePosition: () => controller.getPosition().clone(),
     teleport(to: Vector3): void {
       controller.setPosition(to);
@@ -204,6 +211,7 @@ export function createPlayer(
       jumpState = INITIAL_PLAYER_JUMP;
       sword = NO_SWORD_ATTACK;
       player.swordSeconds = null;
+      player.dashing = false;
       player.airJumped = false;
       player.homingBounced = false;
       player.airborne = false;
@@ -295,6 +303,7 @@ export function createPlayer(
       // The character runs by default; holding Shift asks it to walk instead (`isWalkHeld`), so
       // `runRequested` — the domain's "run this frame" flag — is the negation of that.
       runRequested: !input.isWalkHeld(),
+      dashRequested: player.dashAllowed && input.isDashHeld() && !input.isWalkHeld(),
       homingTarget: lockResult.target,
     };
     // Asked of the domain before the step, not read back off the result: a dash whose crystal is
@@ -348,6 +357,7 @@ export function createPlayer(
     // storing the pre-integrate target instead would keep full speed into a wall and ping the
     // character off on release.
     player.motion = { ...next, velocity: toVec3(controller.getVelocity()) };
+    player.dashing = !!movementInput.dashRequested && Math.hypot(next.velocity.x, next.velocity.z) > config.runSpeed + 1;
 
     faceRoot(root, next.facing.x, next.facing.y);
   };

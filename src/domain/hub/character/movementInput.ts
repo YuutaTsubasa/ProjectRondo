@@ -16,6 +16,11 @@ export interface MovementInput {
    */
   readonly runRequested: boolean;
   /**
+   * Dash this frame: the overworld sprint, held like the speed stages' boost, for crossing the
+   * continent. Wins over `runRequested`; presentation only asks for it where dashing is allowed.
+   */
+  readonly dashRequested?: boolean;
+  /**
    * The OFFSET from the player to the crystal a homing dash should fly to, or null. Not a world
    * position: `step` does not know where the player is, and giving the domain a position would make
    * it a second source of truth for something the physics controller owns. Presentation knows both
