@@ -180,6 +180,26 @@
       "sha256": "db44b85f29cdaa2e4bd11d9e9faf18e3a8bb0590b1d50c1d7843b534eb535286",
       "triangles": 11894,
       "textureMaxSize": 1024
+    },
+    {
+      "kind": "street-lamp",
+      "file": "street-lamp.glb",
+      "creation": "rgvGDCmxtc",
+      "sourceFile": "street-lamp.glb",
+      "sourceSha256": "c77e3f80f87129063597bc34ceac3b81a44ea5e7c94e2e0524e371124de65fc9",
+      "sha256": "660ddb5fee7dfcb6bf3f6c7cea2e782af8d225fc19cf7780f4e9a1aa849f071b",
+      "triangles": 9000,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "stone-planter",
+      "file": "stone-planter.glb",
+      "creation": "bx83chG5Y2",
+      "sourceFile": "stone-planter.glb",
+      "sourceSha256": "c1ba9651082b132b04c94d3234804f115d33465986c5606d0429949c1491cf5b",
+      "sha256": "17b3e04c5c514b2850125ff980dbbf17f754867960c37ef08edec3e73139f332",
+      "triangles": 6000,
+      "textureMaxSize": 1024
     }
   ]
 }

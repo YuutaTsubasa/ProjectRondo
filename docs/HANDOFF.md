@@ -168,6 +168,12 @@ the host of 白宮天廊, the stage.
 - City: `cityGeometry` still supplies collision. `cityBuildings` draws the houses and palace, `cityDressing` places the
   owner's Tripo buildings (`public/town`) on `MODELLED_LOTS`, the gate and the towers, and adds lamps, trees, stalls,
   benches, bunting, boats and gulls. `/tools/greybox` still shows the plain plan.
+- Street props (2026-12-13):
+  - The lamps and the planters under the cypresses and street trees are Tripo models: `street-lamp` and `stone-planter` in `public/continent`.
+  - The gate wall's banners are made in code (`cityBanners.ts`):
+    - Cloth: a texture painted on a canvas (royal blue, gold border, the crown star from the menu emblem, a swallowtail hem with tassels), hung from an iron rod with gold finials.
+    - Motion: the cloth billows away from the wall on the CPU.
+    - Placement: outside the gate they hang between the cypresses.
 - The parlor marker moved 1.8 m so its sign hangs over a modelled door.
 - `nearCasters` limits shadow casting to scenery near the player.
 - Stages: `speedEffects` (wind, dust, sparks, hit-stop, camera shake, pad rumble; no shake under reduced motion) and
