@@ -7,8 +7,11 @@ import type { PlanPoint } from '../../domain/city/cityPlan';
 import { circle } from '../../domain/city/cityPlan';
 import { prism, type Rgb, type Triangles } from './cityGeometry';
 
-/** A string of pennants across a street: its two ends, the height they are fixed at, and how far the middle sags. */
-export interface Garland { readonly from: PlanPoint; readonly to: PlanPoint; readonly y: number; readonly sag: number }
+/**
+ * A string of pennants across a street: its two ends, the height each is fixed at (`toY` defaults to `y`), and how far
+ * the middle sags below the straight line between them.
+ */
+export interface Garland { readonly from: PlanPoint; readonly to: PlanPoint; readonly y: number; readonly toY?: number; readonly sag: number }
 
 /** A pennant's top edge and length in metres, the gap between two, and the cloth's grid. */
 const WIDE = .5, LONG = .6, GAP = .16, COLUMNS = 2, ROWS = 5;
@@ -30,9 +33,9 @@ export function createBunting(scene: Scene, into: Triangles, garlands: readonly 
   /** Per pennant: where its top corners hang on the cord, the horizontal across the cord, its first vertex and a phase. */
   const pennants: { a: V3; b: V3; across: V3; first: number; phase: number }[] = [];
 
-  for (const [g, { from: [ax, az], to: [bx, bz], y, sag }] of garlands.entries()) {
+  for (const [g, { from: [ax, az], to: [bx, bz], y, toY = y, sag }] of garlands.entries()) {
     const length = Math.hypot(bx - ax, bz - az), across: V3 = [-(bz - az) / length, 0, (bx - ax) / length];
-    const at = (t: number): V3 => [ax + (bx - ax) * t, y - 4 * sag * t * (1 - t), az + (bz - az) * t];
+    const at = (t: number): V3 => [ax + (bx - ax) * t, y + (toY - y) * t - 4 * sag * t * (1 - t), az + (bz - az) * t];
     // The cord, as a twisted tube in short pieces.
     const pieces = Math.ceil(length / .25);
     for (let k = 0; k <= pieces; k++) {
@@ -51,9 +54,9 @@ export function createBunting(scene: Scene, into: Triangles, garlands: readonly 
       indices.push(i, j, i + 1, i + 1, j, j + 1);
     }
     // A brass ring and an iron bracket at each end, where the cord is tied to the wall.
-    for (const [ex, ez] of [[ax, az], [bx, bz]] as const) {
-      prism(into, circle(ex, ez, .045, 10), y - .035, y + .035, brass, brass);
-      prism(into, circle(ex, ez, .02, 6), y - .2, y + .06, iron, iron);
+    for (const [ex, ez, ey] of [[ax, az, y], [bx, bz, toY]] as const) {
+      prism(into, circle(ex, ez, .045, 10), ey - .035, ey + .035, brass, brass);
+      prism(into, circle(ex, ez, .02, 6), ey - .2, ey + .06, iron, iron);
     }
     // The pennants, evenly along it with a margin at each end.
     const count = Math.floor((length - .5) / (WIDE + GAP)), start = (length - count * (WIDE + GAP) + GAP) / 2;

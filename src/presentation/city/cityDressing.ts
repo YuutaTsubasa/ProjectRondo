@@ -30,7 +30,16 @@ const TREES: readonly PlanPoint[] = [[.8, 61], [-17.5, 63.5], [-21, 38.5], [2, 3
 const STALLS: readonly (readonly [x: number, z: number, yaw: number, awning: Rgb])[] = [[5.6, -16, -Math.PI / 2, C.blue], [5.2, -11.5, -Math.PI / 2, C.gold], [-10.6, -20, Math.PI / 2, C.blue], [-19.5, 44, 2.2, C.blue], [-17.5, 308, 0, C.gold]];
 const BENCHES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-3.2, 64.2, Math.PI], [-25, 55.5, Math.PI / 2], [-14.5, 22.5, Math.PI / 2], ...OVERLOOK_BENCHES];
 /** Strings of pennants over South Street: from, to and height. */
-const BUNTING: readonly (readonly [PlanPoint, PlanPoint, number])[] = [[[8.2, -29], [-10.4, -29], 6.4], [[7.4, -20], [-11.6, -20], 6.4], [[6.8, -11], [-13, -11], 6.4], [[2.4, 12], [-17, 12], 11.5], [[2, 22], [-16, 22], 11.8]];
+/**
+ * Pennant strings: each end and the height it is tied at. Every end is on a house front (measured against the models)
+ * or on a flagpole of BUNTING_POLES. Over Tower Square the first string runs down to the house below the square's west
+ * edge, under its eaves; the second ends on a pole in the open square.
+ */
+const BUNTING: readonly (readonly [PlanPoint, number, PlanPoint, number])[] = [
+  [[9.3, -29], 6.4, [-10, -29], 6.4], [[8.02, -20], 6.4, [-11.27, -20], 6.4], [[7.28, -11], 6.4, [-13.01, -11], 6.4],
+  [[5.06, 12], 11.5, [-16.77, 12], 8], [[2.69, 22], 11.8, [-16, 22], 11.8]];
+/** Iron flagpoles that carry a pennant string's end where no wall is: x, z and the height the string is tied at. */
+const BUNTING_POLES: readonly (readonly [number, number, number])[] = [[-16, 22, 11.8]];
 const BOATS: readonly Boat[] = [[-70, 60, 1.5, 1], [-68, 99, 1.7, .9], [-74, 112, 1.4, 1.1], [-96, 70, .6, 1.4], [-112, 118, 2.4, 1.3], [-185, 40, .9, 1.7], [-230, 150, 2, 1.8], [-170, -90, .3, 1.5],
   // Out past the north overlook, in sight of its sea telescope.
   [-280, 326, 2.6, 1.6], [-330, 309, .4, 1.8], [-362, 336, 1.2, 1.5]];
@@ -42,7 +51,8 @@ const GULLS: readonly Flock[] = [[-20, -30, 22, 15], [-16, 45, 30, 20], [-75, 80
 export function cityObstacles(): Obstacle[] {
   return [...LAMPS.map(([x, z]): Obstacle => [x, z, .4]), ...CYPRESSES.map(([x, z]): Obstacle => [x, z, .7]), ...TREES.map(([x, z]): Obstacle => [x, z, 1.1]),
     ...STALLS.map(([x, z]): Obstacle => [x, z, 1.7]), ...BENCHES.map(([x, z]): Obstacle => [x, z, 1.1]), ...CAFES.map(([x, z]): Obstacle => [x, z, 1.5]),
-    [...FOUNTAIN, 3.5], ...CARGO.map(([x, z]): Obstacle => [x, z, 1.4]), ...BOLLARDS.map(([x, z]): Obstacle => [x, z, .3])];
+    [...FOUNTAIN, 3.5], ...CARGO.map(([x, z]): Obstacle => [x, z, 1.4]), ...BOLLARDS.map(([x, z]): Obstacle => [x, z, .3]),
+    ...BUNTING_POLES.map(([x, z]): Obstacle => [x, z, .4])];
 }
 /** Where the townsfolk stop: two places in front of each stall, both ends of each bench, every café chair. */
 export function citySpots(): Spot[] {
@@ -172,7 +182,15 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     for (let s = .6; s < length; s += (length - 1.2) / 5) for (const side of [-1, 1]) { const x = low[0] + dx * s - dz * side * half, z = low[1] + dz * s + dx * side * half; post(x, z, .2, -8, low[2] + .75, C.wood, 8); post(x, z, .23, low[2] + .62, low[2] + .8, C.iron, 8); }
   }
   createFountain(scene, post, body, ground(...FOUNTAIN));
-  const bunting = createBunting(scene, out, BUNTING.map(([from, to, y]) => ({ from, to, y, sag: .9 })), C.iron, C.gold);
+  const bunting = createBunting(scene, out, BUNTING.map(([from, y, to, toY]) => ({ from, y, to, toY, sag: .9 })), C.iron, C.gold);
+  // A flagpole on a stone foot, with a gold collar where the string is tied and a gold finial.
+  for (const [x, z, top] of BUNTING_POLES) {
+    const y = ground(x, z);
+    post(x, z, .24, y, y + .3, C.stone, 12); post(x, z, .1, y + .3, y + .45, C.iron, 12);
+    post(x, z, .065, y + .45, top + .4, C.iron, 12); post(x, z, .09, top - .06, top + .06, C.gold, 12);
+    post(x, z, .1, top + .4, top + .48, C.gold, 12); post(x, z, .05, top + .48, top + .7, C.gold, 8);
+    body(x, z, .45, 3, .45);
+  }
   // Long banners on the city wall, either side of the gate. Outside they hang between the cypresses (x ±12, ±18, ±26).
   const banners = createWallBanners(scene, out, [
     ...[15, 22, -15, -22].map(x => ({ x, z: -44.06, top: 5.45, facing: -1 }) as const),
