@@ -1407,7 +1407,9 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
   - It replaces the old bright-blue boards with yellow frames. The user said those did not match the game.
   - Overlays scale by 1.4 like the region HUD (1.65 at 2500 px and wider).
   - The inn's 3D signs follow the same look: a pale plate with the state's colour on the edge.
-  - The post round (`Letter*`, `ParcelOverlay`) still uses the old blue-and-gold look.
+  - The post round uses the same look:
+    - The letter and parcel trackers under the HUD buttons share `.gh-tracker`. They are scaled like the HUD, and the clock turns red past par.
+    - The route sheet and the letter result are glass cards. They are not scaled: they are modal dialogs, sized like `InformationDialog`.
 - Props: Tripo models in `public/continent` (bike, snowman, snow wall, stove, cactus, rocks, plus the snow pine). Each game builds plain stand-ins and `dressWithProp` swaps them in once the model loads; collision stays on the plain solids. The bike's wheels do not turn; rivals' bikes are tinted copies.
 - Sounds: 19 ElevenLabs effects in `public/audio/sfx/games`, as `game.*` cues; the prompts are in the commit that added them. `tools/audio/elevenlabs-sfx.mjs` holds the prompts and makes them: it posts each one to `/v1/sound-generation` with `ELEVENLABS_API_KEY` from the main checkout's `.env.local`, then trims, makes mono, peak-normalises to −3 dBFS and encodes Ogg q4 with ffmpeg.
 
