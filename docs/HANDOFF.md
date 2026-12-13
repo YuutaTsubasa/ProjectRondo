@@ -1344,5 +1344,70 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
 - Plants are primitives.
 - No regional music yet: anywhere on the continent plays the meadow track (`regionScene`, `onContinent`).
 - Towns have no NPCs or doors.
-- Money, items, the regional games (妖精網球, 溫泉經營, 打雪仗, 沙漠機車), the 40 regional stages and the town marathons are later work.
+- Money, items, the 40 regional stages and the town marathons are later work (the regional games have first versions, below).
 
+
+
+## Towns, post between them and the towns' games (2026-12-13)
+
+**Overworld dash** (PR #64): hold F or L (pad B/○ or RB/R1; touch 衝刺) to run at 24 m/s anywhere in the region. It is off during a letter round, whose par is a run. The FOV widens while dashing.
+
+**Bigger towns**
+
+- Radii are now 72 m (fairy village, hot spring, ice town) and 90 m (oasis). The fairy village moved to x 80 so it fits; its roads moved with it.
+- `towns.ts` lays houses on three rings (0.42, 0.62 and 0.82 of the radius), one every 13 m, facing in, off the road exits and the square (`TOWN_SQUARES`). That gives about 45–55 houses a town.
+- `townWalkGrid(town)` is a one-metre walk grid over the town's level ground, round every house and the square. It uses `walkGridOver` from `cityWalks.ts`, which the city's grid now uses too.
+- Gate signposts stand where each road reaches the town's edge (`gate()` in `signposts.ts`).
+
+**Letter rounds in every town**
+
+- Each town's post office runs letter rounds like 白石郵政. `LetterTown` takes an optional `addressName`; towns number their houses (`溫泉鄉 46 號`).
+- The route sheet, overlay and result card show the office's name.
+
+**Mail between towns** (`domain/post/crossMail.ts`)
+
+- `OFFICES` is the White City's office plus one per town.
+- Calling at an office joins it to the network (`rondo.mail.v1`); the White City's is on it from the start.
+- Any office on the network offers a parcel for each other office on it. The clock starts when the parcel is taken and stops at the other counter; the dash is allowed, and the HUD guides you there.
+- `roadDistance` measures the way by road.
+  - Par is `distance / 24 m/s × 1.3 + 12 s`.
+  - Grades: S ≤ par, A ≤ 1.2×, B ≤ 1.5×, otherwise C.
+  - Pay is `(40 + 12 per 100 m) × grade`.
+- Each route's best time is kept.
+- A parcel goes back to its office if you reset, fail, or enter a stage.
+
+**Tripo models** (`public/continent`, README there)
+
+- Twelve models via Magnific/Tripo, about 7000 credits in all. The originals are in `Data/20_Assets/Art/2026-12-13_rondo-continent-models`.
+- `tools/continent/import-glb.py` packs them with a 1024 px texture cap and a `-far` copy.
+- `continentTowns.ts` keeps plain solids for collision and shows greybox stand-ins until the models load. It then places one house model per town, the post office on each post lot, each town's landmark, and palms, snow pines or glow mushrooms round the edge.
+- `loadUnitModel` in `townModels.ts` loads any one-mesh GLB at a metre tall.
+
+**The towns' games** (`domain/minigames`, `presentation/region/townGames`)
+
+- They are played **in the 3D world**, like beach volleyball. The first version drew them on 2D canvas boards; the user rejected that ("these games are designed for 3D").
+- Each town has a pennant and mat by its arena (`MINIGAME_SPOTS`). Pressing E there sets the session's `townGame`; `RegionWorld` calls `region.playTownGame`, and `TownGameOverlay.svelte` shows the score, a call, the help line and the result card.
+- The contract is in `townGames/townGame.ts`:
+  - a `TownGame` builds its arena in its town, reads `createGameControls` (move, `act`, `alt`; the pad's volley mapping; touch buttons named per game), steps a pure domain simulation in metres, and poses the scene;
+  - a game with a `view` gets a knight double (`host.knight`), and the walking knight is hidden and held;
+  - a game with `view: null` is played on foot with the walking knight (the inn).
+- The games:
+  - 妖精網球: a court south of the great tree. The ball has height, bounces, and can land out. The knight swings its sword. First to 5.
+  - 溫泉旅館: a yard of three baths south of the bathhouse, played on foot. Lead a guest from the noren gate to a bath, and stoke the stoves to keep each bath at the guest's wish. 90 s.
+  - 打雪仗: a yard south of the ice tower. Children (townsfolk at 0.75 scale) rise behind five walls and throw. Aim, throw and duck. 60 s with 3 lives.
+  - 沙漠機車: a 3-lap ring road round the oasis, about 123 m out (outside the palms), with three rival riders, cacti, rocks, boost strips and ramps. `continentTerrain` keeps its scatter off the course.
+- Tests play each game with bots (`tests/domain/minigames/`). Best scores are kept in `rondo.minigames.v1`.
+- A `DynamicTexture` must be `update()`d once when made: the region's load waits on every texture, and an unpainted one timed it out.
+- Props: Tripo models in `public/continent` (bike, snowman, snow wall, stove, cactus, rocks, plus the snow pine). Each game builds plain stand-ins and `dressWithProp` swaps them in once the model loads; collision stays on the plain solids. The bike's wheels do not turn; rivals' bikes are tinted copies.
+- Sounds: 19 ElevenLabs effects in `public/audio/sfx/games`, as `game.*` cues; the prompts are in the commit that added them. `tools/audio/elevenlabs-sfx.mjs` holds the prompts and makes them: it posts each one to `/v1/sound-generation` with `ELEVENLABS_API_KEY` from the main checkout's `.env.local`, then trims, makes mono, peak-normalises to −3 dBFS and encodes Ogg q4 with ffmpeg.
+
+**Not done**
+
+- The continent atlas (map and letter sheet backdrop) still shows the old small towns. Re-bake it with `tools/maps/bake-region.html` → 生成大陸地圖 after the models load, and install it with `--continent`.
+- The games are first versions:
+  - no NPC hosts;
+  - no rewards beyond the score book;
+  - difficulty is tuned only by the test bots, not by play;
+  - the knight on the bike uses the jump pose.
+- Parcels are carried on foot; the plan's idea of speed courses between towns is open.
+- Houses are one model per town, in regular rings; streets are not paved.

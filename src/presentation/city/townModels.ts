@@ -23,8 +23,12 @@ export interface TownModel {
 }
 
 /** Loads one of the user's Tripo buildings. Every placement is an instance of one hidden mesh. */
-export async function loadTownModel(scene: Scene, kind: TownModelKind): Promise<TownModel> {
-  const container = await LoadAssetContainerAsync(`/town/${kind}.glb`, scene);
+export function loadTownModel(scene: Scene, kind: TownModelKind): Promise<TownModel> {
+  return loadUnitModel(scene, `/town/${kind}.glb`, kind);
+}
+/** Loads a one-mesh GLB (with an optional `-far` copy) packed by the Tripo importers, as a model a metre tall. */
+export async function loadUnitModel(scene: Scene, url: string, kind: string): Promise<TownModel> {
+  const container = await LoadAssetContainerAsync(url, scene);
   container.addAllToScene();
   for (const material of container.materials) if (material instanceof PBRMaterial) { material.environmentIntensity = .3; material.directIntensity = .9; material.specularIntensity = .35; material.backFaceCulling = false; }
   const parts = container.meshes.filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.getTotalVertices() > 0);

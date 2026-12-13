@@ -37,6 +37,15 @@ export function createWalkGrid(obstacles: readonly Obstacle[] = []): WalkGrid {
   for (const [x, z, radius] of obstacles) for (let r = Math.floor(z - radius - minZ); r <= z + radius - minZ; r++) for (let c = Math.floor(x - radius - minX); c <= x + radius - minX; c++) {
     if (r >= 0 && r < rows && c >= 0 && c < columns && Math.hypot(minX + c + .5 - x, minZ + r + .5 - z) < radius + .5) raw[r * columns + c] = NaN;
   }
+  return walkGridOver(minX, minZ, columns, rows, raw);
+}
+
+/**
+ * A walk grid over one-metre cells from `minX`, `minZ`: `raw` is each cell's walking height, row by row, NaN where
+ * nobody walks. The city builds it from its terraces and decks, each continental town from its square and houses.
+ */
+export function walkGridOver(minX: number, minZ: number, columns: number, rows: number, raw: Float32Array): WalkGrid {
+  const size = columns * rows;
   // A cell is walked only if every cell round it is at the same level: no one brushes a wall or a parapet.
   const heights = new Float32Array(size).fill(NaN);
   for (let r = 1; r < rows - 1; r++) for (let c = 1; c < columns - 1; c++) {

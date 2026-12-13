@@ -29,10 +29,10 @@ export interface Town {
   readonly radius: number;
 }
 export const TOWNS: readonly Town[] = [
-  { id: 'fairy-village', land: 'forest', name: '妖精村', english: 'FAIRY VILLAGE', x: 40, z: -640, radius: 42 },
-  { id: 'hot-spring', land: 'volcano', name: '溫泉鄉', english: 'HOT SPRING TOWN', x: 420, z: -560, radius: 40 },
-  { id: 'oasis', land: 'desert', name: '綠洲之都', english: 'OASIS CAPITAL', x: 500, z: -60, radius: 56 },
-  { id: 'ice-town', land: 'ice', name: '冰地鎮', english: 'ICE TOWN', x: 400, z: 420, radius: 42 },
+  { id: 'fairy-village', land: 'forest', name: '妖精村', english: 'FAIRY VILLAGE', x: 80, z: -640, radius: 72 },
+  { id: 'hot-spring', land: 'volcano', name: '溫泉鄉', english: 'HOT SPRING TOWN', x: 420, z: -560, radius: 72 },
+  { id: 'oasis', land: 'desert', name: '綠洲之都', english: 'OASIS CAPITAL', x: 500, z: -60, radius: 90 },
+  { id: 'ice-town', land: 'ice', name: '冰地鎮', english: 'ICE TOWN', x: 400, z: 420, radius: 72 },
 ];
 /** Everything the continent's ground is built over: the land and a band of shallows round it. */
 export const CONTINENT_BOUNDS = { minX: -200, maxX: 1060, minZ: -1100, maxZ: 900 } as const;
@@ -45,11 +45,11 @@ type Path = readonly (readonly [number, number])[];
  * trails, so the first stretch of each runs over the meadow's ground.
  */
 export const CONTINENT_ROADS: readonly { readonly name: string; readonly path: Path }[] = [
-  { name: '南林道', path: [[18, -145], [5, -215], [MEADOW_PASSES.south.x, -275], [MEADOW_PASSES.south.x, -320], [20, -430], [40, -640]] },
+  { name: '南林道', path: [[18, -145], [5, -215], [MEADOW_PASSES.south.x, -275], [MEADOW_PASSES.south.x, -320], [20, -430], [80, -640]] },
   { name: '西沙道', path: [[64, -170], [120, MEADOW_PASSES.west.z], [MEADOW_PASSES.west.x, MEADOW_PASSES.west.z], [300, -160], [420, -90], [500, -60]] },
   { name: '北冰道', path: [[500, -60], [490, 120], [440, 270], [400, 420]] },
   { name: '熔岩道', path: [[500, -60], [470, -250], [440, -420], [420, -560]] },
-  { name: '湯林道', path: [[420, -560], [280, -600], [140, -620], [40, -640]] },
+  { name: '湯林道', path: [[420, -560], [280, -600], [180, -620], [80, -640]] },
 ];
 
 /**

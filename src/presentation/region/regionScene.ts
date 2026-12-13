@@ -14,7 +14,7 @@ import { REGION_SPAWN, REGION_SPAWN_FACING, isRegionPositionSafe, regionHeight, 
 import { regionMusicScene } from '../../domain/region/regionMusic';
 import { CAPSULE_HALF } from '../babylon/capsule';
 import { createCharacterRig } from '../babylon/characterRig';
-import { driveKnightAnimation, loadKnight } from '../babylon/knight';
+import { driveKnightAnimation, loadKnight, type KnightMotionSample } from '../babylon/knight';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { MAX_DT as PLAYER_MAX_DT, type Player } from '../babylon/playerController';
 import type { FollowCamera } from '../babylon/followCamera';
@@ -56,6 +56,9 @@ import { BEACH_COURT, COURT_FLOOR } from '../../domain/volleyball/beachCourt';
 import { createCoveFishing, type FishingCue, type FishingView } from './coveFishing';
 import { FISHING_FACING, FISHING_SPOT, JETTY_DECK_Y } from '../../domain/fishing/jetty';
 import { spawnCentreY } from '../babylon/capsule';
+import { createTownGames } from './townGames';
+import type { TownGame, TownGameSession } from './townGames/townGame';
+import type { MinigameId } from '../../domain/minigames/minigame';
 
 const COURT_CENTRE = new Vector3(BEACH_COURT.x, COURT_FLOOR, BEACH_COURT.z);
 import type { SoundCue } from '../../domain/audio/soundCue';
@@ -88,6 +91,10 @@ export interface RegionScene {
   restartVolleyball(): void;
   /** Fishes from the end of the cove's jetty, reporting the gauges, until called with null. */
   fish(onView: ((view: FishingView) => void) | null): void;
+  /** Plays a town's game in its arena, reporting to `session`, until called with null. */
+  playTownGame(id: MinigameId | null, session: TownGameSession | null): void;
+  /** Starts the town game being played over. */
+  restartTownGame(): void;
   getLocationLabel(): string;
   /** Draws the whole continent at once, for baking the map from above. */
   revealContinent(): void;
@@ -194,6 +201,35 @@ export async function createRegionScene(
       // The whole city is in view, through a frustum narrow enough to keep its shadows sharp.
       if (rig.shadows.generator instanceof CascadedShadowGenerator) rig.shadows.generator.shadowMaxZ = view ? TELESCOPE_SHADOW_REACH : SHADOW_REACH;
     };
+    /** A second knight for a game, its animation driven by `motion`; hidden until its game shows it. */
+    const loadDouble = async (name: string, motion: () => KnightMotionSample) => {
+      const node = new TransformNode(name, scene); node.setEnabled(false);
+      const knight = await loadKnight(scene, node, rig.shadows, (x, z) => regionHeight(x, z));
+      const config = rig.player.config;
+      const stop = driveKnightAnimation(scene, knight, motion, () => ({ walk: config.maxSpeed, run: config.runSpeed, airtime: (2 * config.jumpSpeed) / config.gravity }));
+      scene.onDisposeObservable.add(() => { stop(); knight.release(); });
+      return node;
+    };
+    const townGames = createTownGames({
+      scene, folkModels, playCue: cue => playCue(cue), ground: (x, z) => regionHeight(x, z), knight: loadDouble,
+      playerPosition: () => rig.player.capsulePosition(),
+      castShadows: (...meshes) => rig.shadows.cast(...meshes),
+    });
+    let townGame: TownGame | null = null, townSession: TownGameSession | null = null;
+    rig.shadows.cast(...townGames.flatMap(g => g.casters)); rig.shadows.receive(...townGames.flatMap(g => g.receivers));
+    const playTownGame = (id: MinigameId | null, session: TownGameSession | null) => {
+      if (disposed || (!id && !townGame)) return;
+      townGame?.stop();
+      townGame = id && session ? townGames.find(g => g.id === id) ?? null : null; townSession = townGame ? session : null;
+      if (townGame && townSession) {
+        lookThrough(null);
+        if (townGame.startAt) teleport(townGame.startAt.point, townGame.startAt.facing);
+        townGame.start(townSession);
+      }
+      // A game with a camera of its own has a double play; the knight you walk with steps aside.
+      const view = townGame?.view ?? null;
+      rig.holdMovement(!!view); rig.follow.setView(view); rig.player.root.setEnabled(!view);
+    };
     let volleyListener: ((state: VolleyState) => void) | null = null;
     // A second knight plays your side of the net, loaded the first time you play.
     let hero: Promise<void> | null = null;
@@ -255,11 +291,12 @@ export async function createRegionScene(
           if (ground > -1.5 && Math.abs(position.y - CAPSULE_HALF - ground) < .3) { footholds = [footholds[1], position.clone()]; sinceFoothold = 0; }
         }
       }
-      if (!view && !volley.playing && !fishing.playing) {
+      if (!view && !volley.playing && !fishing.playing && !townGame?.view) {
         const fov = followFov * (rig.player.dashing ? DASH_FOV : 1);
         rig.follow.camera.fov += (fov - rig.follow.camera.fov) * (1 - Math.exp(-FOV_EASE * dt));
       }
-      continent.update(position.x, position.z); castNear(volley.playing ? COURT_CENTRE : position, !!view); stageHosts.update(position, dt); folk.update(dt); volley.update(dt); fishing.update(dt);
+      continent.update(position.x, position.z); castNear(volley.playing ? COURT_CENTRE : townGame?.view ? new Vector3(townGame.centre.x, townGame.centre.y, townGame.centre.z) : position, !!view); stageHosts.update(position, dt); folk.update(dt); volley.update(dt); fishing.update(dt);
+      for (const game of townGames) game.update(dt);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       const indoors = inParlor(position);
       // The room sits far outside the city, so its own z says nothing about the zone.
@@ -270,12 +307,13 @@ export async function createRegionScene(
         audio.setMusicScene(musicScene);
       }
     });
-    keepCameraClear(scene, rig.follow.camera, () => !view && !volley.playing && !fishing.playing);
+    keepCameraClear(scene, rig.follow.camera, () => !view && !volley.playing && !fishing.playing && !townGame?.view);
     const region: RegionScene = {
       scene, player: rig.player, follow: rig.follow, audio, homes: dressing.homes, walkGrid, reset, teleport, lookThrough, playVolleyball, restartVolleyball: () => { if (volley.playing && volleyListener) volley.start(volleyListener); }, fish,
+      playTownGame, restartTownGame: () => { if (townGame && townSession) townGame.start(townSession); },
       revealContinent: () => continent.revealAll(),
       getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
-      suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); fishing.suspend(on); },
+      suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); fishing.suspend(on); for (const game of townGames) game.suspend(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
       playTime: () => playSeconds,
       showLetters: doors => { if (!disposed) letterMarkers.show(doors); },

@@ -70,6 +70,28 @@ export const MANIFEST = {
   'mahjong.tile': { files: [`${AUDIO}/sfx/mahjong-tile.wav`], bus: 'sfx', volume: .4 },
   'mahjong.call': { files: [`${AUDIO}/sfx/mahjong-call.wav`], bus: 'sfx', volume: .35 },
   'mahjong.win': { files: [`${AUDIO}/sfx/mahjong-win.wav`], bus: 'sfx', volume: .45 },
+
+  // The town games' own sounds: generated with ElevenLabs Sound Effects (see CREDITS.md), trimmed and
+  // peak-normalised to -3 dBFS like the rest.
+  'game.tennis.hit': { files: [`${AUDIO}/sfx/games/tennis-hit.ogg`], bus: 'sfx', volume: 0.55 },
+  'game.tennis.bounce': { files: [`${AUDIO}/sfx/games/tennis-bounce.ogg`], bus: 'sfx', volume: 0.35 },
+  'game.tennis.net': { files: [`${AUDIO}/sfx/games/tennis-net.ogg`], bus: 'sfx', volume: 0.4 },
+  'game.tennis.point': { files: [`${AUDIO}/sfx/games/tennis-point.ogg`], bus: 'sfx', volume: 0.45 },
+  'game.inn.bell': { files: [`${AUDIO}/sfx/games/inn-bell.ogg`], bus: 'sfx', volume: 0.35 },
+  'game.inn.splash': { files: [`${AUDIO}/sfx/games/inn-splash.ogg`], bus: 'sfx', volume: 0.45 },
+  'game.inn.stoke': { files: [`${AUDIO}/sfx/games/inn-stoke.ogg`], bus: 'sfx', volume: 0.4 },
+  'game.inn.tip': { files: [`${AUDIO}/sfx/games/inn-tip.ogg`], bus: 'sfx', volume: 0.4 },
+  'game.snow.throw': { files: [`${AUDIO}/sfx/games/snow-throw.ogg`], bus: 'sfx', volume: 0.35 },
+  'game.snow.hit': { files: [`${AUDIO}/sfx/games/snow-hit.ogg`], bus: 'sfx', volume: 0.5 },
+  'game.snow.thud': { files: [`${AUDIO}/sfx/games/snow-thud.ogg`], bus: 'sfx', volume: 0.35 },
+  'game.snow.ouch': { files: [`${AUDIO}/sfx/games/snow-ouch.ogg`], bus: 'sfx', volume: 0.5 },
+  'game.bike.count': { files: [`${AUDIO}/sfx/games/bike-count.ogg`], bus: 'sfx', volume: 0.35 },
+  'game.bike.go': { files: [`${AUDIO}/sfx/games/bike-go.ogg`], bus: 'sfx', volume: 0.4 },
+  'game.bike.boost': { files: [`${AUDIO}/sfx/games/bike-boost.ogg`], bus: 'sfx', volume: 0.4 },
+  'game.bike.ramp': { files: [`${AUDIO}/sfx/games/bike-ramp.ogg`], bus: 'sfx', volume: 0.4 },
+  'game.bike.land': { files: [`${AUDIO}/sfx/games/bike-land.ogg`], bus: 'sfx', volume: 0.45 },
+  'game.bike.crash': { files: [`${AUDIO}/sfx/games/bike-crash.ogg`], bus: 'sfx', volume: 0.5 },
+  'game.bike.lap': { files: [`${AUDIO}/sfx/games/bike-lap.ogg`], bus: 'sfx', volume: 0.4 },
   'music.result': { files: [`${AUDIO}/music/result_victoire.ogg`], bus: 'music', volume: .5 },
 
   // Decode phrase loops once for gapless full-buffer playback.

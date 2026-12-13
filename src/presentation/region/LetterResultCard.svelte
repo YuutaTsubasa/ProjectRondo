@@ -2,7 +2,7 @@
  import type {LetterResult,Route} from '../../domain/post/letterRound';
  import {regionModal} from './regionModal';
  import {formatLetterTime} from './letterTime';
- let {result,names,record,total,onClose}:{result:LetterResult;names:readonly string[];record:boolean;total:number;onClose:()=>void}=$props();
+ let {result,names,record,total,officeName='白石郵政',onClose}:{result:LetterResult;officeName?:string;names:readonly string[];record:boolean;total:number;onClose:()=>void}=$props();
  const titleId=$props.id();
  const same=$derived(result.yours.order.join()===result.best.order.join());
  const GRADE_WORDS={S:'完美的路線！',A:'送得很順',B:'平安送達',C:'下次換個順序試試'} as const;
@@ -14,7 +14,7 @@
 </script>
 <div class="letter-result" role="dialog" aria-modal="true" aria-labelledby={titleId} tabindex="-1" use:regionModal onkeydown={key} onkeyup={event=>event.stopPropagation()}>
  <section class="card">
-  <p class="eyebrow">LETTER ROUND · 白石郵政</p>
+  <p class="eyebrow">LETTER ROUND · {officeName}</p>
   <h2 id={titleId}>送信完成</h2>
   <p class="grade"><small>評價</small><b>{result.grade}</b><span>{GRADE_WORDS[result.grade]}</span></p>
   <dl class="times">

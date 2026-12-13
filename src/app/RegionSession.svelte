@@ -24,7 +24,17 @@
  import LetterRoundOverlay from '../presentation/region/LetterRoundOverlay.svelte';
  import LetterResultCard from '../presentation/region/LetterResultCard.svelte';
  import LetterPlanSheet from '../presentation/region/LetterPlanSheet.svelte';
- import {POST_OFFICE,POST_OFFICE_NAME,nearPostCounter} from '../domain/post/postOffice';
+ import {POST_OFFICE} from '../domain/post/postOffice';
+ import {OFFICES,officeAt,officeById,parcelsAt,deliverParcel,joinNetwork,logParcel,type Office,type Parcel,type ParcelResult} from '../domain/post/crossMail';
+ import {readMailLog,writeMailLog} from './mailSave';
+ import {readMinigameLog,writeMinigameLog} from './minigameSave';
+ import {logMinigame,minigameAt,type MinigameResult,type MinigameSpot} from '../domain/minigames/minigame';
+ import TownGameOverlay from '../presentation/region/TownGameOverlay.svelte';
+ import type {TownGameHud} from '../presentation/region/townGames/townGame';
+ import {TOWNS} from '../domain/continent/continent';
+ import {townHomes,townWalkGrid} from '../domain/continent/towns';
+ import ParcelOverlay from '../presentation/region/ParcelOverlay.svelte';
+ import {formatLetterTime} from '../presentation/region/letterTime';
  import {deliverLetter,finishLetterRound,letterAt,lettersForRound,lettersLeft,logLetterRound,nearestLetter,planLetterRound,seededRandom,type LetterResult,type LetterRound,type LetterTown} from '../domain/post/letterRound';
  import {readLetterLog,writeLetterLog} from './postSave';
  import RegionMap from '../presentation/region/RegionMap.svelte';
@@ -49,7 +59,7 @@
  let safePosition:RegionPoint={...saved.position};
  let mode=$state<'world'|StageId>('world'),loading=$state(true),epoch=$state(0),readySent=$state(false);
  let mapFromIntroduction=$state(false);
- let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|'post'|'post-plan'|'post-result'|null>(null),pendingExpedition=$state<StageId>('course');
+ let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|'post'|'post-plan'|'post-result'|'parcel-result'|null>(null),pendingExpedition=$state<StageId>('course');
  /** The telescope being looked through. Not a modal: the world it shows goes on. */
  let telescope=$state<number|null>(null);
  /** A beach volleyball match in progress, and its score. Like the telescope, not a modal. */
@@ -61,11 +71,18 @@
  let round=$state<LetterRound|null>(null),roundClock=$state(0),roundStarted=$state(false),roundStartedAt=0,roundTicker:ReturnType<typeof setInterval>|undefined;
  let letterResult=$state<{result:LetterResult;names:string[];record:boolean}|null>(null);
  let letterLog=$state(untrack(()=>readLetterLog(freshStart?undefined:storage)));
+ /** The post network between towns, the counter whose menu is open, and the office the letter round set out from. */
+ let mailLog=$state(untrack(()=>readMailLog(freshStart?undefined:storage))),counter=$state<Office>(officeById('white-city')),roundOffice=$state<Office>(officeById('white-city')),offerSeed=$state(0);
+ /** A parcel being carried to another town's office, and its clock. Like a letter round, not a modal: the player runs the roads with it. */
+ let parcel=$state<Parcel|null>(null),parcelClock=$state(0),parcelStartedAt=0,parcelTicker:ReturnType<typeof setInterval>|undefined;
+ let parcelResult=$state<{result:ParcelResult;record:boolean}|null>(null);
+ /** The towns' games: the one being played, and the book of best scores. */
+ let townGame=$state<MinigameSpot|null>(null),townHud=$state<TownGameHud|null>(null),townResult=$state<{result:MinigameResult;record:boolean}|null>(null),minigameLog=$state(untrack(()=>readMinigameLog(freshStart?undefined:storage)));
  let heading=$state(0);
  let playerHeading=$state(180);
  let error=$state(''),locationLabel=$state('白色王城'),notice=$state(''),saveWarning=$state(false);
  let dialogueId=$state<ParlorTalkId|null>(null),dialogue=$state<DialogueSession>();
- let tracked=$state<RegionPlaceId|null>(null),world=$state<{reset:()=>void;playCue:(cue:SoundCue)=>void;teleport:(point:RegionPoint,facing:{x:number;z:number})=>void;restartVolleyball:()=>void;letterTown:()=>LetterTown|null;playTime:()=>number}>();
+ let tracked=$state<RegionPlaceId|null>(null),world=$state<{reset:()=>void;playCue:(cue:SoundCue)=>void;teleport:(point:RegionPoint,facing:{x:number;z:number})=>void;restartVolleyball:()=>void;restartTownGame:()=>void;letterTown:()=>LetterTown|null;playTime:()=>number}>();
  let parlorTalks=untrack(()=>readParlorTalks(freshStart?undefined:storage)),fading=$state(false),fadeTimer:ReturnType<typeof setTimeout>|undefined;
  let noticeTimer:ReturnType<typeof setTimeout>|undefined,lastSavedAt=0,live=true;
  const objective=explorationObjective;
@@ -82,13 +99,15 @@
  const paused=$derived(loading||fading||!!dialogue||modal!==null||!!error);
  const nearCourt=$derived(mode==='world'&&!indoors&&nearBeachCourt(position.x,position.z));
  const nearJettyEnd=$derived(mode==='world'&&!indoors&&nearFishingSpot(position.x,position.z));
- const nearCounter=$derived(mode==='world'&&!indoors&&!round&&nearPostCounter(position));
+ const office=$derived(mode==='world'&&!indoors&&!round?officeAt(position):undefined);
+ const gameSpot=$derived(mode==='world'&&!indoors&&!round?minigameAt(position.x,position.z):undefined);
  const letterHere=$derived(round&&mode==='world'?letterAt(round,position):undefined);
- const pendingDoors=$derived(round?round.addresses.filter((_,i)=>!round!.delivered.includes(i)):[]);
+ const pendingDoors=$derived(round?round.addresses.filter((_,i)=>!round!.delivered.includes(i)):parcel?[officeById(parcel.to).counter]:[]);
  const nextLetter=$derived(round?nearestLetter(round,position.x,position.z):undefined);
- const letterGuide=$derived(nextLetter?{name:nextLetter.name,x:nextLetter.x,z:nextLetter.z,instruction:'投遞信件'}:null);
- const postOffer=$derived(`今天有 ${lettersForRound(letterLog.rounds)} 封信要送到城裡的人家。領信後先看路線單，按「出發」才開始計時，送完最後一封為止；路線越順，評價和郵資越高。送信中按 M 可以再看路線單，按 Esc 可以退回信件。${letterLog.rounds?`　已送 ${letterLog.rounds} 輪 · 累計郵資 ${letterLog.pay}`:''}`);
- const prompt=$derived(round&&letterHere!==undefined?`投遞信件 · ${round.addresses[letterHere].name}`:nearCounter?`送信 · ${POST_OFFICE_NAME}`:nearCourt?'打排球 · 潮音沙灘':nearJettyEnd?'釣魚 · 潮音海灣':parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:nearTelescope!==undefined?`觀看 · ${nearTelescope===2?'海上':'港口'}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
+ const letterGuide=$derived(nextLetter?{name:nextLetter.name,x:nextLetter.x,z:nextLetter.z,instruction:'投遞信件'}:parcel?{name:officeById(parcel.to).name,x:officeById(parcel.to).counter.x,z:officeById(parcel.to).counter.z,instruction:'交付包裹'}:null);
+ const parcelOffers=$derived(modal==='post'&&!parcel?parcelsAt(counter.id,mailLog.network,seededRandom(offerSeed)):[]);
+ const postOffer=$derived(parcel?`你正帶著寄往${officeById(parcel.to).name}的包裹（${parcel.goods}）。送到那裡的櫃台才算完成；要退回的話，包裹不會計入紀錄。`:`今天有 ${lettersForRound(letterLog.rounds)} 封信要送到${counter.town}的人家。領信後先看路線單，按「出發」才開始計時；路線越順，評價和郵資越高。${parcelOffers.length?'　也有寄往其他城鎮郵局的包裹：領取後立即計時，走大路衝刺最快。':'　到過其他城鎮的郵局後，這裡也會有寄往那裡的包裹。'}${letterLog.rounds||mailLog.parcels?`　已送 ${letterLog.rounds} 輪信 · ${mailLog.parcels} 件包裹 · 累計郵資 ${letterLog.pay+mailLog.pay}`:''}`);
+ const prompt=$derived(round&&letterHere!==undefined?`投遞信件 · ${round.addresses[letterHere].name}`:office?`${parcel?.to===office.id?'交付包裹':'郵局'} · ${office.name}`:gameSpot?`遊玩 · ${gameSpot.name}`:nearCourt?'打排球 · 潮音沙灘':nearJettyEnd?'釣魚 · 潮音海灣':parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:nearTelescope!==undefined?`觀看 · ${nearTelescope===2?'海上':'港口'}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
  // The talk count is saved with the region, so NEW GAME replaces it only when the new run first saves.
  function persist(){saveWarning=!writeRegionSave(storage,{progress,position:safePosition});writeParlorTalks(storage,parlorTalks);lastSavedAt=Date.now();}
  function inform(text:string){notice=text;if(noticeTimer)clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice='',5000);}
@@ -101,7 +120,7 @@
  });
  function worldReady(){if(!live)return;loading=false;if(document.hidden&&!dialogue)modal='paused';if(!readySent){readySent=true;onReady();}}
  function stageReady(){if(live)loading=false;}
- function fail(cause:unknown){if(!live)return;stopClock();round=null;telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;console.error('First region loading failed:',cause);loading=false;error='地圖、角色或音樂未能載入。你的進度已保留，可以重試或返回王城。';if(!readySent){readySent=true;onReady();}}
+ function fail(cause:unknown){if(!live)return;stopClock();round=null;stopParcelClock();parcel=null;telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;closeTownGame();console.error('First region loading failed:',cause);loading=false;error='地圖、角色或音樂未能載入。你的進度已保留，可以重試或返回王城。';if(!readySent){readySent=true;onReady();}}
  function updatePosition(next:RegionPoint,label:string){
   if(mode!=='world'||error)return;position=next;locationLabel=label;
   // Indoors the door stays the safe position, so a save never resumes inside the room.
@@ -117,10 +136,11 @@
  /** The introduction ends with an invitation, so it leads straight to the parlor menu. */
  function finishTalk(){const introduced=parlorTalks===0;parlorTalks++;writeParlorTalks(storage,parlorTalks);dialogue=undefined;dialogueId=null;if(introduced)modal='parlor';}
  function interact(){
-  if(paused)return;
+  if(paused||townGame)return; // a town game reads its own buttons
   if(telescope!==null){telescope=null;return;}
   if(round&&letterHere!==undefined){deliver(letterHere);return;}
-  if(nearCounter){modal='post';return;}
+  if(office){openCounter(office);return;}
+  if(gameSpot){townHud=null;townResult=null;townGame=gameSpot;world?.playCue('ui.confirm');return;}
   // Anything that takes the player away from the streets ends the round.
   if(round&&(nearCourt||nearJettyEnd||parlorSpot||nearDoor||(nearby&&isStageId(nearby.id))))returnLetters();
   if(nearCourt){volleyState=null;volleyball=true;return;}
@@ -140,13 +160,26 @@
   const {log,first,record}=logCatch(fishLog,view.fish);fishLog=log;writeFishingLog(storage,log);
   fishNews=first?'第一次釣到！登錄圖鑑':record?'最大紀錄更新！':'';
  }
+ /** A town's houses and streets as a letter round sees them, with its own addresses. */
+ function townLetters(id:Office['id']):LetterTown|null{
+  const town=TOWNS.find(t=>t.id===id);
+  return town?{homes:townHomes(town),grid:townWalkGrid(town),addressName:home=>`${town.name} ${home+1} 號`}:null;
+ }
+ /** Calling at a counter joins its office to the network, then opens its menu, or takes the parcel meant for it. */
+ function openCounter(at:Office){
+  if(parcel?.to===at.id){handOver();return;}
+  const {log,joined}=joinNetwork(mailLog,at.id);
+  if(joined){mailLog=log;writeMailLog(storage,log);inform(`${at.name}加入郵政網 · ${log.network.length}/${OFFICES.length} 間郵局`);}
+  counter=at;offerSeed=Date.now();modal='post';
+ }
  function startRound(){
   modal=null;
-  const town=world?.letterTown();
-  const planned=town?planLetterRound(town,POST_OFFICE,lettersForRound(letterLog.rounds),seededRandom(Date.now()),[POST_OFFICE,PARLOR_ENTRANCE]):null;
+  const at=counter,town=at.id==='white-city'?world?.letterTown():townLetters(at.id);
+  const avoid=at.id==='white-city'?[POST_OFFICE,PARLOR_ENTRANCE]:[at.counter];
+  const planned=town?planLetterRound(town,at.counter,lettersForRound(letterLog.rounds),seededRandom(Date.now()),avoid):null;
   if(!planned){inform('今天沒有要送的信。');return;}
   // The clock waits on the route sheet: the round is planned there, then run.
-  round=planned;roundClock=0;roundStarted=false;
+  round=planned;roundOffice=at;roundClock=0;roundStarted=false;
   world?.playCue('ui.confirm');modal='post-plan';
  }
  function depart(){
@@ -172,6 +205,29 @@
   round=null;world?.playCue('stage.goal');modal='post-result';
  }
  function closeLetterResult(){letterResult=null;resume();}
+ function stopParcelClock(){if(parcelTicker)clearInterval(parcelTicker);parcelTicker=undefined;}
+ function takeParcel(next:Parcel){
+  modal=null;parcel=next;parcelClock=0;parcelStartedAt=world?.playTime()??0;
+  parcelTicker=setInterval(()=>{parcelClock=(world?.playTime()??parcelStartedAt)-parcelStartedAt;},100);
+  world?.playCue('ui.confirm');inform(`領取包裹 · 寄往${officeById(next.to).name} · 計時開始`);
+ }
+ function returnParcel(){if(!parcel)return;stopParcelClock();parcel=null;if(modal==='post')modal=null;world?.playCue('ui.back');inform('包裹已退回郵局');}
+ function handOver(){
+  if(!parcel)return;
+  stopParcelClock();
+  const result=deliverParcel(parcel,Math.round(((world?.playTime()??parcelStartedAt)-parcelStartedAt)*10)/10),{log,record}=logParcel(mailLog,result);
+  mailLog=log;writeMailLog(storage,log);parcelResult={result,record};parcel=null;
+  world?.playCue('stage.goal');modal='parcel-result';
+ }
+ /** A town game has ended: its score goes in the book. */
+ function finishTownGame(result:MinigameResult){
+  if(!townGame)return;
+  const {log,record}=logMinigame(minigameLog,townGame.id,result.score);minigameLog=log;writeMinigameLog(storage,log);
+  townResult={result,record};
+ }
+ function restartTownGame(){townResult=null;world?.restartTownGame();}
+ function closeTownGame(){townGame=null;townHud=null;townResult=null;}
+ const PARCEL_WORDS={S:'比馬車還快！',A:'跑得真快',B:'平安送達',C:'下次走大路試試'} as const;
  /** A door is a short fade and a teleport within the same world: no scene load. */
  function passDoor(point:RegionPoint,facing:{x:number;z:number}){
   const ms=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:DOOR_FADE_MS;
@@ -181,22 +237,23 @@
  }
  function enterParlor(){safePosition={...PARLOR_RETURN};persist();passDoor(PARLOR_ARRIVAL,PARLOR_ARRIVAL_FACING);}
  function leaveParlor(){safePosition={...PARLOR_RETURN};persist();passDoor(PARLOR_RETURN,PARLOR_RETURN_FACING);}
- function startExpedition(){if(pendingExpedition==='course')safePosition={...COURSE_RETURN};persist();spawn={...safePosition};modal=null;loading=true;epoch++;mode=pendingExpedition;}
+ function startExpedition(){returnParcel();if(pendingExpedition==='course')safePosition={...COURSE_RETURN};persist();spawn={...safePosition};modal=null;loading=true;epoch++;mode=pendingExpedition;}
  function stageComplete(id:StageId){if(mode!==id)return;if(id==='course'||id==='palace')progress=completeRegionExpedition(progress,id);persist();}
  function returnToWorld(){if(mode==='course'){position={...COURSE_RETURN};safePosition={...COURSE_RETURN};spawn={...COURSE_RETURN};persist();}loading=true;error='';modal=null;epoch++;mode='world';}
  function retry(){error='';loading=true;epoch++;}
  function resume(){if(!document.hidden){modal=null;}}
  // A round survives a pause (the tab hidden, say): its clock reads play time, which stops with the world.
- function pause(){if(mode==='world'&&!loading&&!dialogue&&!modal){telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;modal='paused';}}
+ function pause(){if(mode==='world'&&!loading&&!dialogue&&!modal){telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;closeTownGame();modal='paused';}}
  function closeMap(){modal=mapFromIntroduction?'expedition':null;mapFromIntroduction=false;}
  function openMap(){mapFromIntroduction=false;modal='map';}
  // During a round the map key brings up the route sheet; the full map stays in the pause menu.
  function openSheet(){if(round)modal='post-plan';else openMap();}
  function track(id:RegionPlaceId){tracked=id;closeMap();inform(`追蹤 ${REGION_MAP_PLACES.find(p=>p.id===id)!.name}`);}
  function leave(){persist();onExit?.();}
- function reset(){returnLetters();world?.reset();position={...REGION_SPAWN};safePosition={...REGION_SPAWN};spawn={...REGION_SPAWN};persist();resume();inform('已返回王城南門');}
+ function reset(){returnLetters();returnParcel();world?.reset();position={...REGION_SPAWN};safePosition={...REGION_SPAWN};spawn={...REGION_SPAWN};persist();resume();inform('已返回王城南門');}
  function keydown(event:KeyboardEvent){
-  if(modal==='expedition'||modal==='parlor'||modal==='mahjong'||modal==='post'||modal==='post-plan'||modal==='post-result')return;
+  if(modal==='expedition'||modal==='parlor'||modal==='mahjong'||modal==='post'||modal==='post-plan'||modal==='post-result'||modal==='parcel-result')return;
+  if(townGame&&!modal&&!loading&&!error){if(event.key==='Escape'){event.preventDefault();closeTownGame();}else if(event.key==='Enter'&&townResult&&!(event.target instanceof HTMLButtonElement)){event.preventDefault();restartTownGame();}return;}
   if(event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||mode!=='world'||loading||fading||dialogue||error)return;
   if(telescope!==null&&!modal){if(event.key==='Escape'||event.key.toLowerCase()==='e'){event.preventDefault();telescope=null;}return;}
   if(fishing&&!modal){if(event.key==='Escape'){event.preventDefault();fishing=false;}return;}
@@ -207,12 +264,12 @@
   else if(event.key.toLowerCase()==='e'&&!modal&&prompt){event.preventDefault();interact();}
  }
  onMount(()=>{const save=()=>persist();window.addEventListener('pagehide',save);return()=>window.removeEventListener('pagehide',save);});
- onDestroy(()=>{live=false;stopClock();if(noticeTimer)clearTimeout(noticeTimer);if(fadeTimer)clearTimeout(fadeTimer);});
+ onDestroy(()=>{live=false;stopClock();stopParcelClock();if(noticeTimer)clearTimeout(noticeTimer);if(fadeTimer)clearTimeout(fadeTimer);});
 </script>
 <svelte:window onkeydown={keydown}/>
 {#if !error}
  {#key epoch}
-  {#if mode==='world'}<RegionWorld bind:this={world} {paused} dash={!round} {telescope} {volleyball} onVolley={state=>volleyState=state} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
+  {#if mode==='world'}<RegionWorld bind:this={world} {paused} dash={!round&&!townGame} townGame={townGame?.id??null} onTownHud={hud=>townHud=hud} onTownResult={finishTownGame} {telescope} {volleyball} onVolley={state=>volleyState=state} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
   {:else if stageKind(mode)==='course'}<CourseSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel={mode==='course'?'返回白塔廣場':'返回白色王城'}/>
   {:else}<PalaceSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>{/if}
  {/key}
@@ -220,10 +277,11 @@
 <!-- Above stage HUDs (10), below the touch controls (12) so their buttons stay tappable. -->
 <UiViewport layer={11}>
 {#if mode==='world'&&!loading&&!error}
- <div inert={paused||telescope!==null||volleyball||fishing} hidden={modal==='paused'||volleyball||fishing}><RegionHud subdued={!!dialogue||telescope!==null} position={mapPosition} {heading} {playerHeading} {locationLabel} navigationId={tracked} guide={letterGuide} letters={pendingDoors} prompt={paused||telescope!==null||volleyball||fishing?'':prompt} {notice} {saveWarning} onInteract={interact} onMap={openSheet} onPause={pause}/></div>
+ <div inert={paused||telescope!==null||volleyball||fishing||!!townGame} hidden={modal==='paused'||volleyball||fishing||(!!townGame&&townGame.id!=='hot-spring-inn')}><RegionHud subdued={!!dialogue||telescope!==null} position={mapPosition} {heading} {playerHeading} {locationLabel} navigationId={tracked} guide={letterGuide} letters={pendingDoors} prompt={paused||telescope!==null||volleyball||fishing||townGame?'':prompt} {notice} {saveWarning} onInteract={interact} onMap={openSheet} onPause={pause}/></div>
 {/if}
 {#if telescope!==null&&!error}<TelescopeOverlay onClose={()=>telescope=null}/>{/if}
-{#if round&&!error&&modal!=='paused'}<LetterRoundOverlay left={lettersLeft(round)} total={round.addresses.length} seconds={roundClock} par={round.par}/>{/if}
+{#if round&&!error&&modal!=='paused'}<LetterRoundOverlay left={lettersLeft(round)} total={round.addresses.length} seconds={roundClock} par={round.par} officeName={roundOffice.name}/>{/if}
+{#if parcel&&!error&&modal!=='paused'}<ParcelOverlay to={officeById(parcel.to).name} goods={parcel.goods} seconds={parcelClock} par={parcel.par}/>{/if}
 {#if fishing&&!error&&modal!=='paused'}<FishingOverlay view={fishView} log={fishLog} news={fishNews} onClose={()=>fishing=false}/>{/if}
 {#if volleyball&&!error&&modal!=='paused'}<VolleyballOverlay state={volleyState} onRestart={()=>world?.restartVolleyball()} onClose={()=>volleyball=false}/>{/if}
 {#if dialogue&&dialogueId}
@@ -246,13 +304,23 @@
  ]}/>
 {/if}
 {#if modal==='post'&&!error}
- <InformationDialog title={POST_OFFICE_NAME} ariaLabel="白石郵政櫃台" body={postOffer} onClose={resume} actions={[
+ <InformationDialog title={counter.name} ariaLabel={`${counter.name}櫃台`} body={postOffer} onClose={resume} actions={parcel?[
+  {label:'退回包裹',english:'RETURN PARCEL',run:returnParcel},
+  {label:'繼續送',english:'BACK',run:resume,primary:true}
+ ]:[
   {label:'開始送信',english:'START ROUND',run:startRound,primary:true},
+  ...parcelOffers.map(p=>({label:`包裹 → ${officeById(p.to).town}`,english:`${p.metres} M · PAR ${formatLetterTime(p.par)}`,run:()=>takeParcel(p)})),
   {label:'先不要',english:'BACK',run:resume}
  ]}/>
 {/if}
-{#if modal==='post-plan'&&round&&!error}<LetterPlanSheet {round} office={POST_OFFICE} position={mapPosition} started={roundStarted} seconds={roundClock} onDepart={depart} onReturn={returnLetters} onClose={resume}/>{/if}
-{#if modal==='post-result'&&letterResult&&!error}<LetterResultCard result={letterResult.result} names={letterResult.names} record={letterResult.record} total={letterLog.pay} onClose={closeLetterResult}/>{/if}
+{#if modal==='post-plan'&&round&&!error}<LetterPlanSheet {round} office={roundOffice.counter} officeName={roundOffice.name} position={mapPosition} started={roundStarted} seconds={roundClock} onDepart={depart} onReturn={returnLetters} onClose={resume}/>{/if}
+{#if modal==='post-result'&&letterResult&&!error}<LetterResultCard result={letterResult.result} names={letterResult.names} record={letterResult.record} total={letterLog.pay} officeName={roundOffice.name} onClose={closeLetterResult}/>{/if}
+{#if modal==='parcel-result'&&parcelResult&&!error}
+ <InformationDialog title={`包裹送達 · 評價 ${parcelResult.result.grade}`} ariaLabel="包裹送達" body={`${PARCEL_WORDS[parcelResult.result.grade]}　${officeById(parcelResult.result.parcel.from).town} → ${officeById(parcelResult.result.parcel.to).town}，${parcelResult.result.parcel.metres} m。用時 ${formatLetterTime(parcelResult.result.seconds)}，標準 ${formatLetterTime(parcelResult.result.parcel.par)}。郵資 +${parcelResult.result.pay}（包裹累計 ${mailLog.pay}）。${parcelResult.record?'　這條路線的最佳紀錄！':''}`} onClose={()=>{parcelResult=null;resume();}} actions={[
+  {label:'好',english:'OK',run:()=>{parcelResult=null;resume();},primary:true}
+ ]}/>
+{/if}
+{#if townGame&&!error&&modal!=='paused'}<TownGameOverlay spot={townGame} hud={townHud} result={townResult} best={minigameLog.best[townGame.id]} onRestart={restartTownGame} onClose={closeTownGame}/>{/if}
 {#if modal==='mahjong'&&!error}<MahjongTable onClose={resume} playCue={cue=>world?.playCue(cue)}/>{/if}
 {#if error}
  <InformationDialog title="暫時無法抵達" body={error} actions={[

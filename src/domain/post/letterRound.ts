@@ -22,6 +22,8 @@ export interface Address {
 export interface LetterTown {
   readonly homes: readonly Home[];
   readonly grid: Pick<WalkGrid, 'nearest' | 'heightAt' | 'path'>;
+  /** The name on an envelope for a house; the White City's street and number by default. */
+  readonly addressName?: (home: number, x: number, y: number, z: number) => string;
 }
 /** An order to visit the addresses in (indices into the round's addresses), and its walking length in metres. */
 export interface Route { readonly order: readonly number[]; readonly length: number }
@@ -92,7 +94,7 @@ export function letterAddresses(town: LetterTown, avoid: readonly Pick<RegionPoi
     if (avoid.some(p => Math.hypot(p.x - home.x, p.z - home.z) < AVOID_RADIUS)) return [];
     const cell = town.grid.nearest(home.x, home.z, DOOR_REACH), y = cell && town.grid.heightAt(cell[0], cell[1]);
     if (!cell || y === null) return [];
-    return [{ home: i, name: addressName(i, home.x, y, home.z), x: home.x, y, z: home.z, cell }];
+    return [{ home: i, name: (town.addressName ?? addressName)(i, home.x, y, home.z), x: home.x, y, z: home.z, cell }];
   });
 }
 

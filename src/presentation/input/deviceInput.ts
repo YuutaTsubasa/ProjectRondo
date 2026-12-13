@@ -100,3 +100,6 @@ export function createDeviceHub(){
 }
 export const deviceInput=createDeviceHub();
 export const inputStatus=deviceInput.status;
+/** The touch buttons' names while a town game takes the volley mapping: [act, alt]; null for volleyball's own. */
+export const gameButtons=writable<readonly [string,string]|null>(null);
+export function setGameButtons(labels:readonly [string,string]|null){gameButtons.set(labels);}

@@ -2,13 +2,13 @@
  import {inputStatus} from '../input/deviceInput';
  import {inputHint} from '../input/hints';
  import {formatLetterTime} from './letterTime';
- let {left,total,seconds,par}:{left:number;total:number;seconds:number;par:number}=$props();
+ let {left,total,seconds,par,officeName='白石郵政'}:{left:number;total:number;seconds:number;par:number;officeName?:string}=$props();
  const leave=$derived($inputStatus.device==='gamepad'?($inputStatus.family==='playstation'?'OPTIONS':'START'):$inputStatus.device==='touch'?'暫停':'Esc');
  const sheet=$derived($inputStatus.device==='touch'?'地圖鍵':inputHint('M',$inputStatus));
  const over=$derived(seconds>par);
 </script>
 <section class="letters" aria-label="送信進度">
- <header><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M2 3h28v18H2zM2 3l14 10L30 3"/></svg>送信中 · 白石郵政</header>
+ <header><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M2 3h28v18H2zM2 3l14 10L30 3"/></svg>送信中 · {officeName}</header>
  <p class="left" aria-label={`剩餘信件 ${left} 封，共 ${total} 封`}><b>{left}</b><small>/ {total} 封</small></p>
  <p class="clock" class:over aria-label={`經過時間 ${formatLetterTime(seconds)}，標準時間 ${formatLetterTime(par)}`}><span>{formatLetterTime(seconds)}</span><small>標準 {formatLetterTime(par)}</small></p>
  <p class="help">{sheet} 路線單　{leave} 退回信件</p>
