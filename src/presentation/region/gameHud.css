@@ -61,6 +61,17 @@
 .gh-help:before{content:'';position:absolute;left:8px;top:8px;bottom:8px;width:3px;background:var(--rail-dash)}
 .gh-help.touch{left:max(16px,env(safe-area-inset-left));top:max(96px,env(safe-area-inset-top));bottom:auto;transform:none;transform-origin:left top;max-width:calc(60vw / var(--gh-scale,1));font-size:12px;line-height:1.5;text-align:left}
 
+/* A timed errand's tracker under the HUD's buttons (the letter round, a parcel): the name tag across the top,
+   then a big number or a line, the clock against par, and a hint under a hairline. */
+.gh-tracker{position:absolute;right:max(65px,5.3cqw);top:calc(27px + 110px * var(--gh-scale,1));width:224px;transform-origin:right top;display:flex;flex-direction:column}
+.gh-tracker>.gh-tag span{font-size:16px;letter-spacing:.1em;white-space:nowrap}
+.gh-tracker-body{padding:10px 16px}
+.gh-tracker-body>p{margin:0}
+.gh-clock{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding-top:4px}
+.gh-clock>span:first-child{font:700 22px/1.2 var(--font-headline);font-variant-numeric:tabular-nums;letter-spacing:.04em;color:#122552}
+.gh-clock.over>span:first-child{color:#e0446a}
+.gh-tracker-body>.gh-tracker-hint{margin-top:8px;padding-top:7px;border-top:1px solid #99baff66;letter-spacing:.08em}
+
 @keyframes gh-pop{from{transform:scale(1.25);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes gh-card{from{opacity:0;translate:0 12px}to{opacity:1;translate:0 0}}
 @media(prefers-reduced-motion:reduce){.gh-call,.gh-card{animation:none}.gh-action{transition:none}}
