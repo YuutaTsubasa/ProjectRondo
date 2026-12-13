@@ -1398,6 +1398,16 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
   - 沙漠機車: a 3-lap ring road round the oasis, about 123 m out (outside the palms), with three rival riders, cacti, rocks, boost strips and ramps. `continentTerrain` keeps its scatter off the course.
 - Tests play each game with bots (`tests/domain/minigames/`). Best scores are kept in `rondo.minigames.v1`.
 - A `DynamicTexture` must be `update()`d once when made: the region's load waits on every texture, and an unpainted one timed it out.
+- **The look of the games' UI** (`presentation/region/gameHud.css`, 2026-12-13):
+  - The town games, beach volleyball and fishing share one stylesheet. It uses the menu's Light kit:
+    - pale glass plates with corner brackets;
+    - ink text, and blue only as a fill (the slanted name tag, the primary button, the grade diamond);
+    - white serif calls with a blue glow on a faint band;
+    - a dashed-rail help strip.
+  - It replaces the old bright-blue boards with yellow frames. The user said those did not match the game.
+  - Overlays scale by 1.4 like the region HUD (1.65 at 2500 px and wider).
+  - The inn's 3D signs follow the same look: a pale plate with the state's colour on the edge.
+  - The post round (`Letter*`, `ParcelOverlay`) still uses the old blue-and-gold look.
 - Props: Tripo models in `public/continent` (bike, snowman, snow wall, stove, cactus, rocks, plus the snow pine). Each game builds plain stand-ins and `dressWithProp` swaps them in once the model loads; collision stays on the plain solids. The bike's wheels do not turn; rivals' bikes are tinted copies.
 - Sounds: 19 ElevenLabs effects in `public/audio/sfx/games`, as `game.*` cues; the prompts are in the commit that added them. `tools/audio/elevenlabs-sfx.mjs` holds the prompts and makes them: it posts each one to `/v1/sound-generation` with `ELEVENLABS_API_KEY` from the main checkout's `.env.local`, then trims, makes mono, peak-normalises to −3 dBFS and encodes Ogg q4 with ffmpeg.
 

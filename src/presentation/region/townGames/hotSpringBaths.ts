@@ -33,7 +33,7 @@ const town = TOWNS.find(t => t.id === 'hot-spring')!;
 export const INN_YARD = { x: town.x, z: town.z - 20 } as const;
 const COOL = new Color3(.3, .62, .72), HOT = new Color3(.96, .56, .32);
 /** Sign backgrounds: suits its guest, does not, and nobody to suit. */
-const SIGN = { good: '#2f9e57', bad: '#c9423a', none: '#3a4150', wait: '#b07a2a' } as const;
+const SIGN = { good: '#2f9e57', bad: '#c9423a', none: '#6e85b5', wait: '#b07a2a' } as const;
 
 /** A billboard sign drawn on a canvas, redrawn only when what it says changes. */
 function createSign(host: TownGameHost, name: string, width: number, height: number, pixels: [number, number]) {
@@ -56,11 +56,22 @@ function createSign(host: TownGameHost, name: string, width: number, height: num
     },
   };
 }
-const panel = (ctx: CanvasRenderingContext2D, w: number, h: number, fill: string) => {
-  const r = h * .22;
-  ctx.fillStyle = fill; ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.roundRect(4, 4, w - 8, h - 8, r); ctx.fill(); ctx.stroke();
+/**
+ * The menu's Light kit on a sign: a pale plate with two chamfered corners, ringed and edged on the left in the
+ * state's colour, so the signs read as the same UI as the board over the screen. Text goes on in INK, shifted
+ * right by the edge (TEXT_X).
+ */
+const EDGE = .08, INK = '#122552';
+const panel = (ctx: CanvasRenderingContext2D, w: number, h: number, accent: string) => {
+  const c = h * .2, x0 = 5, y0 = 5, x1 = w - 5, y1 = h - 5, edge = w * EDGE;
+  const plate = () => { ctx.beginPath(); ctx.moveTo(x0 + c, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y1 - c); ctx.lineTo(x1 - c, y1); ctx.lineTo(x0, y1); ctx.lineTo(x0, y0 + c); ctx.closePath(); };
+  plate(); ctx.fillStyle = 'rgba(244,248,255,.95)'; ctx.fill();
+  ctx.save(); plate(); ctx.clip();
+  ctx.fillStyle = accent; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + edge + c * .6, y0); ctx.lineTo(x0 + edge, y1); ctx.lineTo(x0, y1); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  plate(); ctx.strokeStyle = accent; ctx.lineWidth = 5; ctx.stroke();
 };
+const TEXT_X = (w: number) => w * (.5 + EDGE / 2);
 const FONT = '"Noto Sans TC", "Microsoft JhengHei", sans-serif';
 
 export function createHotSpringInn(host: TownGameHost): TownGame {
@@ -208,8 +219,8 @@ export function createHotSpringInn(host: TownGameHost): TownGame {
       const guest = bath.guest !== null ? game.guests.find(g => g.id === bath.guest) : lead ?? undefined;
       const state = !guest ? 'none' : suits(bath.temp, guest.want) ? 'good' : 'bad';
       bathSigns[i].draw(`${bath.temp.toFixed(1)}|${state}`, (ctx, w, h) => {
-        panel(ctx, w, h, SIGN[state]); ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = `bold 64px ${FONT}`; ctx.fillText(`${bath.temp.toFixed(1)}°C`, w / 2, h / 2 + 4);
+        panel(ctx, w, h, SIGN[state]); ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `bold 60px ${FONT}`; ctx.fillText(`${bath.temp.toFixed(1)}°C`, TEXT_X(w), h / 2 + 4);
       });
       const strength = Math.min(1, Math.max(.12, (bath.temp - 33) / 12)), p = baths[i].p;
       for (const s of steam[i]) {
@@ -246,12 +257,13 @@ export function createHotSpringInn(host: TownGameHost): TownGame {
       const wish = WANTS[g.want].name, mood = soaking || g.phase === 'entering' ? (suits(game.baths[g.bath!].temp, g.want) ? 'good' : 'bad') : g.phase === 'queue' ? 'wait' : g.phase === 'following' ? 'none' : g.huff ? 'bad' : 'good';
       const bar = g.phase === 'queue' ? 1 - g.waited / INN.patience : soaking ? g.soaked / INN.soak : -1, quantised = Math.round(bar * 20);
       view.sign.draw(`${wish}|${mood}|${quantised}|${g.phase}`, (ctx, w, h) => {
-        panel(ctx, w, h, SIGN[mood]); ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        panel(ctx, w, h, SIGN[mood]); ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         const text = g.phase === 'leaving' ? (g.huff ? '哼！' : '舒服～') : wish;
-        ctx.font = `bold ${text.length > 1 ? 50 : 60}px ${FONT}`; ctx.fillText(text, w / 2, bar >= 0 ? h / 2 - 8 : h / 2 + 2);
+        ctx.font = `bold ${text.length > 1 ? 50 : 60}px ${FONT}`; ctx.fillText(text, TEXT_X(w), bar >= 0 ? h / 2 - 8 : h / 2 + 2);
         if (bar >= 0) {
-          ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fillRect(22, h - 30, w - 44, 12);
-          ctx.fillStyle = g.phase === 'queue' && g.waited >= INN.patience - INN.warnAt ? '#ffdf6a' : '#ffffff'; ctx.fillRect(22, h - 30, (w - 44) * Math.max(0, Math.min(1, quantised / 20)), 12);
+          const left = w * EDGE + 18, span = w - left - 20;
+          ctx.fillStyle = '#d5e2f7'; ctx.fillRect(left, h - 30, span, 12);
+          ctx.fillStyle = g.phase === 'queue' && g.waited >= INN.patience - INN.warnAt ? '#e0446a' : '#326bff'; ctx.fillRect(left, h - 30, span * Math.max(0, Math.min(1, quantised / 20)), 12);
         }
       });
     }
