@@ -51,13 +51,16 @@ export interface FolkFigure {
   bend(bone: Bone, angle: number): void;
   /** A stride, `phase` in radians. */
   walk(phase: number, reach?: number): void;
-  sit(): void;
+  /** Sits, `amount` of the way down from standing straight: 1 is seated on a seat 0.56 high. */
+  sit(amount?: number): void;
   /**
    * After a stand or walk pose: moves each foot onto `ground`, the pose having stood it on `floor`.
    * A `weight` of 0 asks no ground and only puts back the pose an earlier plant changed.
    */
   plant(ground: FootGround, floor: number, weight?: number): void;
   show(on: boolean): void;
+  /** How much of the figure is seen, 0 to 1, as it passes through a doorway. */
+  fade(seen: number): void;
 }
 
 /** One posable copy of a model, hidden until shown. */
@@ -85,7 +88,8 @@ export function createFolkFigure(scene: Scene, model: FolkModel, name: string): 
   const meshes = root.getChildMeshes().filter(m => m.getTotalVertices() > 0);
   for (const mesh of meshes) mesh.isPickable = false;
   root.setEnabled(false);
-  let idling = false;
+  let idling = false, shown = 1;
+  const solid = meshes.map(mesh => mesh.material as PBRMaterial), see: PBRMaterial[] = [];
   const facing = new Vector3(1, 0, 0);
   const planter = createLegPlanter(root, (['L', 'R'] as const).map((side, i) => ({ hip: nodes[`${side}_Thigh`], knee: nodes[`${side}_Calf`], ankle: ankles[i] })), { maxDrop: .3, maxStep: .5 });
   const turn = new Quaternion();
@@ -107,13 +111,33 @@ export function createFolkFigure(scene: Scene, model: FolkModel, name: string): 
       const lowest = Math.min(...ankles.map(a => { refresh(a); return a.getAbsolutePosition().y; }));
       root.position.y += root.position.y + restAnkle * root.scaling.y - lowest;
     },
-    sit() {
-      for (const side of ['L', 'R'] as const) { figure.bend(`${side}_Thigh`, -1.45); figure.bend(`${side}_Calf`, 1.5); figure.bend(`${side}_Upperarm`, .25); figure.bend(`${side}_Forearm`, .5); }
-      figure.bend('Spine01', 0);
-      root.position.y += .56 - .58 * root.scaling.y;
+    sit(amount = 1) {
+      // Partway down, the hips go back over the seat while the knees bend, and the body leans forward to balance.
+      const k = amount;
+      for (const side of ['L', 'R'] as const) { figure.bend(`${side}_Thigh`, -1.45 * k); figure.bend(`${side}_Calf`, 1.5 * k); figure.bend(`${side}_Upperarm`, .25 * k); figure.bend(`${side}_Forearm`, .5 * k); }
+      figure.bend('Spine01', -.35 * Math.sin(k * Math.PI));
+      root.position.y += (.56 - .58 * root.scaling.y) * k;
     },
     plant(ground, floor, weight = 1) { planter.plant(floor, ground, facing, weight); },
-    show(on) { root.setEnabled(on); if (!on && idling) { idling = false; idle.stop(); } },
+    show(on) {
+      root.setEnabled(on); if (!on && idling) { idling = false; idle.stop(); }
+      // Each mesh's material made see-through, with a depth pre-pass so the far arm does not show through the body.
+      // One made when a fade begins is not ready until the fade is over, and the figure is not drawn meanwhile;
+      // one compiled for the hidden figure is never drawn. So each figure makes its own once it is first out.
+      if (on && !see.length) meshes.forEach((mesh, i) => {
+        const twin = see[i] = solid[i].clone(`${solid[i].name}-${name}-fade`);
+        twin.transparencyMode = PBRMaterial.MATERIAL_ALPHABLEND; twin.needDepthPrePass = true;
+        twin.forceCompilation(mesh);
+      });
+    },
+    fade(seen) {
+      if (seen === shown) return;
+      // The models' materials are opaque, and an opaque one darkens as it fades rather than going clear; while
+      // fading, each mesh wears its see-through twin.
+      if (seen < 1 !== shown < 1) meshes.forEach((mesh, i) => { mesh.material = seen < 1 ? see[i] ?? solid[i] : solid[i]; });
+      shown = seen;
+      for (const mesh of meshes) mesh.visibility = seen;
+    },
   };
   return figure;
 }
