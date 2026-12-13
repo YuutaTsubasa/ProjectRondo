@@ -174,6 +174,11 @@ the host of 白宮天廊, the stage.
     - Cloth: a texture painted on a canvas (royal blue, gold border, the crown star from the menu emblem, a swallowtail hem with tassels), hung from an iron rod with gold finials.
     - Motion: the cloth billows away from the wall on the CPU.
     - Placement: outside the gate they hang between the cypresses.
+  - The market stalls are Tripo models too: `market-stall-blue` (fruit) and `market-stall-gold` (bread and flowers).
+  - The pennants over South Street are made in code (`cityBunting.ts`):
+    - Three cloth designs in turn on one canvas atlas: blue with a gold border and the crown star, cream with a blue border and a gold diamond, gold with a blue border and a cream star.
+    - Each pennant is sewn over a twisted hemp cord, which sags between brass rings on iron brackets.
+    - Each pennant swings about the cord on the CPU, in a breeze that runs along the string.
 - The parlor marker moved 1.8 m so its sign hangs over a modelled door.
 - `nearCasters` limits shadow casting to scenery near the player.
 - Stages: `speedEffects` (wind, dust, sparks, hit-stop, camera shake, pad rumble; no shake under reduced motion) and

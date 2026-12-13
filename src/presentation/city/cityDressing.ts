@@ -15,6 +15,7 @@ import { loadTownModel, loadUnitModel, type TownModel } from './townModels';
 import { BOLLARDS, CAFES, CARGO, FOUNTAIN, OVERLOOK_BENCHES, OVERLOOK_CYPRESSES, OVERLOOK_LAMPS, OVERLOOK_TREES, STREET_LAMPS, STREET_TREES, hillTrees } from './cityPlaces';
 import { createOverlook } from './cityOverlook';
 import { createWallBanners } from './cityBanners';
+import { createBunting } from './cityBunting';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
 import type { Obstacle } from '../../domain/city/cityWalks';
 import type { Home, Spot } from '../../domain/city/townsfolk';
@@ -60,7 +61,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   const all = await Promise.all((['house', 'shop', 'tower', 'gate', 'harbour-house', 'townhouse', 'villa', 'palace-wing'] as const).map(kind => loadTownModel(scene, kind)));
   const [house, shop, tower, gate, harbour, townhouse, villa, wing] = all;
   // The streets' Tripo props, packed with the continent's (public/continent/README.md).
-  const [lamp, planterModel] = await Promise.all((['street-lamp', 'stone-planter'] as const).map(kind => loadUnitModel(scene, `/continent/${kind}.glb`, kind)));
+  const [lamp, planterModel, stallBlue, stallGold] = await Promise.all((['street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold'] as const).map(kind => loadUnitModel(scene, `/continent/${kind}.glb`, kind)));
   const models: AbstractMesh[] = [], cores = createFinish(), homes: Home[] = [];
   CITY_LOTS.forEach((lot, i) => {
     const before = models.length;
@@ -135,20 +136,9 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
       prism(out, outline, y + h, y + h + tall, color, color);
     } };
   };
+  // A stall is a Tripo model 2.9 m tall: blue awnings sell fruit, gold ones bread and flowers. Its counter faces `yaw`.
   for (const [x, z, yaw, awning] of STALLS) {
-    const { at, block } = frame(x, ground(x, z), z, yaw);
-    block(0, 0, 0, 2.8, .85, 1.1, C.plank); block(0, .85, 0, 3, .08, 1.3, C.wood);
-    for (const u of [-1.4, 1.4]) { block(u, 0, .6, .09, 2.2, .09, C.wood); block(u, 0, -.6, .09, 2.7, .09, C.wood); }
-    for (let i = 0; i < 8; i++) {
-      const a = -1.6 + i * .4, color = i % 2 ? C.white : awning;
-      quad(out, at(a, 2.75, -.75), at(a + .4, 2.75, -.75), at(a + .4, 2.2, .95), at(a, 2.2, .95), [0, 1, 0], color);
-      quad(out, at(a, 2.2, .95), at(a + .4, 2.2, .95), at(a + .4, 1.95, .97), at(a, 1.95, .97), [Math.sin(yaw), 0, Math.cos(yaw)], color);
-    }
-    [C.citrus, C.apple, C.leaf].forEach((fruit, i) => {
-      const u = -.95 + i * .95;
-      block(u, .93, 0, .8, .14, .95, C.plank);
-      for (let k = 0; k < 12; k++) { const p = at(u - .24 + k % 3 * .24, 0, -.33 + Math.floor(k / 3) * .22); walls(out, circle(p[0], p[2], .05, 6), p[1] + 1.25, circle(p[0], p[2], .12, 6), p[1] + 1.1, fruit); }
-    });
+    props.push((awning === C.blue ? stallBlue : stallGold).place(x, ground(x, z), z, 2.9, yaw));
     body(x, z, 2.9, 1.9, 1.3, yaw);
   }
   for (const [x, z, yaw] of BENCHES) {
@@ -182,15 +172,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     for (let s = .6; s < length; s += (length - 1.2) / 5) for (const side of [-1, 1]) { const x = low[0] + dx * s - dz * side * half, z = low[1] + dz * s + dx * side * half; post(x, z, .2, -8, low[2] + .75, C.wood, 8); post(x, z, .23, low[2] + .62, low[2] + .8, C.iron, 8); }
   }
   createFountain(scene, post, body, ground(...FOUNTAIN));
-  for (const [[ax, az], [bx, bz], y] of BUNTING) {
-    const count = 26, p = (t: number): P3 => [ax + (bx - ax) * t, y - Math.sin(t * Math.PI) * 1.1, az + (bz - az) * t];
-    for (let i = 0; i < count; i++) {
-      const a = p((i + .12) / count), b = p((i + .88) / count), tip = p((i + .5) / count), color = [C.blue, C.white, C.gold][i % 3];
-      face(out, a, b, [tip[0], tip[1] - .55, tip[2] + Math.sin(i * 2.4) * .1], [0, 0, -1], color);
-      const from = p(i / count), to = p((i + 1) / count);
-      quad(out, from, to, [to[0], to[1] + .03, to[2]], [from[0], from[1] + .03, from[2]], [0, 0, -1], C.iron);
-    }
-  }
+  const bunting = createBunting(scene, out, BUNTING.map(([from, to, y]) => ({ from, to, y, sag: .9 })), C.iron, C.gold);
   // Long banners on the city wall, either side of the gate. Outside they hang between the cypresses (x ±12, ±18, ±26).
   const banners = createWallBanners(scene, out, [
     ...[15, 22, -15, -22].map(x => ({ x, z: -44.06, top: 5.45, facing: -1 }) as const),
@@ -198,7 +180,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   ], C.iron, C.gold);
   const meshes = [...createOverlook(scene), ...createFinishMeshes(scene, 'city-props', finish, 100), ...createFinishMeshes(scene, 'city-cores', cores, 100)];
   createBoats(scene, BOATS, SEA_Y); createGulls(scene, GULLS);
-  return { homes, casters: [...models, ...props, ...meshes, ...foliage, ...woods], receivers: [...[...all, lamp, planterModel].flatMap(model => model.drawn), ...meshes, crown, trunk, banners] };
+  return { homes, casters: [...models, ...props, ...meshes, ...foliage, ...woods, bunting], receivers: [...[...all, lamp, planterModel, stallBlue, stallGold].flatMap(model => model.drawn), ...meshes, crown, trunk, banners, bunting] };
 }
 
 /** The fountain of the upper square. Its falling water is a ring of uneven threads, turned slowly. */
