@@ -220,6 +220,26 @@
       "sha256": "8445fa3410b8c6f349d7847d856826528cf1a10c0bf1bb0194d258465df340c9",
       "triangles": 16000,
       "textureMaxSize": 1024
+    },
+    {
+      "kind": "post-box",
+      "file": "post-box.glb",
+      "creation": "O6KBkRKynm",
+      "sourceFile": "post-box.glb",
+      "sourceSha256": "1a22dee6fb014bc2cf9c04e09555e0a12e7239a57bc5dce4aca7f24f11d40a1d",
+      "sha256": "112dc710757b251ac10b050581dfc973dd694eafa6aec48ee3f391101d33a3e6",
+      "triangles": 8000,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "post-counter",
+      "file": "post-counter.glb",
+      "creation": "eIZL2vYdqL",
+      "sourceFile": "post-counter.glb",
+      "sourceSha256": "66506bba3f79b37865c687b1278375f2971f0df73018393fb81d0b64121304e3",
+      "sha256": "70ba62dca707747ccc46784880be408dee6c97f7244c113ad6ef30d7d627e5b4",
+      "triangles": 11999,
+      "textureMaxSize": 1024
     }
   ]
 }

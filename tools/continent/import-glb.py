@@ -17,12 +17,14 @@ KINDS = ('mushroom-house', 'great-tree', 'timber-house', 'bathhouse', 'snow-hous
          # The town games' props (2026-12-13, a second folder: `2026-12-13_rondo-town-game-models`).
          'dirt-bike', 'snowman', 'snow-wall', 'inn-stove', 'cactus', 'desert-rocks',
          # The White City's street props (2026-12-13, `2026-12-13_rondo-city-props`).
-         'street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold')
+         'street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold',
+         # The post office's front (2026-12-14, `2026-12-14_rondo-post-props`).
+         'post-box', 'post-counter')
 # Extra turn (degrees about the vertical) for models whose front did not come towards Blender's +X.
 TURN = {'bathhouse': 90, 'dirt-bike': -90}
 TEXTURE = 1024
 # Triangle budgets for kinds that came much denser than they are drawn: the city stands dozens of each.
-LIMIT = {'street-lamp': 9000, 'stone-planter': 6000, 'market-stall-blue': 16000, 'market-stall-gold': 16000}
+LIMIT = {'street-lamp': 9000, 'stone-planter': 6000, 'market-stall-blue': 16000, 'market-stall-gold': 16000, 'post-box': 8000, 'post-counter': 12000}
 
 # Only the kinds in the given folder; the receipt keeps the others' entries.
 for kind in [k for k in KINDS if k in creations]:

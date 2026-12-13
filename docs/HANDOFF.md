@@ -17,6 +17,11 @@ falls already recover to the last foothold).
 `POST_OFFICE` (1.31, 6, 22.33) in `domain/post/postOffice.ts`, facing `POST_FRONT` (east). `presentation/town/
 postFrontage.ts` hangs the signboard, a red pillar box and a counter desk on that shop; the sign font subset now
 includes 郵政. It is a map place (`'post'` in `regionLayout.ts`, trackable; minimap, atlas and map list know it).
+Since 2026-12-14 both shop fronts share `presentation/town/shopFront.ts`: each signboard hangs on brass chains from
+two wrought-iron arms (wall plate, scroll brace, finial), and the parlor's red paper lanterns (lathe body, twelve ribs,
+gold bands, black-and-gold rims, tassel) hang from small iron arms. The parlor's house front stands .28 m out of its
+frontage line, so its ironwork is moved out by .25 m. The pillar box and the counter are Tripo models (`post-box`,
+`post-counter` in `public/continent`).
 
 **Round.** `送信 · 白石郵政` at the counter offers a round (`domain/post/letterRound.ts`, pure, seeded): 3 letters
 for the first round, one more per round up to 5, to spread reachable doors of the 179 homes on the walk grid
