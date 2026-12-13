@@ -22,8 +22,8 @@ import { STILL, createGameControls, flat, type TownGame, type TownGameHost, type
 
 const FRAME = 1 / 60;
 const SOUNDS: Record<BikeEvent, SoundCue> = {
-  count: 'ui.move', go: 'ui.confirm', boost: 'stage.coin', ramp: 'jump.takeoff', land: 'jump.land', crash: 'stage.hit',
-  lap: 'stage.checkpoint', 'final-lap': 'stage.checkpoint', finish: 'stage.goal',
+  count: 'game.bike.count', go: 'game.bike.go', boost: 'game.bike.boost', ramp: 'game.bike.ramp', land: 'game.bike.land', crash: 'game.bike.crash',
+  lap: 'game.bike.lap', 'final-lap': 'game.bike.lap', finish: 'stage.goal',
 };
 /** Draped things sit this far over the ground samples, so the terrain's own triangles never cover them. */
 const LIFT = { road: .1, paint: .13, glow: .15 } as const;

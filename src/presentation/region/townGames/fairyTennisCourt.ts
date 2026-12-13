@@ -17,7 +17,7 @@ import type { SoundCue } from '../../../domain/audio/soundCue';
 import { STILL, createGameControls, flat, type TownGame, type TownGameHost, type TownGameSession } from './townGame';
 
 const FRAME = 1 / 60;
-const SOUNDS: Record<TennisEvent, SoundCue> = { hit: 'stage.hit', 'fairy-hit': 'stage.hit', bounce: 'footstep.grass', point: 'stage.coin', lost: 'ui.back', net: 'ui.back' };
+const SOUNDS: Record<TennisEvent, SoundCue> = { hit: 'game.tennis.hit', 'fairy-hit': 'game.tennis.hit', bounce: 'game.tennis.bounce', point: 'game.tennis.point', lost: 'ui.back', net: 'game.tennis.net' };
 
 /**
  * Where the court lies: across the south of 妖精村's square, the great tree to its north. The knight's baseline is

@@ -19,7 +19,7 @@ import type { SoundCue } from '../../../domain/audio/soundCue';
 import { STILL, createGameControls, flat, type TownGame, type TownGameHost, type TownGameSession } from './townGame';
 
 const FRAME = 1 / 60;
-const SOUNDS: Partial<Record<SnowEvent, SoundCue>> = { throw: 'sword.swing', hit: 'stage.coin', miss: 'ui.back', windup: 'ui.move', 'kid-throw': 'jump.takeoff', ouch: 'stage.hit', thud: 'footstep.grass' };
+const SOUNDS: Partial<Record<SnowEvent, SoundCue>> = { throw: 'game.snow.throw', hit: 'game.snow.hit', miss: 'ui.back', windup: 'ui.move', 'kid-throw': 'game.snow.throw', ouch: 'game.snow.ouch', thud: 'game.snow.thud' };
 
 /**
  * Where the yard lies: in the open ground south and a little east of the ice tower, clear of the road in from

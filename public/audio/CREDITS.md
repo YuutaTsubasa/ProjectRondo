@@ -156,3 +156,11 @@ Source SHA-256, exact cuts and gains: `docs/audio/sword-samples.json`.
 its tile, call and win sounds. MIT, same author. That game synthesises them live with VirtualCore's `synth.js`; here they were
 rendered offline at 48 kHz in Chromium. The song is the second of three passes, so note tails wrap (20.87 s, 1,001,739 frames),
 raised 4.5 dB to sit with the town music. The effects are mono, peak -3 dBFS.
+
+## Town games (generated)
+
+`sfx/games/*.ogg` (19 files: tennis, inn, snowball and bike sounds) were generated on 2026-12-13 with
+ElevenLabs Sound Effects (`/v1/sound-generation`) from short text prompts, under the project owner's
+ElevenLabs account; usage terms are that account plan's. Each was trimmed of leading silence, made mono,
+peak-normalised to −3 dBFS and encoded with libvorbis `-q:a 4`. The prompts are kept in the commit that
+added them.

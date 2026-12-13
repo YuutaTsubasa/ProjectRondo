@@ -21,7 +21,7 @@ import type { SoundCue } from '../../../domain/audio/soundCue';
 import { createGameControls, flat, type TownGame, type TownGameHost, type TownGameSession } from './townGame';
 
 const FRAME = 1 / 60;
-const SOUNDS: Record<InnEvent, SoundCue> = { arrive: 'footstep.grass', follow: 'ui.confirm', seat: 'jump.land', stoke: 'stage.hit', tip: 'stage.coin', plain: 'stage.coin', lost: 'ui.back', deny: 'ui.type', close: 'stage.checkpoint' };
+const SOUNDS: Record<InnEvent, SoundCue> = { arrive: 'game.inn.bell', follow: 'ui.confirm', seat: 'game.inn.splash', stoke: 'game.inn.stoke', tip: 'game.inn.tip', plain: 'stage.coin', lost: 'ui.back', deny: 'ui.type', close: 'stage.checkpoint' };
 
 /**
  * Where the inn's yard lies: in 溫泉鄉's square south of the bathhouse and its three decorative pools (which reach
