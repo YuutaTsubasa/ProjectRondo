@@ -29,7 +29,8 @@
  import {readMailLog,writeMailLog} from './mailSave';
  import {readMinigameLog,writeMinigameLog} from './minigameSave';
  import {logMinigame,minigameAt,type MinigameResult,type MinigameSpot} from '../domain/minigames/minigame';
- import MinigameBoard from '../presentation/minigames/MinigameBoard.svelte';
+ import TownGameOverlay from '../presentation/region/TownGameOverlay.svelte';
+ import type {TownGameHud} from '../presentation/region/townGames/townGame';
  import {TOWNS} from '../domain/continent/continent';
  import {townHomes,townWalkGrid} from '../domain/continent/towns';
  import ParcelOverlay from '../presentation/region/ParcelOverlay.svelte';
@@ -58,7 +59,7 @@
  let safePosition:RegionPoint={...saved.position};
  let mode=$state<'world'|StageId>('world'),loading=$state(true),epoch=$state(0),readySent=$state(false);
  let mapFromIntroduction=$state(false);
- let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|'post'|'post-plan'|'post-result'|'parcel-result'|'minigame'|null>(null),pendingExpedition=$state<StageId>('course');
+ let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|'post'|'post-plan'|'post-result'|'parcel-result'|null>(null),pendingExpedition=$state<StageId>('course');
  /** The telescope being looked through. Not a modal: the world it shows goes on. */
  let telescope=$state<number|null>(null);
  /** A beach volleyball match in progress, and its score. Like the telescope, not a modal. */
@@ -76,7 +77,7 @@
  let parcel=$state<Parcel|null>(null),parcelClock=$state(0),parcelStartedAt=0,parcelTicker:ReturnType<typeof setInterval>|undefined;
  let parcelResult=$state<{result:ParcelResult;record:boolean}|null>(null);
  /** The towns' games: the one being played, and the book of best scores. */
- let playing=$state<MinigameSpot|null>(null),minigameLog=$state(untrack(()=>readMinigameLog(freshStart?undefined:storage)));
+ let townGame=$state<MinigameSpot|null>(null),townHud=$state<TownGameHud|null>(null),townResult=$state<{result:MinigameResult;record:boolean}|null>(null),minigameLog=$state(untrack(()=>readMinigameLog(freshStart?undefined:storage)));
  let heading=$state(0);
  let playerHeading=$state(180);
  let error=$state(''),locationLabel=$state('白色王城'),notice=$state(''),saveWarning=$state(false);
@@ -119,7 +120,7 @@
  });
  function worldReady(){if(!live)return;loading=false;if(document.hidden&&!dialogue)modal='paused';if(!readySent){readySent=true;onReady();}}
  function stageReady(){if(live)loading=false;}
- function fail(cause:unknown){if(!live)return;stopClock();round=null;stopParcelClock();parcel=null;telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;console.error('First region loading failed:',cause);loading=false;error='地圖、角色或音樂未能載入。你的進度已保留，可以重試或返回王城。';if(!readySent){readySent=true;onReady();}}
+ function fail(cause:unknown){if(!live)return;stopClock();round=null;stopParcelClock();parcel=null;telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;closeTownGame();console.error('First region loading failed:',cause);loading=false;error='地圖、角色或音樂未能載入。你的進度已保留，可以重試或返回王城。';if(!readySent){readySent=true;onReady();}}
  function updatePosition(next:RegionPoint,label:string){
   if(mode!=='world'||error)return;position=next;locationLabel=label;
   // Indoors the door stays the safe position, so a save never resumes inside the room.
@@ -139,7 +140,7 @@
   if(telescope!==null){telescope=null;return;}
   if(round&&letterHere!==undefined){deliver(letterHere);return;}
   if(office){openCounter(office);return;}
-  if(gameSpot){playing=gameSpot;modal='minigame';world?.playCue('ui.confirm');return;}
+  if(gameSpot){townHud=null;townResult=null;townGame=gameSpot;world?.playCue('ui.confirm');return;}
   // Anything that takes the player away from the streets ends the round.
   if(round&&(nearCourt||nearJettyEnd||parlorSpot||nearDoor||(nearby&&isStageId(nearby.id))))returnLetters();
   if(nearCourt){volleyState=null;volleyball=true;return;}
@@ -218,13 +219,14 @@
   mailLog=log;writeMailLog(storage,log);parcelResult={result,record};parcel=null;
   world?.playCue('stage.goal');modal='parcel-result';
  }
- function finishMinigame(result:MinigameResult):{record:boolean}{
-  if(!playing)return {record:false};
-  const {log,record}=logMinigame(minigameLog,playing.id,result.score);minigameLog=log;writeMinigameLog(storage,log);
-  world?.playCue(result.grade==='C'?'ui.back':'stage.goal');
-  return {record};
+ /** A town game has ended: its score goes in the book. */
+ function finishTownGame(result:MinigameResult){
+  if(!townGame)return;
+  const {log,record}=logMinigame(minigameLog,townGame.id,result.score);minigameLog=log;writeMinigameLog(storage,log);
+  townResult={result,record};
  }
- function closeMinigame(){playing=null;resume();}
+ function restartTownGame(){townResult=null;world?.restartTownGame();}
+ function closeTownGame(){townGame=null;townHud=null;townResult=null;}
  const PARCEL_WORDS={S:'比馬車還快！',A:'跑得真快',B:'平安送達',C:'下次走大路試試'} as const;
  /** A door is a short fade and a teleport within the same world: no scene load. */
  function passDoor(point:RegionPoint,facing:{x:number;z:number}){
@@ -241,7 +243,7 @@
  function retry(){error='';loading=true;epoch++;}
  function resume(){if(!document.hidden){modal=null;}}
  // A round survives a pause (the tab hidden, say): its clock reads play time, which stops with the world.
- function pause(){if(mode==='world'&&!loading&&!dialogue&&!modal){telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;modal='paused';}}
+ function pause(){if(mode==='world'&&!loading&&!dialogue&&!modal){telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;closeTownGame();modal='paused';}}
  function closeMap(){modal=mapFromIntroduction?'expedition':null;mapFromIntroduction=false;}
  function openMap(){mapFromIntroduction=false;modal='map';}
  // During a round the map key brings up the route sheet; the full map stays in the pause menu.
@@ -250,7 +252,8 @@
  function leave(){persist();onExit?.();}
  function reset(){returnLetters();returnParcel();world?.reset();position={...REGION_SPAWN};safePosition={...REGION_SPAWN};spawn={...REGION_SPAWN};persist();resume();inform('已返回王城南門');}
  function keydown(event:KeyboardEvent){
-  if(modal==='expedition'||modal==='parlor'||modal==='mahjong'||modal==='post'||modal==='post-plan'||modal==='post-result'||modal==='parcel-result'||modal==='minigame')return;
+  if(modal==='expedition'||modal==='parlor'||modal==='mahjong'||modal==='post'||modal==='post-plan'||modal==='post-result'||modal==='parcel-result')return;
+  if(townGame&&!modal&&!loading&&!error){if(event.key==='Escape'){event.preventDefault();closeTownGame();}else if(event.key==='Enter'&&townResult&&!(event.target instanceof HTMLButtonElement)){event.preventDefault();restartTownGame();}return;}
   if(event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||mode!=='world'||loading||fading||dialogue||error)return;
   if(telescope!==null&&!modal){if(event.key==='Escape'||event.key.toLowerCase()==='e'){event.preventDefault();telescope=null;}return;}
   if(fishing&&!modal){if(event.key==='Escape'){event.preventDefault();fishing=false;}return;}
@@ -266,7 +269,7 @@
 <svelte:window onkeydown={keydown}/>
 {#if !error}
  {#key epoch}
-  {#if mode==='world'}<RegionWorld bind:this={world} {paused} dash={!round} {telescope} {volleyball} onVolley={state=>volleyState=state} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
+  {#if mode==='world'}<RegionWorld bind:this={world} {paused} dash={!round&&!townGame} townGame={townGame?.id??null} onTownHud={hud=>townHud=hud} onTownResult={finishTownGame} {telescope} {volleyball} onVolley={state=>volleyState=state} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
   {:else if stageKind(mode)==='course'}<CourseSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel={mode==='course'?'返回白塔廣場':'返回白色王城'}/>
   {:else}<PalaceSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>{/if}
  {/key}
@@ -274,7 +277,7 @@
 <!-- Above stage HUDs (10), below the touch controls (12) so their buttons stay tappable. -->
 <UiViewport layer={11}>
 {#if mode==='world'&&!loading&&!error}
- <div inert={paused||telescope!==null||volleyball||fishing} hidden={modal==='paused'||volleyball||fishing}><RegionHud subdued={!!dialogue||telescope!==null} position={mapPosition} {heading} {playerHeading} {locationLabel} navigationId={tracked} guide={letterGuide} letters={pendingDoors} prompt={paused||telescope!==null||volleyball||fishing?'':prompt} {notice} {saveWarning} onInteract={interact} onMap={openSheet} onPause={pause}/></div>
+ <div inert={paused||telescope!==null||volleyball||fishing||!!townGame} hidden={modal==='paused'||volleyball||fishing||(!!townGame&&townGame.id!=='hot-spring-inn')}><RegionHud subdued={!!dialogue||telescope!==null} position={mapPosition} {heading} {playerHeading} {locationLabel} navigationId={tracked} guide={letterGuide} letters={pendingDoors} prompt={paused||telescope!==null||volleyball||fishing||townGame?'':prompt} {notice} {saveWarning} onInteract={interact} onMap={openSheet} onPause={pause}/></div>
 {/if}
 {#if telescope!==null&&!error}<TelescopeOverlay onClose={()=>telescope=null}/>{/if}
 {#if round&&!error&&modal!=='paused'}<LetterRoundOverlay left={lettersLeft(round)} total={round.addresses.length} seconds={roundClock} par={round.par} officeName={roundOffice.name}/>{/if}
@@ -317,7 +320,7 @@
   {label:'好',english:'OK',run:()=>{parcelResult=null;resume();},primary:true}
  ]}/>
 {/if}
-{#if modal==='minigame'&&playing&&!error}<MinigameBoard spot={playing} best={minigameLog.best[playing.id]} onFinish={finishMinigame} onClose={closeMinigame}/>{/if}
+{#if townGame&&!error&&modal!=='paused'}<TownGameOverlay spot={townGame} hud={townHud} result={townResult} best={minigameLog.best[townGame.id]} onRestart={restartTownGame} onClose={closeTownGame}/>{/if}
 {#if modal==='mahjong'&&!error}<MahjongTable onClose={resume} playCue={cue=>world?.playCue(cue)}/>{/if}
 {#if error}
  <InformationDialog title="暫時無法抵達" body={error} actions={[

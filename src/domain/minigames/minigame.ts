@@ -1,36 +1,17 @@
 import { TOWNS, type TownId } from '../continent/continent';
 
 /**
- * Each continental town's own game, played at a spot in its square on a board of its own (640 × 360 units, y
- * down). Every game is a pure simulation: `step` advances it by `dt` seconds under the player's controls.
+ * Each continental town's own game, played in the world at an arena in or by the town: the rules of each are a
+ * pure simulation in its own module (metres and seconds), drawn by presentation/region/townGames.
  */
 export type MinigameId = 'fairy-tennis' | 'hot-spring-inn' | 'snowball-fight' | 'desert-bike';
 export type MinigameGrade = 'S' | 'A' | 'B' | 'C';
-export const BOARD = { width: 640, height: 360 } as const;
-
-/** Directions held, and the two buttons: held, and pressed since the last step. A pointer is in board units. */
-export interface MinigameInput {
-  readonly left: boolean; readonly right: boolean; readonly up: boolean; readonly down: boolean;
-  readonly action: boolean; readonly actionPressed: boolean;
-  readonly alt: boolean; readonly altPressed: boolean;
-  readonly pointer?: { readonly x: number; readonly y: number; readonly pressed: boolean };
-}
-export const NO_INPUT: MinigameInput = { left: false, right: false, up: false, down: false, action: false, actionPressed: false, alt: false, altPressed: false };
-
 export interface MinigameResult { readonly score: number; readonly grade: MinigameGrade; readonly line: string }
-export interface MinigameRules<S> {
-  create(seed: number): S;
-  step(state: S, input: MinigameInput, dt: number): S;
-  /** What the board's header shows: the score, and the time or the state of play. */
-  hud(state: S): { readonly score: string; readonly status: string };
-  /** Null while the game goes on. */
-  result(state: S): MinigameResult | null;
-}
 
-/** Where each game is played: a spot in the town's square, from its middle. */
+/** Where each game is entered: a pennant by its arena, from the town's middle (east is -X). */
 export interface MinigameSpot { readonly id: MinigameId; readonly town: TownId; readonly name: string; readonly english: string; readonly dx: number; readonly dz: number }
 export const MINIGAME_SPOTS: readonly MinigameSpot[] = [
-  { id: 'fairy-tennis', town: 'fairy-village', name: '妖精網球', english: 'FAIRY TENNIS', dx: 0, dz: -16 },
+  { id: 'fairy-tennis', town: 'fairy-village', name: '妖精網球', english: 'FAIRY TENNIS', dx: 10, dz: -12 },
   { id: 'hot-spring-inn', town: 'hot-spring', name: '溫泉旅館', english: 'HOT SPRING INN', dx: 0, dz: -18 },
   { id: 'desert-bike', town: 'oasis', name: '沙漠機車', english: 'DESERT BIKE RACE', dx: 0, dz: -21 },
   { id: 'snowball-fight', town: 'ice-town', name: '打雪仗', english: 'SNOWBALL FIGHT', dx: 0, dz: -13 },

@@ -1,6 +1,6 @@
 <script lang="ts">
  import {onDestroy} from 'svelte';
- import {deviceInput,type GameAction,type HeldAction,type UiAction} from './deviceInput';
+ import {deviceInput,gameButtons,type GameAction,type HeldAction,type UiAction} from './deviceInput';
  let {camera,interact=true,speed=false,view=false,volley=false,fish=false,dash=false}:{camera:boolean;interact?:boolean;speed?:boolean;view?:boolean;volley?:boolean;fish?:boolean;dash?:boolean}=$props();
  let stickId:number|undefined,lookId:number|undefined,walkId:number|undefined;
  let sx=$state(0),sy=$state(0),lastX=0,lastY=0;
@@ -14,7 +14,7 @@
  function walkDown(e:PointerEvent){e.preventDefault();walkId=e.pointerId;(e.currentTarget as Element).setPointerCapture(e.pointerId);deviceInput.touchWalk(true);}
  function walkUp(e:PointerEvent){if(walkId===e.pointerId){walkId=undefined;deviceInput.touchWalk(false);}}
  const SPEED_BUTTONS:readonly{action:HeldAction;icon:string;label:string}[]=[{action:'boost',icon:'»',label:'衝刺'},{action:'slide',icon:'⌄',label:'滑鏟'},{action:'attack',icon:'◇',label:'突進'},{action:'jump',icon:'↟',label:'跳躍'}];
- const VOLLEY_BUTTONS:readonly{action:GameAction;icon:string;label:string}[]=[{action:'attack',icon:'✋',label:'擊球'},{action:'jump',icon:'↟',label:'跳'}];
+ const VOLLEY_BUTTONS=$derived<readonly{action:GameAction;icon:string;label:string}[]>([{action:'attack',icon:'✋',label:$gameButtons?.[0]??'擊球'},{action:'jump',icon:'↟',label:$gameButtons?.[1]??'跳'}]);
  const FISH_BUTTONS:readonly{action:GameAction;icon:string;label:string}[]=[{action:'jump',icon:'🎣',label:'釣竿'}];
  const game=$derived(volley||fish);
  function hold(e:PointerEvent,action:HeldAction){e.preventDefault();(e.currentTarget as Element).setPointerCapture(e.pointerId);deviceInput.touchHold(action,true);}
