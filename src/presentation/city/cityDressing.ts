@@ -71,7 +71,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     // Nobody lives in the palace. A door is just in front of the middle of a house's front.
     if (lot.y !== 36) for (const house of models.slice(before) as InstancedMesh[]) {
       const model = all.find(m => m.mesh === house.sourceMesh)!, reach = model.depth * house.scaling.z / 2 + .9;
-      homes.push({ x: house.position.x + Math.sin(house.rotation.y) * reach, z: house.position.z + Math.cos(house.rotation.y) * reach });
+      homes.push({ x: house.position.x + Math.sin(house.rotation.y) * reach, z: house.position.z + Math.cos(house.rotation.y) * reach, yaw: house.rotation.y, y: house.position.y });
     }
   });
   models.push(gate.place(0, 0, -43, 15, Math.PI));

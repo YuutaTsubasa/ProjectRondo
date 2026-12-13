@@ -64,6 +64,10 @@ leave by the door for a stall, a bench end, a café chair (`citySpots()`) or a s
 walk home and go in. `presentation/city/cityFolk.ts` draws the nearest 16 of each of the stage hosts' two models within
 the camera's range. Poses come from `folkFigure.ts`: the idle animation when standing, and bones turned about the body's
 left-right axis for the walk and the seat (the rest pose is the idle's first frame). Not checked: weak GPUs.
+Since 2026-12-13 nobody pops in or out. Going out or in, a person walks between the door and the street and fades on
+the way (`Walker.fade`); at a house on a terrace over the street they fade where they stand. At a spot they walk onto it,
+turn, and sit down or get up over about half a second (`Walker.seat`). While fading, a figure wears its own see-through
+copy of its material, made the first time it is shown: a copy made when a fade begins isn't ready before the fade ends.
 
 **Meadow.** `regionTerrain.ts` colours run from cool hollows to warm yellow-green rises with a light dirt path.
 `meadowDressing.ts` replaces the 80 copies of one boulder with 13 outcrops of five seeded, mossy stone shapes plus

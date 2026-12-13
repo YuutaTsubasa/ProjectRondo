@@ -1,8 +1,11 @@
 import type { PlanPoint } from './cityPlan';
 import type { WalkGrid } from './cityWalks';
 
-/** A house's front step, facing the street. */
-export interface Home { readonly x: number; readonly z: number }
+/**
+ * A house's front step, facing the street. Where they are known, `yaw` is the way out of its door (atan2 of x and z)
+ * and `y` the height of its floor.
+ */
+export interface Home { readonly x: number; readonly z: number; readonly yaw?: number; readonly y?: number }
 /** Somewhere to spend a while: standing at a stall or sitting on a seat, facing `yaw` (atan2 of the facing's x and z). */
 export interface Spot {
   readonly kind: 'stall' | 'seat';
@@ -21,13 +24,25 @@ export interface Walker {
   pose: Pose;
   /** Stride cycle in radians, while walking. */
   stride: number;
+  /** How much of them is seen: 0 inside the doorway, 1 out in the street. */
+  fade: number;
+  /** How far down onto a seat, while sitting: 0 standing to 1 seated. */
+  seat: number;
 }
 
 const MAX_OUT = 64, SEAT_SLOTS = 1, STALL_SLOTS = 2;
+/** How far into the doorway someone walks while they fade out of sight, or out of it as they appear. */
+const DOORWAY = 1.2;
+/** Seconds to turn to a spot, to sit down and to stand up again; and to fade where there is no doorway to walk through. */
+const TURN = .4, SIT = .7, RISE = .55, FADE = .6;
 /** Stride phase (radians) per metre walked at scale 1, matched to the figure's leg swing so feet stay planted. */
 const STRIDE_RATE = 4.1;
 /** Uniform in [0, 1) from an integer, for repeatable choices. */
 const hash = (n: number) => { let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+
+/** Something done over a few seconds: walking through a door, onto a seat, sitting down. `apply` is given 0 to 1. */
+interface Step { readonly time: number; apply(k: number): void; done?(): void }
+const ease = (k: number) => k * k * (3 - 2 * k);
 
 interface Person {
   readonly id: number; readonly home: number; readonly look: number; readonly scale: number; readonly speed: number;
@@ -38,6 +53,8 @@ interface Person {
   /** Where they are going, and what happens there. */
   plan: { spot: number | null; stay: number; strolls: number } | null;
   staying: number;
+  /** What they are in the middle of, begun in turn; `at` is the seconds into the first. */
+  steps: (() => Step)[]; step: Step | null; at: number;
 }
 
 /**
@@ -54,7 +71,7 @@ export function createTownsfolk(grid: WalkGrid, homes: readonly Home[], spots: r
     const count = 2 + Math.floor(hash(home * 31 + 7) * 7);
     for (let k = 0; k < count; k++) {
       const id = people.length;
-      people.push({ id, home, look: hash(id * 3 + 1) < .5 ? 0 : 1, scale: .9 + hash(id * 5 + 2) * .16, speed: 1.05 + hash(id * 7 + 3) * .45, out: null, wait: random() * 600, path: [], leg: 0, plan: null, staying: 0 });
+      people.push({ id, home, look: hash(id * 3 + 1) < .5 ? 0 : 1, scale: .9 + hash(id * 5 + 2) * .16, speed: 1.05 + hash(id * 7 + 3) * .45, out: null, wait: random() * 600, path: [], leg: 0, plan: null, staying: 0, steps: [], step: null, at: 0 });
     }
   });
   let outside = 0;
@@ -75,15 +92,64 @@ export function createTownsfolk(grid: WalkGrid, homes: readonly Home[], spots: r
     p.path = path; p.leg = 1; w.pose = 'walk';
     return true;
   };
+  /** Walks straight to a point (onto a seat, through a door), fading from `fade[0]` to `fade[1]` on the way. */
+  const glide = (p: Person, to: PlanPoint, y?: number, fade?: readonly [number, number]) => (): Step => {
+    const w = p.out!, x0 = w.x, z0 = w.z, y0 = w.y, y1 = y ?? y0, d = Math.hypot(to[0] - x0, to[1] - z0);
+    if (d > 1e-3) w.yaw = Math.atan2(to[0] - x0, to[1] - z0);
+    w.pose = 'walk'; w.seat = 0;
+    return { time: Math.max(fade ? FADE : .2, d / p.speed), apply(k) {
+      w.x = x0 + (to[0] - x0) * k; w.z = z0 + (to[1] - z0) * k; w.y = y0 + (y1 - y0) * k;
+      if (fade) w.fade = fade[0] + (fade[1] - fade[0]) * k;
+    } };
+  };
+  /** Turns on the spot to face `yaw`. */
+  const turn = (p: Person, yaw: number) => (): Step => {
+    const w = p.out!, from = w.yaw, by = Math.atan2(Math.sin(yaw - from), Math.cos(yaw - from));
+    w.pose = 'stand';
+    return { time: TURN * Math.min(1, Math.abs(by) / 1.2 + .3), apply(k) { w.yaw = from + by * ease(k); } };
+  };
+  /** Lowers onto a seat `lift` above the floor, or rises off it. */
+  const seat = (p: Person, down: boolean, lift: number) => (): Step => {
+    const w = p.out!, floor = w.y - (down ? 0 : lift);
+    w.pose = 'sit';
+    return { time: down ? SIT : RISE, apply(k) { const e = ease(down ? k : 1 - k); w.seat = e; w.y = floor + lift * e; }, done() { if (!down) { w.pose = 'stand'; w.seat = 0; } } };
+  };
+  /** Fades in or out where they stand, with no door to walk through. */
+  const fadeHere = (p: Person, from: number, to: number) => (): Step => {
+    const w = p.out!;
+    return { time: FADE, apply(k) { w.fade = from + (to - from) * k; } };
+  };
+  /** Queues steps; the last one's `done` is followed by `then`. */
+  const run = (p: Person, steps: (() => Step)[], then?: () => void) => {
+    if (then) steps.push(() => ({ time: 0, apply() {}, done: then }));
+    p.steps.push(...steps);
+  };
+  /**
+   * Just inside a house's door; null where the way in is not known, or where the door is not at the street's height
+   * (a house on a terrace over the street), so that they would walk into the terrace wall.
+   */
+  const doorway = (home: number): PlanPoint | null => {
+    const { x, z, yaw, y } = homes[home], door = doors[home]!;
+    if (yaw === undefined || y === undefined || Math.abs(heightAt(door[0], door[1], y) - y) > .5) return null;
+    // The front step stands 0.9 m out from the front; the door is a little way back from that.
+    return [x - Math.sin(yaw) * (DOORWAY + .9), z - Math.cos(yaw) * (DOORWAY + .9)];
+  };
+
   const goHome = (p: Person) => {
     if (p.plan?.spot !== null && p.plan?.spot !== undefined) taken[p.plan.spot]--;
     p.plan = null;
     if (!head(p, doors[p.home]!)) goIn(p);
   };
+  /** Goes indoors: through the door if they are at it, fading as they pass into its shadow; otherwise they fade where they are. */
   const goIn = (p: Person) => {
-    if (p.out) walkers.delete(p.out);
-    p.out = null; outside--; p.path = []; p.plan = null;
-    p.wait = 120 + random() * 900;
+    p.path = []; p.plan = null;
+    const w = p.out!, door = doors[p.home]!, inside = doorway(p.home);
+    const atDoor = inside && Math.hypot(w.x - door[0], w.z - door[1]) < .6;
+    run(p, atDoor ? [glide(p, [homes[p.home].x, homes[p.home].z]), glide(p, inside, undefined, [w.fade, 0])] : [fadeHere(p, w.fade, 0)], () => {
+      walkers.delete(w);
+      p.out = null; outside--;
+      p.wait = 120 + random() * 900;
+    });
   };
   /** Chooses and starts the next thing to do, once out: a spot, or another house to walk past. */
   const next = (p: Person) => {
@@ -100,21 +166,29 @@ export function createTownsfolk(grid: WalkGrid, homes: readonly Home[], spots: r
     }
     goHome(p);
   };
+  /** Comes out of the door, appearing as they leave its shadow, and sets off. */
   const goOut = (p: Person) => {
-    const [x, z] = doors[p.home]!;
-    const w: Walker = { id: p.id, look: p.look, scale: p.scale, x, z, y: heightAt(x, z, 0), yaw: 0, pose: 'stand', stride: 0 };
+    const door = doors[p.home]!, inside = doorway(p.home), [x, z] = inside ?? door, y = heightAt(door[0], door[1], 0);
+    const w: Walker = { id: p.id, look: p.look, scale: p.scale, x, z, y, yaw: homes[p.home].yaw ?? 0, pose: 'stand', stride: 0, fade: 0, seat: 0 };
     p.out = w; walkers.add(w); outside++;
     const spot = random() < .65 ? pickSpot() : null;
     if (spot !== null) taken[spot]++;
     p.plan = { spot, stay: 20 + random() * 70, strolls: spot === null ? 1 + Math.floor(random() * 2) : 0 };
     p.staying = 0;
-    next(p);
+    const step: PlanPoint = [homes[p.home].x, homes[p.home].z];
+    run(p, inside ? [glide(p, step, y, [0, 1]), glide(p, door)] : [fadeHere(p, 0, 1)], () => next(p));
   };
-  /** Arrives at a spot: steps onto it and stays. */
+  /** Arrives at a spot: steps onto it, turns round, sits if it is a seat, and stays. */
   const settle = (p: Person) => {
-    const s = spots[p.plan!.spot!], w = p.out!;
-    w.x = s.x; w.z = s.z; w.y = heightAt(p.path[p.path.length - 1][0], p.path[p.path.length - 1][1], w.y) + s.lift; w.yaw = s.yaw;
-    w.pose = s.kind === 'seat' ? 'sit' : 'stand'; p.staying = p.plan!.stay; p.path = [];
+    const s = spots[p.plan!.spot!], w = p.out!, stay = p.plan!.stay;
+    p.path = []; p.staying = -1;
+    run(p, [glide(p, [s.x, s.z]), turn(p, s.yaw), ...s.kind === 'seat' ? [seat(p, true, s.lift)] : []], () => { w.pose = s.kind === 'seat' ? 'sit' : 'stand'; p.staying = stay; });
+  };
+  /** Gets up, steps back to where the walk ended, and heads home. */
+  const leave = (p: Person) => {
+    const s = spots[p.plan!.spot!], [x, z] = approaches[p.plan!.spot!]!;
+    p.staying = -1;
+    run(p, [...s.kind === 'seat' ? [seat(p, false, s.lift)] : [], glide(p, [x, z], heightAt(x, z, p.out!.y))], () => goHome(p));
   };
 
   function update(dt: number): void {
@@ -125,14 +199,24 @@ export function createTownsfolk(grid: WalkGrid, homes: readonly Home[], spots: r
         continue;
       }
       const w = p.out;
+      if (p.step || p.steps.length) {
+        // A step's `done` may start the next thing: a walk, more steps, or going in.
+        let left = dt;
+        while (p.out && left >= 0) {
+          if (!p.step) { const begin = p.steps.shift(); if (!begin) break; p.step = begin(); p.at = 0; }
+          const step = p.step, used = Math.min(left, step.time - p.at);
+          p.at += used; left -= used;
+          step.apply(step.time > 0 ? Math.min(1, p.at / step.time) : 1);
+          if (w.pose === 'walk') w.stride += p.speed * used * STRIDE_RATE / p.scale;
+          if (p.at < step.time) break;
+          p.step = null; step.done?.();
+          if (left === 0 && !p.steps.length) break;
+        }
+        continue;
+      }
       if (p.staying > 0) {
         p.staying -= dt;
-        if (p.staying <= 0) {
-          // Back off the seat to where the walk ended, then home.
-          const [x, z] = approaches[p.plan!.spot!]!;
-          w.x = x; w.z = z; w.y = heightAt(x, z, w.y); p.staying = -1;
-          goHome(p);
-        }
+        if (p.staying <= 0) leave(p);
         continue;
       }
       if (!p.path.length) { goIn(p); continue; }
