@@ -18,7 +18,9 @@ import {
   type BikeEvent, type BikeState, type Rider, type Thing,
 } from '../../../domain/minigames/desertBike';
 import type { SoundCue } from '../../../domain/audio/soundCue';
-import { STILL, createGameControls, flat, type TownGame, type TownGameHost, type TownGameSession } from './townGame';
+import { STILL, createGameControls, dressWithProp, flat, type TownGame, type TownGameHost, type TownGameSession } from './townGame';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 
 const FRAME = 1 / 60;
 const SOUNDS: Record<BikeEvent, SoundCue> = {
@@ -135,10 +137,13 @@ export function createDesertBike(host: TownGameHost): TownGame {
 
   // What lies on the road.
   const hash = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  /** Where the cactus and rock models go once they load: x, ground, z, turn, and a rock's width. */
+  const cactusSpots: [number, number, number, number][] = [], rockSpots: [number, number, number, number, number][] = [];
   const cactusParts: Mesh[] = [], rockParts: Mesh[] = [], rampParts: Mesh[] = [], chevrons: [number, number][][] = [], pads: [number, number, number, number][] = [];
   DESERT_COURSE.forEach((t: Thing, i) => {
     const p = coursePoint(t.s, t.l), y = heightAt(t.s, t.l), turn = hash(i, 7) * Math.PI * 2;
     if (t.kind === 'cactus') {
+      cactusSpots.push([p.x, y, p.z, turn]);
       const trunk = CreateCylinder('bike-cactus', { height: 2.3, diameterTop: .38, diameterBottom: .48, tessellation: 8 }, scene); trunk.position.set(p.x, y + 1.1, p.z); cactusParts.push(trunk);
       // Two arms, out sideways and up, at different heights.
       for (const [side, at, up] of [[1, .9, .7], [-1, 1.35, .55]] as const) {
@@ -150,6 +155,7 @@ export function createDesertBike(host: TownGameHost): TownGame {
         cactusParts.push(out, rise);
       }
     } else if (t.kind === 'rock') {
+      rockSpots.push([p.x, y, p.z, Math.atan2(courseFrame(t.s).tx, courseFrame(t.s).tz) + (hash(i, 9) - .5) * .6, t.half * 2.1]);
       const rock = CreateSphere('bike-rock', { diameter: 1, segments: 4 }, scene);
       rock.scaling.set(t.half * 2.1, .85 + hash(i, 3) * .4, 1.1 + hash(i, 5) * .4); rock.position.set(p.x, y + .25, p.z); rock.rotation.y = Math.atan2(courseFrame(t.s).tx, courseFrame(t.s).tz) + (hash(i, 9) - .5) * .6;
       rockParts.push(rock);
@@ -176,8 +182,14 @@ export function createDesertBike(host: TownGameHost): TownGame {
     const mesh = Mesh.MergeMeshes(parts, true, true);
     if (!mesh) return;
     mesh.name = name; mesh.material = flat(scene, name, hex, glow); mesh.isPickable = false; mesh.freezeWorldMatrix(); casters.push(mesh);
+    return mesh;
   };
-  merge(cactusParts, 'bike-cacti', '#4f8a3c', .05); merge(rockParts, 'bike-rocks', '#8c7058'); merge(rampParts, 'bike-ramps', '#d9822b', .08);
+  const cacti = merge(cactusParts, 'bike-cacti', '#4f8a3c', .05), rocks = merge(rockParts, 'bike-rocks', '#8c7058'); merge(rampParts, 'bike-ramps', '#d9822b', .08);
+  dressWithProp(host, 'cactus', cacti ? [cacti] : [], model => cactusSpots.map(([x, y, z, turn], i) => model.place(x, y - .05, z, 2.8 + hash(i, 2) * .5, turn)));
+  // As wide as the plain rock was (its solid's width), and a little taller, so nothing seems to stop the bike in mid-air.
+  dressWithProp(host, 'desert-rocks', rocks ? [rocks] : [], model => rockSpots.map(([x, y, z, yaw, width]) => {
+    const tall = .95; return model.place(x, y - .05, z, tall, yaw, width / (model.width * tall), 1.3 / (model.depth * tall));
+  }));
   const padMaterial = decal('bike-boost-pad', '#3a2a1a', .05), glow = decal('bike-boost-glow', '#ffb02e', .9, -3);
   drape('bike-boost-pads', pads, LIFT.paint, padMaterial);
   patches('bike-boost-chevrons', chevrons, LIFT.glow, glow);
@@ -203,6 +215,18 @@ export function createDesertBike(host: TownGameHost): TownGame {
     return { root, wheels, spin: 0 };
   };
   const bikes = [0, 1, 2, 3].map(makeBike);
+  // The Tripo bike, one copy per bike (not instances) so each can be tinted its rider's colour. Its wheels do not
+  // turn; the plain bike's did.
+  dressWithProp(host, 'dirt-bike', bikes.flatMap(b => b.root.getChildMeshes()), model => bikes.map((b, k) => {
+    const copy = model.mesh.clone(`bike-model-${k}`, b.root, true);
+    if (!copy) return model.mesh;
+    copy.isVisible = true; copy.position.setAll(0); copy.rotation.setAll(0); copy.scaling.setAll(1);
+    if (k > 0 && model.mesh.material instanceof PBRMaterial) {
+      const paint = model.mesh.material.clone(`bike-model-paint-${k}`);
+      paint.albedoColor = Color3.Lerp(Color3.White(), Color3.FromHexString(BIKE_COLOURS[k]), .55); copy.material = paint;
+    }
+    return copy;
+  }));
   const riders: (FolkFigure | null)[] = [null, ...[1, 2, 3].map(k => {
     const model = host.folkModels[(k - 1) % Math.max(1, host.folkModels.length)];
     if (!model) return null;

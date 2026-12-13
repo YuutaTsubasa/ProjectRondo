@@ -16,7 +16,7 @@ import { createFolkFigure, type FolkFigure } from '../../city/folkFigure';
 import { TOWNS } from '../../../domain/continent/continent';
 import { SNOW, createSnowball, exposed, kidHeight, kidSpot, snowballHud, snowballResult, stepSnowball, windingUp, type SnowEvent, type SnowState } from '../../../domain/minigames/snowballFight';
 import type { SoundCue } from '../../../domain/audio/soundCue';
-import { STILL, createGameControls, flat, type TownGame, type TownGameHost, type TownGameSession } from './townGame';
+import { STILL, createGameControls, dressWithProp, flat, type TownGame, type TownGameHost, type TownGameSession } from './townGame';
 
 const FRAME = 1 / 60;
 const SOUNDS: Partial<Record<SnowEvent, SoundCue>> = { throw: 'game.snow.throw', hit: 'game.snow.hit', miss: 'ui.back', windup: 'ui.move', 'kid-throw': 'game.snow.throw', ouch: 'game.snow.ouch', thud: 'game.snow.thud' };
@@ -38,8 +38,10 @@ export function createSnowballFight(host: TownGameHost): TownGame {
   const { scene } = host, casters: AbstractMesh[] = [], receivers: AbstractMesh[] = [];
   const floor = host.ground(SNOW_YARD.x, SNOW_YARD.z);
   const snow = flat(scene, 'snowball-snow', '#f4f8ff', .28), shade = flat(scene, 'snowball-snow-shade', '#bcd2ee', .18);
+  /** Where each wall's Tripo model goes once it loads, and the mounds it then replaces. */
+  const wallProps: { x: number; d: number; half: number; height: number; yaw: number }[] = [], wallStandIns: Mesh[] = [];
   /** A snow wall: a white mound on a bluish skirt, with an invisible solid so the walking knight goes round it. */
-  const mound = (name: string, x: number, d: number, half: number, height: number) => {
+  const mound = (name: string, x: number, d: number, half: number, height: number, yaw: number) => {
     const top = CreateSphere(name, { diameter: 1, segments: 12 }, scene);
     top.scaling.set(half * 2.15, height * 2, .95); top.position.copyFrom(toWorld(x, d, 0, floor)); top.material = snow;
     const skirt = CreateSphere(`${name}-skirt`, { diameter: 1, segments: 10 }, scene);
@@ -49,24 +51,37 @@ export function createSnowballFight(host: TownGameHost): TownGame {
     new PhysicsAggregate(solid, PhysicsShapeType.BOX, { mass: 0 }, scene);
     for (const m of [top, skirt, solid]) m.isPickable = false;
     casters.push(top); receivers.push(top, skirt);
+    wallProps.push({ x, d, half, height, yaw }); wallStandIns.push(top, skirt);
   };
-  mound('snowball-own-wall', 0, SNOW.ownWall.d, SNOW.ownWall.half, SNOW.ownWall.height);
-  SNOW.walls.forEach((w, i) => mound(`snowball-wall-${i}`, w.x, w.d, SNOW.wallHalf, SNOW.wallHeight));
+  // The children's walls face the knight, to the south; the knight's own faces them.
+  mound('snowball-own-wall', 0, SNOW.ownWall.d, SNOW.ownWall.half, SNOW.ownWall.height, 0);
+  SNOW.walls.forEach((w, i) => mound(`snowball-wall-${i}`, w.x, w.d, SNOW.wallHalf, SNOW.wallHeight, Math.PI));
+  dressWithProp(host, 'snow-wall', wallStandIns, model => wallProps.map(w => {
+    // A little over the solid's height and width, so the blocks cover it and a ducking knight is hidden.
+    const tall = w.height * 1.12, p = toWorld(w.x, w.d, 0, floor);
+    const wall = model.place(p.x, p.y, p.z, tall, w.yaw, w.half * 2.2 / (model.width * tall), .9 / (model.depth * tall));
+    model.mesh.receiveShadows = true; return wall;
+  }));
   // A trodden patch of snow under the yard, a little brighter than the paving.
   const patch = CreateDisc('snowball-yard', { radius: 1, tessellation: 40 }, scene);
   patch.rotation.x = Math.PI / 2; patch.scaling.set(9, 9.5, 1); patch.position.copyFrom(toWorld(0, 6.5, .02, floor)); patch.material = flat(scene, 'snowball-yard', '#e6eef8', .2); patch.isPickable = false; receivers.push(patch);
   // Snowmen with coal eyes and a carrot, and little pines.
   const coal = flat(scene, 'snowball-coal', '#222428'), carrot = flat(scene, 'snowball-carrot', '#f08a2a', .2), needles = flat(scene, 'snowball-pine', '#2f6b55', .06), bark = flat(scene, 'snowball-bark', '#6b4a32');
   const facing = (x: number, z: number) => Math.atan2(SNOW_YARD.x - x, SNOW_YARD.z - z);
+  const snowmanStandIns: Mesh[] = [], pineStandIns: Mesh[] = [];
   for (const [dx, dz] of SNOWMEN) {
     const x = town.x + dx, z = town.z + dz, yaw = facing(x, z), fx = Math.sin(yaw), fz = Math.cos(yaw);
-    const parts: Mesh[] = [];
+    const parts: Mesh[] = snowmanStandIns;
     for (const [r, y] of [[.55, .5], [.4, 1.25], [.28, 1.8]] as const) { const b = CreateSphere('snowman', { diameter: r * 2, segments: 10 }, scene); b.position.set(x, floor + y, z); b.material = snow; parts.push(b); }
     for (const side of [-1, 1]) { const e = CreateSphere('snowman-eye', { diameter: .07, segments: 4 }, scene); e.position.set(x + fx * .25 + fz * side * .1, floor + 1.88, z + fz * .25 - fx * side * .1); e.material = coal; parts.push(e); }
     const nose = CreateCylinder('snowman-nose', { height: .28, diameterTop: 0, diameterBottom: .07, tessellation: 6 }, scene);
     nose.position.set(x + fx * .38, floor + 1.8, z + fz * .38); nose.rotation.set(Math.PI / 2, yaw, 0); nose.material = carrot; parts.push(nose);
-    for (const p of parts) { p.isPickable = false; casters.push(p); }
   }
+  for (const p of snowmanStandIns) { p.isPickable = false; casters.push(p); }
+  dressWithProp(host, 'snowman', snowmanStandIns, model => SNOWMEN.map(([dx, dz]) => {
+    const x = town.x + dx, z = town.z + dz;
+    return model.place(x, floor, z, 2.1, facing(x, z));
+  }));
   for (const [dx, dz] of PINES) {
     const x = town.x + dx, z = town.z + dz;
     const trunk = CreateCylinder('snowball-pine-trunk', { height: .6, diameter: .25, tessellation: 6 }, scene); trunk.position.set(x, floor + .3, z); trunk.material = bark;
@@ -75,8 +90,9 @@ export function createSnowballFight(host: TownGameHost): TownGame {
       const c = CreateCylinder('snowball-pine', { height: h, diameterTop: 0, diameterBottom: r * 2, tessellation: 8 }, scene); c.position.set(x, floor + y, z); c.material = needles; parts.push(c);
       const cap = CreateCylinder('snowball-pine-snow', { height: h * .3, diameterTop: 0, diameterBottom: r * .9, tessellation: 8 }, scene); cap.position.set(x, floor + y + h * .36, z); cap.material = snow; parts.push(cap);
     }
-    for (const p of parts) { p.isPickable = false; casters.push(p); }
+    for (const p of parts) { p.isPickable = false; casters.push(p); pineStandIns.push(p); }
   }
+  dressWithProp(host, 'snow-pine', pineStandIns, model => PINES.map(([dx, dz], i) => model.place(town.x + dx, floor, town.z + dz, 3.4 + (i % 3) * .3, i * 2.1)));
 
   // The children, one at each wall, small townsfolk in the townsfolk's own clothes.
   const kids: FolkFigure[] = host.folkModels.length ? SNOW.walls.map((_, i) => createFolkFigure(scene, host.folkModels[i % host.folkModels.length], `snowball-kid-${i}`)) : [];

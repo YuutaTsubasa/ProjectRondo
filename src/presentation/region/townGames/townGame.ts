@@ -9,6 +9,7 @@ import type { FolkModel } from '../../city/folkFigure';
 import type { SoundCue } from '../../../domain/audio/soundCue';
 import type { MinigameId, MinigameResult } from '../../../domain/minigames/minigame';
 import { deviceInput, setGameButtons } from '../../input/deviceInput';
+import { loadUnitModel, type TownModel } from '../../city/townModels';
 
 /**
  * The towns' games are played in the world, as beach volleyball is: an arena built in the town, the knight (or a
@@ -41,6 +42,26 @@ export interface TownGameHost {
   knight(name: string, motion: () => KnightMotionSample): Promise<TransformNode>;
   /** The walking knight's capsule centre, for a game played on foot. */
   playerPosition(): { readonly x: number; readonly y: number; readonly z: number };
+
+  /** Adds meshes made after the game was built (a prop's model, once it loads) to the region's shadow casters. */
+  castShadows(...meshes: readonly AbstractMesh[]): void;
+}
+
+/** The game props among the continent's Tripo models (`public/continent`, packed by tools/continent/import-glb.py). */
+export type GameProp = 'dirt-bike' | 'snowman' | 'snow-wall' | 'inn-stove' | 'cactus' | 'desert-rocks' | 'snow-pine' | 'glow-mushrooms';
+
+/**
+ * Swaps a game's plain stand-ins for one of the continent's Tripo props once its model loads: `place` puts the
+ * model where the stand-ins stand and returns what it made, which then casts shadows, and the stand-ins are
+ * hidden. Until then, or if the model never loads, the stand-ins are what is seen. Solids are never stand-ins:
+ * the props only look; collision stays on the plain shapes.
+ */
+export function dressWithProp(host: TownGameHost, kind: GameProp, standIns: readonly AbstractMesh[], place: (model: TownModel) => readonly AbstractMesh[]): void {
+  loadUnitModel(host.scene, `/continent/${kind}.glb`, kind).then(model => {
+    if (host.scene.isDisposed) return;
+    host.castShadows(...place(model));
+    for (const mesh of standIns) mesh.setEnabled(false);
+  }).catch((error: unknown) => console.warn(`The ${kind} prop did not load; its stand-ins stay`, error));
 }
 
 export interface TownGame {

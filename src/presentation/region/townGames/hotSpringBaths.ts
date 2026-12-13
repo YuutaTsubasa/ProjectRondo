@@ -18,7 +18,7 @@ import { createFolkFigure, type FolkFigure } from '../../city/folkFigure';
 import { TOWNS } from '../../../domain/continent/continent';
 import { INN, WANTS, createInn, follower, innHud, innResult, innTarget, stepInn, stoveOf, suits, type Guest, type InnEvent, type InnState } from '../../../domain/minigames/hotSpringInn';
 import type { SoundCue } from '../../../domain/audio/soundCue';
-import { createGameControls, flat, type TownGame, type TownGameHost, type TownGameSession } from './townGame';
+import { createGameControls, dressWithProp, flat, type TownGame, type TownGameHost, type TownGameSession } from './townGame';
 
 const FRAME = 1 / 60;
 const SOUNDS: Record<InnEvent, SoundCue> = { arrive: 'game.inn.bell', follow: 'ui.confirm', seat: 'game.inn.splash', stoke: 'game.inn.stoke', tip: 'game.inn.tip', plain: 'stage.coin', lost: 'ui.back', deny: 'ui.type', close: 'stage.checkpoint' };
@@ -97,6 +97,9 @@ export function createHotSpringInn(host: TownGameHost): TownGame {
   });
 
   // Each bath's stove, west of it: an iron box with a firebox mouth that glows as the fire is fed, and a chimney.
+  // The Tripo stove (stone, iron, a fire mouth and logs) replaces the box, chimney and firewood once it loads;
+  // the flame and halo stay, at its mouth, to show how hard the fire burns.
+  const stoveStandIns: Mesh[] = [];
   const stoves = INN.baths.map((_, i) => {
     const s = stoveOf(i), p = at(s.x, s.z);
     const body = CreateBox(`inn-stove-${i}`, { width: .9, height: .95, depth: .9 }, scene); body.position.set(p.x, floor + .475, p.z); body.material = iron;
@@ -112,12 +115,17 @@ export function createHotSpringInn(host: TownGameHost): TownGame {
     // Firewood stacked beside it.
     for (const [dz, h] of [[-.11, .08], [.11, .08], [0, .22]] as const) {
       const piece = CreateCylinder(`inn-firewood-${i}`, { height: .7, diameter: .16, tessellation: 7 }, scene);
-      piece.rotation.x = Math.PI / 2; piece.position.set(p.x + .78, floor + h, p.z + dz); piece.material = log; casters.push(piece); still(piece);
+      piece.rotation.x = Math.PI / 2; piece.position.set(p.x + .78, floor + h, p.z + dz); piece.material = log; casters.push(piece); still(piece); stoveStandIns.push(piece);
     }
+    stoveStandIns.push(body, top, chimney, mouth);
     const block = CreateBox(`inn-stove-solid-${i}`, { width: .95, height: 1.3, depth: .95 }, scene); block.position.set(p.x, floor + .65, p.z); solid(block, PhysicsShapeType.BOX);
     casters.push(body, top, chimney); receivers.push(body, top); still(body, top, chimney, mouth);
     return { mouthMaterial, flame, halo, haloMaterial };
   });
+  // Its mouth faces south (-Z), where the knight feeds it, as the box's did.
+  dressWithProp(host, 'inn-stove', stoveStandIns, model => INN.baths.map((_, i) => {
+    const s = stoveOf(i), p = at(s.x, s.z); return model.place(p.x, floor, p.z, 1.5, Math.PI);
+  }));
 
   // The gate at the yard's east end: two posts, a beam and a little roof, and a noren of three panels, 湯 on the middle.
   const gate = at(INN.gate.x, INN.gate.z);

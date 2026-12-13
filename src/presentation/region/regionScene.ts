@@ -213,6 +213,7 @@ export async function createRegionScene(
     const townGames = createTownGames({
       scene, folkModels, playCue: cue => playCue(cue), ground: (x, z) => regionHeight(x, z), knight: loadDouble,
       playerPosition: () => rig.player.capsulePosition(),
+      castShadows: (...meshes) => rig.shadows.cast(...meshes),
     });
     let townGame: TownGame | null = null, townSession: TownGameSession | null = null;
     rig.shadows.cast(...townGames.flatMap(g => g.casters)); rig.shadows.receive(...townGames.flatMap(g => g.receivers));

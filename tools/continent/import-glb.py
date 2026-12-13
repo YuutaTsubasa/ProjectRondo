@@ -13,12 +13,15 @@ output.mkdir(exist_ok=True)
 receipt = output / 'source-receipt.json'
 data = json.loads(receipt.read_text(encoding='utf-8')) if receipt.exists() else {'generator': 'Blender glTF import and export; see tools/continent/import-glb.py', 'assets': []}
 creations = json.loads((source_dir / 'creations.json').read_text(encoding='utf-8'))
-KINDS = ('mushroom-house', 'great-tree', 'timber-house', 'bathhouse', 'snow-house', 'ice-tower', 'adobe-house', 'oasis-palace', 'palm', 'post-office', 'snow-pine', 'glow-mushrooms')
+KINDS = ('mushroom-house', 'great-tree', 'timber-house', 'bathhouse', 'snow-house', 'ice-tower', 'adobe-house', 'oasis-palace', 'palm', 'post-office', 'snow-pine', 'glow-mushrooms',
+         # The town games' props (2026-12-13, a second folder: `2026-12-13_rondo-town-game-models`).
+         'dirt-bike', 'snowman', 'snow-wall', 'inn-stove', 'cactus', 'desert-rocks')
 # Extra turn (degrees about the vertical) for models whose front did not come towards Blender's +X.
-TURN = {'bathhouse': 90}
+TURN = {'bathhouse': 90, 'dirt-bike': -90}
 TEXTURE = 1024
 
-for kind in KINDS:
+# Only the kinds in the given folder; the receipt keeps the others' entries.
+for kind in [k for k in KINDS if k in creations]:
     source = source_dir / (kind + '.glb')
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(source))

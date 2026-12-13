@@ -1398,12 +1398,14 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
   - 沙漠機車: a 3-lap ring road round the oasis, about 123 m out (outside the palms), with three rival riders, cacti, rocks, boost strips and ramps. `continentTerrain` keeps its scatter off the course.
 - Tests play each game with bots (`tests/domain/minigames/`). Best scores are kept in `rondo.minigames.v1`.
 - A `DynamicTexture` must be `update()`d once when made: the region's load waits on every texture, and an unpainted one timed it out.
+- Props: Tripo models in `public/continent` (bike, snowman, snow wall, stove, cactus, rocks, plus the snow pine). Each game builds plain stand-ins and `dressWithProp` swaps them in once the model loads; collision stays on the plain solids. The bike's wheels do not turn; rivals' bikes are tinted copies.
+- Sounds: 19 ElevenLabs effects in `public/audio/sfx/games`, as `game.*` cues; the prompts are in the commit that added them. `tools/audio/elevenlabs-sfx.mjs` holds the prompts and makes them: it posts each one to `/v1/sound-generation` with `ELEVENLABS_API_KEY` from the main checkout's `.env.local`, then trims, makes mono, peak-normalises to −3 dBFS and encodes Ogg q4 with ffmpeg.
 
 **Not done**
 
 - The continent atlas (map and letter sheet backdrop) still shows the old small towns. Re-bake it with `tools/maps/bake-region.html` → 生成大陸地圖 after the models load, and install it with `--continent`.
 - The games are first versions:
-  - no sounds of their own and no NPC hosts;
+  - no NPC hosts;
   - no rewards beyond the score book;
   - difficulty is tuned only by the test bots, not by play;
   - the knight on the bike uses the jump pose.

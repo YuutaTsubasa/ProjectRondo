@@ -120,6 +120,66 @@
       "sha256": "ab32cf311c9f02b933fb1df3a672a5e59ee81391f350d54aac629f65588764a0",
       "triangles": 5844,
       "textureMaxSize": 1024
+    },
+    {
+      "kind": "dirt-bike",
+      "file": "dirt-bike.glb",
+      "creation": "WDPEKKncXe",
+      "sourceFile": "dirt-bike.glb",
+      "sourceSha256": "ff5b2f5a7da682d47cbf9845a8c76355f2c9e25d7730733a455a85b19dd58ea6",
+      "sha256": "e886ad2e4a5a9f2318d2d84dc3a9af595891fd2690ef51875dc562543ea42ced",
+      "triangles": 19882,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "snowman",
+      "file": "snowman.glb",
+      "creation": "XmA1SUkBfo",
+      "sourceFile": "snowman.glb",
+      "sourceSha256": "27bad56c004dd8d8c5809703be8b9425c9ed6596f56629a147244f7ac283e25c",
+      "sha256": "05be1875b05091bc4ff208f1f5b300a50ffe1c1c3333d9c20e7234abc3403f62",
+      "triangles": 19982,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "snow-wall",
+      "file": "snow-wall.glb",
+      "creation": "79bTBoCJAL",
+      "sourceFile": "snow-wall.glb",
+      "sourceSha256": "3a61cb747c5a284f777b46e80c8fdc68f757ab364174b77638bebbdc0af9338a",
+      "sha256": "bf8ddfa4251a2d39641336431012c1a035d8f433fd76d1720ff0625a2d97cc42",
+      "triangles": 19902,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "inn-stove",
+      "file": "inn-stove.glb",
+      "creation": "N2jXvaN6D9",
+      "sourceFile": "inn-stove.glb",
+      "sourceSha256": "8993965aa00615d8c23b141a7c82f776602fddce075df765f459e3863a7467d8",
+      "sha256": "457a9af92688c23139d343c9d28c59e11973494ced837436b312b458b997b3f2",
+      "triangles": 19336,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "cactus",
+      "file": "cactus.glb",
+      "creation": "P31pthv42C",
+      "sourceFile": "cactus.glb",
+      "sourceSha256": "3d000eb11d6d29c5d2eaf84ee30ccdd554134da962e9257ba6e191259d12a3c1",
+      "sha256": "5c6f6c863e5991608390582de37b27e17a0cf8c03e9d51294c6ff7d03deb5c33",
+      "triangles": 14586,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "desert-rocks",
+      "file": "desert-rocks.glb",
+      "creation": "UPHcdBjwny",
+      "sourceFile": "desert-rocks.glb",
+      "sourceSha256": "3d08b44e0260f090e643290ba491c9fbef702d57c18f5ce64499b671136159f8",
+      "sha256": "db44b85f29cdaa2e4bd11d9e9faf18e3a8bb0590b1d50c1d7843b534eb535286",
+      "triangles": 11894,
+      "textureMaxSize": 1024
     }
   ]
 }
