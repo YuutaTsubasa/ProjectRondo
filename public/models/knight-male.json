@@ -34,7 +34,7 @@
       "channels": 23
     }
   ],
-  "sourceSha256": "6a882b8b9051f225c94aea6e119729e4e3b337b749bb138d631c8400584a1f4e",
+  "sourceSha256": "2cdc61b65d6600a3271ea613675eb12517afbbeef2091d7d1f7adb675efd6474",
   "donorSha256": "a4c21bc7d118f2d6a7f62b29d2106ad89e0853d8563eb0bea52b62bc132fe732",
   "boneMap": {
     "chest": "Chest",
@@ -134,8 +134,8 @@
     }
   },
   "sourceFile": "RondoKnight-Male_VRM1.vrm",
-  "outputSha256": "6a96858013ef82d78c766de7dbc502057ab5d3cced70c7997269384cc897ac39",
-  "outputBytes": 9590672,
+  "outputSha256": "dfd61b5681862094592fe9792b51263df36e040fd7784ce55f18eec1b66a611c",
+  "outputBytes": 9618120,
   "textures": [
     {
       "name": "knight_armor_3d_model_basecolor",
@@ -147,7 +147,7 @@
       "name": "head-repaired.png.001",
       "width": 2048,
       "height": 2048,
-      "bytes": 526420
+      "bytes": 553870
     }
   ]
 }

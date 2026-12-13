@@ -36,7 +36,7 @@
       "channels": 23
     }
   ],
-  "sourceSha256": "b3d1776b6b5807997a5e6a28e27d18da5f5f7a3d4cc5301d88c00a30b9b6fd1a",
+  "sourceSha256": "70882acc291a46baca2dcb907967586b3a4a543420a15a9353d485df870e1442",
   "donorSha256": "a4c21bc7d118f2d6a7f62b29d2106ad89e0853d8563eb0bea52b62bc132fe732",
   "boneMap": {
     "chest": "Chest",
@@ -98,9 +98,218 @@
         ],
         "rollAxis": "X",
         "weight": 0.5
+      },
+      {
+        "node": "Skirt.Front.FollowL",
+        "source": "UpperLeg.L",
+        "sourceRest": [
+          -0.9995461106300354,
+          -1.7716706679493655e-7,
+          -0.030125534161925316,
+          1.9659718475395493e-7
+        ],
+        "rollAxis": "X",
+        "weight": 0.35
+      },
+      {
+        "node": "Skirt.Front.FollowR",
+        "source": "UpperLeg.R",
+        "sourceRest": [
+          -0.9995461106300354,
+          1.7716706679493655e-7,
+          0.030125534161925316,
+          1.9659718475395493e-7
+        ],
+        "rollAxis": "X",
+        "weight": 0.35
+      },
+      {
+        "node": "Skirt.Back.FollowL",
+        "source": "LowerLeg.L",
+        "sourceRest": [
+          -1.4446699836412336e-8,
+          0.002239321358501911,
+          -1.1566783975069939e-8,
+          0.9999974966049194
+        ],
+        "rollAxis": "X",
+        "weight": 0.1
+      },
+      {
+        "node": "Skirt.Back.FollowR",
+        "source": "LowerLeg.R",
+        "sourceRest": [
+          -1.4446699836412336e-8,
+          -0.002239321358501911,
+          1.1566783975069939e-8,
+          0.9999974966049194
+        ],
+        "rollAxis": "X",
+        "weight": 0.1
       }
     ],
-    "springs": []
+    "springs": [
+      {
+        "name": "Skirt.Front",
+        "joints": [
+          {
+            "node": "Skirt.Front",
+            "tail": [
+              0,
+              -0.18,
+              -0.015
+            ],
+            "stiffness": 8,
+            "gravityPower": 0.1,
+            "gravityDir": [
+              0,
+              -1,
+              0
+            ],
+            "dragForce": 0.95,
+            "hitRadius": 0.09
+          }
+        ],
+        "colliders": [
+          {
+            "node": "UpperLeg.L",
+            "offset": [
+              -0.06,
+              0,
+              0
+            ],
+            "tail": [
+              -0.06,
+              0.416,
+              0
+            ],
+            "radius": 0.08
+          },
+          {
+            "node": "UpperLeg.R",
+            "offset": [
+              0.06,
+              0,
+              0
+            ],
+            "tail": [
+              0.06,
+              0.416,
+              0
+            ],
+            "radius": 0.08
+          },
+          {
+            "node": "LowerLeg.L",
+            "offset": [
+              -0.06,
+              0,
+              0
+            ],
+            "tail": [
+              -0.06,
+              0.36,
+              0
+            ],
+            "radius": 0.08
+          },
+          {
+            "node": "LowerLeg.R",
+            "offset": [
+              0.06,
+              0,
+              0
+            ],
+            "tail": [
+              0.06,
+              0.36,
+              0
+            ],
+            "radius": 0.08
+          }
+        ]
+      },
+      {
+        "name": "Skirt.Back",
+        "joints": [
+          {
+            "node": "Skirt.Back",
+            "tail": [
+              0,
+              -0.22,
+              0.015
+            ],
+            "stiffness": 2,
+            "gravityPower": 0.1,
+            "gravityDir": [
+              0,
+              -1,
+              0
+            ],
+            "dragForce": 0.8,
+            "hitRadius": 0.075
+          }
+        ],
+        "colliders": [
+          {
+            "node": "UpperLeg.L",
+            "offset": [
+              -0.06,
+              0,
+              0
+            ],
+            "tail": [
+              -0.06,
+              0.416,
+              0
+            ],
+            "radius": 0.08
+          },
+          {
+            "node": "UpperLeg.R",
+            "offset": [
+              0.06,
+              0,
+              0
+            ],
+            "tail": [
+              0.06,
+              0.416,
+              0
+            ],
+            "radius": 0.08
+          },
+          {
+            "node": "LowerLeg.L",
+            "offset": [
+              -0.06,
+              0,
+              0
+            ],
+            "tail": [
+              -0.06,
+              0.36,
+              0
+            ],
+            "radius": 0.08
+          },
+          {
+            "node": "LowerLeg.R",
+            "offset": [
+              0.06,
+              0,
+              0
+            ],
+            "tail": [
+              0.06,
+              0.36,
+              0
+            ],
+            "radius": 0.08
+          }
+        ]
+      }
+    ]
   },
   "settings": {
     "maxTextureSize": 2048,
@@ -136,8 +345,8 @@
     }
   },
   "sourceFile": "RondoKnight-Female_VRM1.vrm",
-  "outputSha256": "91838c0d7d9482ea3f8bfbc8379613f95466d1831862a6f2c85eea1450df7f47",
-  "outputBytes": 22105760,
+  "outputSha256": "ee7f46f8f470d08f15b52bc69ba7faadf8197c8d50d37aaf3b234393108ddcf3",
+  "outputBytes": 22109948,
   "textures": [
     {
       "name": "body-repaired.png",
@@ -149,7 +358,7 @@
       "name": "hair-atlas.png",
       "width": 2048,
       "height": 2048,
-      "bytes": 252554
+      "bytes": 254394
     }
   ]
 }

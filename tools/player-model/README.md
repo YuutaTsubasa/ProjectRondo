@@ -5,7 +5,12 @@ The authoring VRM stays outside this repository. The game loads one of two knigh
 ## Current release
 
 The two knights were assembled in ProjectVtuber's vrm-model from Tripo heads and armour (2026-12-12), and imported from
-`ProjectVtuber/projects/vrm-model/output/trials/rondo-knights-2026-12-12/codex-astra11/{male,female}/RondoKnight-{Male,Female}_VRM1.vrm` (round 11: heads 25 / 20 mm lower than round 4 / 5, the neck shortened toward the chin, the collar lowered and closed against the neck with an added inner wall and skinned to the head; the female keeps round 5's longer hair. The game heights went from 1.9 / 1.82 m to 1.87 / 1.8 m so the bodies keep their size).
+`ProjectVtuber/projects/vrm-model/output/trials/rondo-knights-2026-12-12/codex-astra20/{male,female}/RondoKnight-{Male,Female}_VRM1.vrm` (2026-12-13, round 20).
+Round 11 lowered the heads 25 / 20 mm below round 4 / 5, shortened the neck toward the chin, and lowered the collar and closed it against the neck with an added inner wall skinned to the head; the female keeps round 5's longer hair, and the game heights went from 1.9 / 1.82 m to 1.87 / 1.8 m so the bodies keep their size.
+Since then: round 12 cleared baked shadows from the head skin and smoothed the male's cheek, and round 13 retextured the ears; the male has not changed after that.
+For the female, round 12 raised the chin 6.5 mm, round 15 slimmed the face, round 16 rebuilt the skirt (four roll constraints and two springs), and round 17 shrank the head to 88%.
+That took the model top from 1.680 to 1.647, so her game height is 1.764 m.
+Rounds 18–20 reshaped only the neck: round 20 narrowed it right under the jaw to 55.6 mm against the 63 mm jaw, so the jaw line reads from the front, and added a soft shadow under the chin.
 They have the 22 core humanoid bones (no fingers or eyes), a `blink` preset and no springs yet. The sword modelled at the hip is a
 mesh of its own, `HipSword` (body role): play hides it because the knight always holds a sword (`knightEquipment`), and the menu
 portrait keeps it. Later rounds (necks, the female's hair) replace these files under the same names:

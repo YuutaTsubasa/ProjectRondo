@@ -42,12 +42,13 @@ export type PlayerModel = ReturnType<typeof modelOf>;
 
 /**
  * The two knights a new journey can start as. Heights are the top of the head in metres: the
- * model is scaled to it, so lowering a knight's head (vrm-model rounds 9-11: male 25 mm, female 20 mm)
+ * model is scaled to it, so lowering a knight's head (vrm-model rounds 9-11: male 25 mm, female 20 mm;
+ * round 17 shrank the female's head to 88%, another 33.4 mm off the top: 1.680 -> 1.647 model units)
  * lowers the height too, keeping the body, stride and sword the size they were tuned at.
  */
 export const PLAYER_MODELS: Readonly<Record<Hero, PlayerModel>> = {
   male: modelOf(male, 'knight-male.glb', 1.87),
-  female: modelOf(female as Receipt, 'knight-female.glb', 1.8),
+  female: modelOf(female as Receipt, 'knight-female.glb', 1.764),
 };
 
 /**
