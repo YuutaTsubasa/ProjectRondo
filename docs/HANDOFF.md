@@ -68,6 +68,10 @@ Since 2026-12-13 nobody pops in or out. Going out or in, a person walks between 
 the way (`Walker.fade`); at a house on a terrace over the street they fade where they stand. At a spot they walk onto it,
 turn, and sit down or get up over about half a second (`Walker.seat`). While fading, a figure wears its own see-through
 copy of its material, made the first time it is shown: a copy made when a fade begins isn't ready before the fade ends.
+People also keep apart. Each spot (a stall has two) takes one person. A walker follows the path but edges up to 0.8 m off
+it, at 0.4 m/s and only onto walkable cells, away from anyone within 1.1 m and to the right of someone ahead; they are
+back on the path by its end. The towers on open ground (the White Tower in the square, the main tower, the lighthouses)
+are walk-grid obstacles in `cityObstacles`.
 
 **Meadow.** `regionTerrain.ts` colours run from cool hollows to warm yellow-green rises with a light dirt path.
 `meadowDressing.ts` replaces the 80 copies of one boulder with 13 outcrops of five seeded, mossy stone shapes plus

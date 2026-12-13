@@ -56,4 +56,26 @@ describe('townsfolk', () => {
     expect(fades).toEqual(new Set([0, 1, 2, 3, 4]));
     expect(seats).toEqual(new Set([0, 1, 2, 3, 4]));
   });
+
+  it('keeps people apart: one to a place, and walkers step round each other', () => {
+    // A crowded street: many houses along it, one stall with its two places. Without stepping aside about 1.3% of
+    // pairs come within 0.45 m of each other; with it about 0.25%, mostly people of one house at their door.
+    const street = Array.from({ length: 12 }, (_, i) => ({ x: -2 + (i % 2) * 4, z: -30 + i * 2 }));
+    const stall: Spot[] = [-.8, .8].map(u => ({ kind: 'stall', approach: [u * 1.4, -26.4], x: u, z: -27.5, lift: 0, yaw: Math.PI }));
+    const folk = createTownsfolk(grid, street, stall, seeded(4));
+    folk.warm(200);
+    let close = 0, pairs = 0;
+    for (let t = 0; t < 3000; t++) {
+      folk.update(.1);
+      const out = [...folk.walkers].filter(w => w.fade === 1);
+      for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+        const a = out[i], b = out[j], d = Math.hypot(a.x - b.x, a.z - b.z);
+        // Nobody stands or sits where someone else is.
+        if (a.pose !== 'walk' && b.pose !== 'walk') expect(d).toBeGreaterThan(.5);
+        pairs++; if (d < .45) close++;
+      }
+    }
+    expect(pairs).toBeGreaterThan(1000);
+    expect(close / pairs).toBeLessThan(.004);
+  });
 });

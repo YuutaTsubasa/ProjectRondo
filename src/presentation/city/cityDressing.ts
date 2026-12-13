@@ -40,7 +40,10 @@ const GULLS: readonly Flock[] = [[-20, -30, 22, 15], [-16, 45, 30, 20], [-75, 80
 export function cityObstacles(): Obstacle[] {
   return [...LAMPS.map(([x, z]): Obstacle => [x, z, .4]), ...CYPRESSES.map(([x, z]): Obstacle => [x, z, .7]), ...TREES.map(([x, z]): Obstacle => [x, z, 1.1]),
     ...STALLS.map(([x, z]): Obstacle => [x, z, 1.7]), ...BENCHES.map(([x, z]): Obstacle => [x, z, 1.1]), ...CAFES.map(([x, z]): Obstacle => [x, z, 1.5]),
-    [...FOUNTAIN, 3.5], ...CARGO.map(([x, z]): Obstacle => [x, z, 1.4]), ...BOLLARDS.map(([x, z]): Obstacle => [x, z, .3])];
+    [...FOUNTAIN, 3.5], ...CARGO.map(([x, z]): Obstacle => [x, z, 1.4]), ...BOLLARDS.map(([x, z]): Obstacle => [x, z, .3]),
+    // The towers stand on open ground: the main tower's square body with a column at each corner, the others the tower
+    // model, which is round, 0.21 of its height across from the middle at the foot. The gate's towers are the gate's.
+    ...CITY_TOWERS.filter(t => !t.id.startsWith('gate')).map(({ x, z, half, base, top, id }): Obstacle => [x, z, id === 'main-tower' ? half * Math.SQRT2 + 1.1 : .21 * (top - base) + .2])];
 }
 /** Where the townsfolk stop: two places in front of each stall, both ends of each bench, every café chair. */
 export function citySpots(): Spot[] {

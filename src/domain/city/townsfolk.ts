@@ -30,7 +30,12 @@ export interface Walker {
   seat: number;
 }
 
-const MAX_OUT = 64, SEAT_SLOTS = 1, STALL_SLOTS = 2;
+/** Each spot is one person's place: a stall has two, side by side. */
+const MAX_OUT = 64, SPOT_SLOTS = 1;
+/** Walkers keep this far from each other, edging to their right to pass someone in the way, and stray at most `STRAY` off their path. */
+const ROOM = 1.1, STRAY = .8;
+/** The fastest someone edges aside, in metres a second. */
+const EDGE = .4;
 /** How far into the doorway someone walks while they fade out of sight, or out of it as they appear. */
 const DOORWAY = 1.2;
 /** Seconds to turn to a spot, to sit down and to stand up again; and to fade where there is no doorway to walk through. */
@@ -50,6 +55,8 @@ interface Person {
   /** Seconds until they next go out, while at home. */
   wait: number;
   path: PlanPoint[]; leg: number;
+  /** Where they are along the path, and how far they have edged aside from it. */
+  line: PlanPoint; aside: PlanPoint;
   /** Where they are going, and what happens there. */
   plan: { spot: number | null; stay: number; strolls: number } | null;
   staying: number;
@@ -71,7 +78,7 @@ export function createTownsfolk(grid: WalkGrid, homes: readonly Home[], spots: r
     const count = 2 + Math.floor(hash(home * 31 + 7) * 7);
     for (let k = 0; k < count; k++) {
       const id = people.length;
-      people.push({ id, home, look: hash(id * 3 + 1) < .5 ? 0 : 1, scale: .9 + hash(id * 5 + 2) * .16, speed: 1.05 + hash(id * 7 + 3) * .45, out: null, wait: random() * 600, path: [], leg: 0, plan: null, staying: 0, steps: [], step: null, at: 0 });
+      people.push({ id, home, look: hash(id * 3 + 1) < .5 ? 0 : 1, scale: .9 + hash(id * 5 + 2) * .16, speed: 1.05 + hash(id * 7 + 3) * .45, out: null, wait: random() * 600, path: [], leg: 0, line: [0, 0], aside: [0, 0], plan: null, staying: 0, steps: [], step: null, at: 0 });
     }
   });
   let outside = 0;
@@ -81,15 +88,35 @@ export function createTownsfolk(grid: WalkGrid, homes: readonly Home[], spots: r
   const pickSpot = () => {
     for (let tries = 0; tries < 6; tries++) {
       const i = Math.floor(random() * spots.length);
-      if (approaches[i] && taken[i] < (spots[i].kind === 'seat' ? SEAT_SLOTS : STALL_SLOTS)) return i;
+      if (approaches[i] && taken[i] < SPOT_SLOTS) return i;
     }
     return null;
   };
+  /**
+   * Which way to edge to keep `ROOM` from everyone else out in the street: away from anyone too close, more the closer
+   * they are, and to the right of someone ahead, so that two meeting head on both pass on their right.
+   */
+  const room = (w: Walker): PlanPoint => {
+    let x = 0, z = 0;
+    const fx = Math.sin(w.yaw), fz = Math.cos(w.yaw);
+    for (const o of walkers) {
+      if (o === w || o.fade < .5) continue;
+      const dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz);
+      if (d >= ROOM) continue;
+      const push = 1.6 * (1 - d / ROOM);
+      if (d > 1e-3) { x += dx / d * push; z += dz / d * push; }
+      // Ahead of us (or right on top): step right, which is +X when facing +Z.
+      if (-dx * fx - dz * fz >= 0) { x += fz * push; z -= fx * push; }
+    }
+    return [x, z];
+  };
+  /** Whether a step from where a walker is to (x, z) stays on ground they can walk to. */
+  const onWay = (w: Walker, x: number, z: number) => { const h = grid.heightAt(x, z); return h !== null && Math.abs(h - w.y) <= .6; };
   /** Sets off towards the next place on the plan; false if there is no way there. */
   const head = (p: Person, to: PlanPoint) => {
     const w = p.out!, path = grid.path([w.x, w.z], to);
     if (!path || path.length < 2) return false;
-    p.path = path; p.leg = 1; w.pose = 'walk';
+    p.path = path; p.leg = 1; p.line = [w.x, w.z]; p.aside = [0, 0]; w.pose = 'walk';
     return true;
   };
   /** Walks straight to a point (onto a seat, through a door), fading from `fade[0]` to `fade[1]` on the way. */
@@ -220,12 +247,27 @@ export function createTownsfolk(grid: WalkGrid, homes: readonly Home[], spots: r
         continue;
       }
       if (!p.path.length) { goIn(p); continue; }
-      let step = p.speed * dt;
+      // Along the path, then edged aside from it to make room for others, as far as the ground allows.
+      let step = p.speed * dt, [lx, lz] = p.line;
       while (step > 0 && p.leg < p.path.length) {
-        const [tx, tz] = p.path[p.leg], dx = tx - w.x, dz = tz - w.z, d = Math.hypot(dx, dz);
+        const [tx, tz] = p.path[p.leg], dx = tx - lx, dz = tz - lz, d = Math.hypot(dx, dz);
         if (d > 1e-4) w.yaw = Math.atan2(dx, dz);
-        if (d <= step) { w.x = tx; w.z = tz; step -= d; p.leg++; } else { w.x += dx / d * step; w.z += dz / d * step; step = 0; }
+        if (d <= step) { lx = tx; lz = tz; step -= d; p.leg++; } else { lx += dx / d * step; lz += dz / d * step; step = 0; }
       }
+      p.line = [lx, lz];
+      const [ax, az] = room(w), keep = Math.max(0, 1 - dt * 1.2);
+      let [ox, oz] = p.aside;
+      const [bx, bz] = p.aside;
+      ox = ox * keep + ax * dt; oz = oz * keep + az * dt;
+      // A sidestep, not a lurch: at most EDGE metres a second.
+      const moved = Math.hypot(ox - bx, oz - bz), most = EDGE * dt;
+      if (moved > most) { ox = bx + (ox - bx) * most / moved; oz = bz + (oz - bz) * most / moved; }
+      // Back on the path by the end of it, to come to the door or the stall where they meant to.
+      const [ex, ez] = p.path[p.path.length - 1], most2 = Math.min(STRAY, Math.hypot(ex - lx, ez - lz) * .5 + .1), o = Math.hypot(ox, oz);
+      if (o > most2) { ox *= most2 / o; oz *= most2 / o; }
+      for (let tries = 0; tries < 3 && !onWay(w, lx + ox, lz + oz); tries++) { ox *= .5; oz *= .5; }
+      if (!onWay(w, lx + ox, lz + oz)) ox = oz = 0;
+      p.aside = [ox, oz]; w.x = lx + ox; w.z = lz + oz;
       // Steps per metre: a shorter person steps more often to keep a planted foot from sliding.
       w.stride += p.speed * dt * STRIDE_RATE / p.scale;
       const ground = heightAt(w.x, w.z, w.y);
