@@ -15,10 +15,14 @@ data = json.loads(receipt.read_text(encoding='utf-8')) if receipt.exists() else 
 creations = json.loads((source_dir / 'creations.json').read_text(encoding='utf-8'))
 KINDS = ('mushroom-house', 'great-tree', 'timber-house', 'bathhouse', 'snow-house', 'ice-tower', 'adobe-house', 'oasis-palace', 'palm', 'post-office', 'snow-pine', 'glow-mushrooms',
          # The town games' props (2026-12-13, a second folder: `2026-12-13_rondo-town-game-models`).
-         'dirt-bike', 'snowman', 'snow-wall', 'inn-stove', 'cactus', 'desert-rocks')
+         'dirt-bike', 'snowman', 'snow-wall', 'inn-stove', 'cactus', 'desert-rocks',
+         # The White City's street props (2026-12-13, `2026-12-13_rondo-city-props`).
+         'street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold')
 # Extra turn (degrees about the vertical) for models whose front did not come towards Blender's +X.
 TURN = {'bathhouse': 90, 'dirt-bike': -90}
 TEXTURE = 1024
+# Triangle budgets for kinds that came much denser than they are drawn: the city stands dozens of each.
+LIMIT = {'street-lamp': 9000, 'stone-planter': 6000, 'market-stall-blue': 16000, 'market-stall-gold': 16000}
 
 # Only the kinds in the given folder; the receipt keeps the others' entries.
 for kind in [k for k in KINDS if k in creations]:
@@ -37,6 +41,12 @@ for kind in [k for k in KINDS if k in creations]:
     mesh.rotation_mode = 'XYZ'
     mesh.rotation_euler.z -= math.pi / 2 - math.radians(TURN.get(kind, 0))
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if kind in LIMIT:
+        dense = sum(len(p.vertices) - 2 for p in mesh.data.polygons)
+        if dense > LIMIT[kind]:
+            cut = mesh.modifiers.new('limit', 'DECIMATE')
+            cut.ratio = LIMIT[kind] / dense
+            bpy.ops.object.modifier_apply(modifier=cut.name)
     bpy.ops.mesh.customdata_custom_splitnormals_clear()
     bpy.ops.object.shade_smooth()
     mesh.data.set_sharp_from_angle(angle=math.radians(32))

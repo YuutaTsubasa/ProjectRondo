@@ -180,6 +180,46 @@
       "sha256": "db44b85f29cdaa2e4bd11d9e9faf18e3a8bb0590b1d50c1d7843b534eb535286",
       "triangles": 11894,
       "textureMaxSize": 1024
+    },
+    {
+      "kind": "street-lamp",
+      "file": "street-lamp.glb",
+      "creation": "rgvGDCmxtc",
+      "sourceFile": "street-lamp.glb",
+      "sourceSha256": "c77e3f80f87129063597bc34ceac3b81a44ea5e7c94e2e0524e371124de65fc9",
+      "sha256": "660ddb5fee7dfcb6bf3f6c7cea2e782af8d225fc19cf7780f4e9a1aa849f071b",
+      "triangles": 9000,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "stone-planter",
+      "file": "stone-planter.glb",
+      "creation": "bx83chG5Y2",
+      "sourceFile": "stone-planter.glb",
+      "sourceSha256": "c1ba9651082b132b04c94d3234804f115d33465986c5606d0429949c1491cf5b",
+      "sha256": "17b3e04c5c514b2850125ff980dbbf17f754867960c37ef08edec3e73139f332",
+      "triangles": 6000,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "market-stall-blue",
+      "file": "market-stall-blue.glb",
+      "creation": "w4qDsAL7EI",
+      "sourceFile": "market-stall-blue.glb",
+      "sourceSha256": "f17b1152dd09155c275441d1793a5a865093dee7bbd355a1314a7ac56728d3ff",
+      "sha256": "bd16d934f017c20500f73f13355345a439dfa0e21a4a056cb3a9df0c5b52f719",
+      "triangles": 16000,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "market-stall-gold",
+      "file": "market-stall-gold.glb",
+      "creation": "jUfYK6kLD0",
+      "sourceFile": "market-stall-gold.glb",
+      "sourceSha256": "fe043552752eca60d8ef6dc9903370cf12e0640c6b30598cad07feb8c4122af1",
+      "sha256": "8445fa3410b8c6f349d7847d856826528cf1a10c0bf1bb0194d258465df340c9",
+      "triangles": 16000,
+      "textureMaxSize": 1024
     }
   ]
 }
