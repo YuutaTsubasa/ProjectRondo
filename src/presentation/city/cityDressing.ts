@@ -16,6 +16,7 @@ import { BOLLARDS, CAFES, CARGO, FOUNTAIN, OVERLOOK_BENCHES, OVERLOOK_CYPRESSES,
 import { createOverlook } from './cityOverlook';
 import { createWallBanners } from './cityBanners';
 import { createBunting } from './cityBunting';
+import { FLAGPOLE_REACH, createFlagpole } from './cityFlagpole';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
 import type { Obstacle } from '../../domain/city/cityWalks';
 import type { Home, Spot } from '../../domain/city/townsfolk';
@@ -38,8 +39,10 @@ const BENCHES: readonly (readonly [x: number, z: number, yaw: number])[] = [[-3.
 const BUNTING: readonly (readonly [PlanPoint, number, PlanPoint, number])[] = [
   [[9.3, -29], 6.4, [-10, -29], 6.4], [[8.02, -20], 6.4, [-11.27, -20], 6.4], [[7.28, -11], 6.4, [-13.01, -11], 6.4],
   [[5.06, 12], 11.5, [-16.77, 12], 8], [[2.69, 22], 11.8, [-16, 22], 11.8]];
-/** Iron flagpoles that carry a pennant string's end where no wall is: x, z and the height the string is tied at. */
-const BUNTING_POLES: readonly (readonly [number, number, number])[] = [[-16, 22, 11.8]];
+/** Iron flagpoles that carry a pennant string's end where no wall is: the end's x and z, its height, and the way to the string. */
+const BUNTING_POLES: readonly (readonly [number, number, number, readonly [number, number]])[] = [[-16, 22, 11.8, [1, 0]]];
+/** Where each pole stands: back from the string's end by its arm's reach. */
+const POLE_AT = BUNTING_POLES.map(([x, z, , [dx, dz]]) => [x - dx * FLAGPOLE_REACH, z - dz * FLAGPOLE_REACH] as const);
 const BOATS: readonly Boat[] = [[-70, 60, 1.5, 1], [-68, 99, 1.7, .9], [-74, 112, 1.4, 1.1], [-96, 70, .6, 1.4], [-112, 118, 2.4, 1.3], [-185, 40, .9, 1.7], [-230, 150, 2, 1.8], [-170, -90, .3, 1.5],
   // Out past the north overlook, in sight of its sea telescope.
   [-280, 326, 2.6, 1.6], [-330, 309, .4, 1.8], [-362, 336, 1.2, 1.5]];
@@ -52,7 +55,7 @@ export function cityObstacles(): Obstacle[] {
   return [...LAMPS.map(([x, z]): Obstacle => [x, z, .4]), ...CYPRESSES.map(([x, z]): Obstacle => [x, z, .7]), ...TREES.map(([x, z]): Obstacle => [x, z, 1.1]),
     ...STALLS.map(([x, z]): Obstacle => [x, z, 1.7]), ...BENCHES.map(([x, z]): Obstacle => [x, z, 1.1]), ...CAFES.map(([x, z]): Obstacle => [x, z, 1.5]),
     [...FOUNTAIN, 3.5], ...CARGO.map(([x, z]): Obstacle => [x, z, 1.4]), ...BOLLARDS.map(([x, z]): Obstacle => [x, z, .3]),
-    ...BUNTING_POLES.map(([x, z]): Obstacle => [x, z, .4])];
+    ...POLE_AT.map(([x, z]): Obstacle => [x, z, .45])];
 }
 /** Where the townsfolk stop: two places in front of each stall, both ends of each bench, every café chair. */
 export function citySpots(): Spot[] {
@@ -183,14 +186,11 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   }
   createFountain(scene, post, body, ground(...FOUNTAIN));
   const bunting = createBunting(scene, out, BUNTING.map(([from, y, to, toY]) => ({ from, y, to, toY, sag: .9 })), C.iron, C.gold);
-  // A flagpole on a stone foot, with a gold collar where the string is tied and a gold finial.
-  for (const [x, z, top] of BUNTING_POLES) {
-    const y = ground(x, z);
-    post(x, z, .24, y, y + .3, C.stone, 12); post(x, z, .1, y + .3, y + .45, C.iron, 12);
-    post(x, z, .065, y + .45, top + .4, C.iron, 12); post(x, z, .09, top - .06, top + .06, C.gold, 12);
-    post(x, z, .1, top + .4, top + .48, C.gold, 12); post(x, z, .05, top + .48, top + .7, C.gold, 8);
-    body(x, z, .45, 3, .45);
-  }
+  const poles = BUNTING_POLES.flatMap(([, , tie, toward], i) => {
+    const [x, z] = POLE_AT[i];
+    body(x, z, .5, 3, .5);
+    return createFlagpole(scene, { x, z, ground: ground(x, z), tie, toward });
+  });
   // Long banners on the city wall, either side of the gate. Outside they hang between the cypresses (x ±12, ±18, ±26).
   const banners = createWallBanners(scene, out, [
     ...[15, 22, -15, -22].map(x => ({ x, z: -44.06, top: 5.45, facing: -1 }) as const),
@@ -198,7 +198,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   ], C.iron, C.gold);
   const meshes = [...createOverlook(scene), ...createFinishMeshes(scene, 'city-props', finish, 100), ...createFinishMeshes(scene, 'city-cores', cores, 100)];
   createBoats(scene, BOATS, SEA_Y); createGulls(scene, GULLS);
-  return { homes, casters: [...models, ...props, ...meshes, ...foliage, ...woods, bunting], receivers: [...[...all, lamp, planterModel, stallBlue, stallGold].flatMap(model => model.drawn), ...meshes, crown, trunk, banners, bunting] };
+  return { homes, casters: [...models, ...props, ...meshes, ...foliage, ...woods, bunting, ...poles], receivers: [...[...all, lamp, planterModel, stallBlue, stallGold].flatMap(model => model.drawn), ...meshes, crown, trunk, banners, bunting] };
 }
 
 /** The fountain of the upper square. Its falling water is a ring of uneven threads, turned slowly. */
