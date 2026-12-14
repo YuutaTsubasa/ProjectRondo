@@ -142,14 +142,6 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     body(x, z, .6, 4, .6);
   });
 
-  /** A prop's own frame: `u` to its side, `v` out in front. */
-  const frame = (x: number, y: number, z: number, yaw: number) => {
-    const at = (u: number, h: number, v: number): P3 => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, y + h, z - Math.sin(yaw) * u + Math.cos(yaw) * v];
-    return { at, block: (u: number, h: number, v: number, w: number, tall: number, d: number, color: Rgb) => {
-      const outline = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]): PlanPoint => { const p = at(u + a * w / 2, 0, v + b * d / 2); return [p[0], p[2]]; });
-      prism(out, outline, y + h, y + h + tall, color, color);
-    } };
-  };
   // A stall is a Tripo model 2.9 m tall: blue awnings sell fruit, gold ones bread and flowers. Its counter faces `yaw`.
   for (const [x, z, yaw, awning] of STALLS) {
     props.push((awning === C.blue ? stallBlue : stallGold).place(x, ground(x, z), z, 2.9, yaw));
