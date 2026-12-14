@@ -3,6 +3,8 @@ import { circle, type PlanPoint } from '../../domain/city/cityPlan';
 import { createFinish, linear } from './cityBuildings';
 import { createFinishMeshes } from './cityWorld';
 import { face, prism, quad, walls } from './cityGeometry';
+import { loadUnitModel } from './townModels';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 
 const C = Object.fromEntries(Object.entries({ wood: '#7d5f42', plank: '#9a7a56', blue: '#2f5f9e', white: '#ece5d7', sail: '#f4efe2', hull: '#5b4330' }).map(([name, hex]) => [name, linear(hex)])) as Record<'wood' | 'plank' | 'blue' | 'white' | 'sail' | 'hull', ReturnType<typeof linear>>;
 
@@ -12,6 +14,13 @@ export type Boat = readonly [x: number, z: number, yaw: number, size: number];
 /** Centre x, z, height and radius of a circling flock. */
 export type Flock = readonly [x: number, z: number, y: number, radius: number];
 
+/** How long a boat of size 1 is, bow to stern, and how far its hull sits in the water. */
+const BOAT_LENGTH = 8, DRAFT = .045;
+
+/**
+ * Draws a plain boat at each place at once, then swaps every one for the Tripo sailing boat (a varnished hull with a
+ * blue and white stripe, cream sails and a blue pennant) once it has loaded. Without the model the plain boats stay.
+ */
 export function createBoats(scene: Scene, places: readonly Boat[], seaY: number): void {
   const finish = createFinish(), into = finish.plain;
   const hull = (y: number, w: number, l: number): PlanPoint[] => [[0, l], [w * .7, l * .5], [w, -l * .2], [w * .75, -l], [-w * .75, -l], [-w, -l * .2], [-w * .7, l * .5]];
@@ -22,11 +31,21 @@ export function createBoats(scene: Scene, places: readonly Boat[], seaY: number)
   face(into, [0, 8.6, .4], [0, 8.2, .4], [0, 8.4, -.6], [1, 0, 0], C.blue);
   const [template] = createFinishMeshes(scene, 'city-boat', finish);
   template.unfreezeWorldMatrix(); template.isVisible = false;
-  const boats = places.map(([x, z, yaw, size], i) => { const boat = template.createInstance(`city-boat-${i}`); boat.position.set(x, seaY, z); boat.rotation.y = yaw; boat.scaling.setAll(size); boat.isPickable = false; return boat; });
+  let boats: AbstractMesh[] = places.map(([x, z, yaw, size], i) => { const boat = template.createInstance(`city-boat-${i}`); boat.position.set(x, seaY, z); boat.rotation.y = yaw; boat.scaling.setAll(size); boat.isPickable = false; return boat; });
+  // How high each boat rests on the water before it bobs.
+  let rest = boats.map(() => .1);
+  loadUnitModel(scene, '/continent/sailboat.glb', 'sailboat').then(model => {
+    if (scene.isDisposed) return;
+    // The model's bow is towards -Z; the plain boat's towards +Z.
+    const tall = BOAT_LENGTH / model.depth;
+    const sailboats = places.map(([x, z, yaw, size]) => { const boat = model.place(x, seaY, z, tall * size, yaw + Math.PI); boat.unfreezeWorldMatrix(); return boat; });
+    for (const boat of boats) boat.dispose();
+    template.dispose(); boats = sailboats; rest = sailboats.map(boat => -DRAFT * boat.scaling.y);
+  }, () => { /* No model (tests, a failed load): the plain boats stay. */ });
   let time = 0;
   scene.onBeforeRenderObservable.add(() => {
     time += Math.min(.05, scene.getEngine().getDeltaTime() / 1000);
-    boats.forEach((boat, i) => { boat.position.y = seaY + .1 + Math.sin(time * .9 + i * 2) * .12; boat.rotation.x = Math.sin(time * .7 + i) * .025; boat.rotation.z = Math.sin(time * .8 + i * 1.7) * .05; });
+    boats.forEach((boat, i) => { boat.position.y = seaY + rest[i] + Math.sin(time * .9 + i * 2) * .12; boat.rotation.x = Math.sin(time * .7 + i) * .025; boat.rotation.z = Math.sin(time * .8 + i * 1.7) * .05; });
   });
 }
 

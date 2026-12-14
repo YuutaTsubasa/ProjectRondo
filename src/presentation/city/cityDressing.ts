@@ -74,7 +74,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   const all = await Promise.all((['house', 'shop', 'tower', 'gate', 'harbour-house', 'townhouse', 'villa', 'palace-wing'] as const).map(kind => loadTownModel(scene, kind)));
   const [house, shop, tower, gate, harbour, townhouse, villa, wing] = all;
   // The streets' Tripo props, packed with the continent's (public/continent/README.md).
-  const [lamp, planterModel, stallBlue, stallGold] = await Promise.all((['street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold'] as const).map(kind => loadUnitModel(scene, `/continent/${kind}.glb`, kind)));
+  const [lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel] = await Promise.all((['street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold', 'cafe-table', 'cafe-chair', 'park-bench'] as const).map(kind => loadUnitModel(scene, `/continent/${kind}.glb`, kind)));
   const models: AbstractMesh[] = [], cores = createFinish(), homes: Home[] = [];
   CITY_LOTS.forEach((lot, i) => {
     const before = models.length;
@@ -154,20 +154,19 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     props.push((awning === C.blue ? stallBlue : stallGold).place(x, ground(x, z), z, 2.9, yaw));
     body(x, z, 2.9, 1.9, 1.3, yaw);
   }
+  // A bench is the Tripo model a metre tall (1.6 m long): white stone ends, wooden slats, iron brackets.
   for (const [x, z, yaw] of BENCHES) {
-    const { block } = frame(x, ground(x, z), z, yaw);
-    for (const u of [-.8, .8]) block(u, 0, 0, .18, .42, .5, C.stone);
-    block(0, .42, 0, 2.1, .08, .55, C.plank); block(0, .62, -.25, 2.1, .34, .06, C.plank);
-    body(x, z, 2.1, .6, .6, yaw);
+    props.push(benchModel.place(x, ground(x, z), z, 1, yaw));
+    body(x, z, 1.6, .6, .6, yaw);
   }
+  // A café is a marble-topped Tripo table .75 m tall under a striped parasol, with three Tripo bistro chairs facing it.
   CAFES.forEach(([x, z], i) => {
-    const y = ground(x, z), cloth = [C.blue, C.gold][i % 2], top = circle(x, z, .05, 8), rim = circle(x, z, 1.45, 8);
-    post(x, z, .3, y, y + .06, C.iron); post(x, z, .04, y, y + 2.75, C.wood); post(x, z, .48, y + .7, y + .75, C.white, 12);
-    rim.forEach((p, k) => { const q = rim[(k + 1) % 8], color = k % 2 ? C.white : cloth, out3: P3 = [p[0] + q[0] - 2 * x, 1, p[1] + q[1] - 2 * z]; quad(out, [p[0], y + 2.25, p[1]], [q[0], y + 2.25, q[1]], [top[(k + 1) % 8][0], y + 2.7, top[(k + 1) % 8][1]], [top[k][0], y + 2.7, top[k][1]], out3, color); quad(out, [p[0], y + 2.25, p[1]], [q[0], y + 2.25, q[1]], [q[0], y + 2.07, q[1]], [p[0], y + 2.07, p[1]], out3, color); });
+    const y = ground(x, z);
+    props.push(tableModel.place(x, y, z, .75, i * .7));
+    parasol(out, x, y, z, [C.blue, C.gold][i % 2], i * .3);
     for (let k = 0; k < 3; k++) {
-      const a = i * .8 + k * Math.PI * 2 / 3, { block } = frame(x + Math.sin(a) * .95, y, z + Math.cos(a) * .95, a + Math.PI);
-      for (const [u, v] of [[-.17, -.17], [.17, -.17], [-.17, .17], [.17, .17]]) block(u, 0, v, .04, .44, .04, C.iron);
-      block(0, .44, 0, .42, .05, .42, C.plank); block(0, .49, -.19, .42, .42, .04, C.plank);
+      const a = i * .8 + k * Math.PI * 2 / 3;
+      props.push(chairModel.place(x + Math.sin(a) * .95, y, z + Math.cos(a) * .95, .92, a + Math.PI));
     }
     body(x, z, 1, .8, 1);
   });
@@ -198,7 +197,37 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   ], C.iron, C.gold);
   const meshes = [...createOverlook(scene), ...createFinishMeshes(scene, 'city-props', finish, 100), ...createFinishMeshes(scene, 'city-cores', cores, 100)];
   createBoats(scene, BOATS, SEA_Y); createGulls(scene, GULLS);
-  return { homes, casters: [...models, ...props, ...meshes, ...foliage, ...woods, bunting, ...poles], receivers: [...[...all, lamp, planterModel, stallBlue, stallGold].flatMap(model => model.drawn), ...meshes, crown, trunk, banners, bunting] };
+  return { homes, casters: [...models, ...props, ...meshes, ...foliage, ...woods, bunting, ...poles], receivers: [...[...all, lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel].flatMap(model => model.drawn), ...meshes, crown, trunk, banners, bunting] };
+}
+
+/**
+ * A café parasol over a table at (x, y, z): a wooden pole with a gold ring through the table, sixteen panels of `cloth` and
+ * cream that bow out from the crown to the rim, a scalloped valance, slim ribs underneath and a gold finial.
+ */
+function parasol(into: ReturnType<typeof triangles>, x: number, y: number, z: number, cloth: Rgb, turn: number): void {
+  const n = 16, ring = (radius: number, h: number, k: number): P3 => { const a = turn + k * Math.PI * 2 / n; return [x + Math.sin(a) * radius, y + h, z + Math.cos(a) * radius]; };
+  const round = (radius: number, from: number, to: number, color: Rgb, sides = 10) => prism(into, circle(x, z, radius, sides), y + from, y + to, color, color);
+  round(.028, .7, 2.78, C.wood); round(.04, 1.55, 1.6, C.gold); round(.045, 2.05, 2.12, C.iron);
+  // Crown, shoulder and rim: the canopy bows out a little between them.
+  const rows: readonly (readonly [number, number])[] = [[.07, 2.72], [.78, 2.55], [1.48, 2.24]];
+  for (let k = 0; k < n; k++) {
+    const color = k % 2 ? C.white : cloth;
+    for (let r = 0; r < rows.length - 1; r++) {
+      const [ri, hi] = rows[r], [ro, ho] = rows[r + 1], a = ring(ri, hi, k), b = ring(ri, hi, k + 1), c = ring(ro, ho, k + 1), d = ring(ro, ho, k);
+      const mid = ring((ri + ro) / 2, 0, k + .5), up: P3 = [mid[0] - x, 1.6, mid[2] - z];
+      // One-sided like the rest of the props, so the underside is lit as the top is and never goes black in shade.
+      quad(into, a, b, c, d, up, color);
+    }
+    // The valance hangs from the rim and comes to a point in the middle of each panel.
+    const p = ring(1.48, 2.24, k), q = ring(1.48, 2.24, k + 1), pl = ring(1.48, 2.1, k), ql = ring(1.48, 2.1, k + 1), tip = ring(1.48, 2.02, k + .5);
+    const outward = ring(1, 0, k + .5), side: P3 = [outward[0] - x, 0, outward[2] - z];
+    quad(into, p, q, ql, pl, side, color); face(into, pl, ql, tip, side, color);
+    // A rib from the runner on the pole out to just inside the rim.
+    const rib = ring(1.4, 2.25, k), rib2 = ring(1.4, 2.22, k), foot = ring(.05, 2.1, k), foot2 = ring(.05, 2.06, k);
+    quad(into, foot, rib, rib2, foot2, [0, -1, 0], C.wood);
+  }
+  // The finial: a gold knob on the crown.
+  round(.07, 2.72, 2.76, C.gold, 10); round(.045, 2.76, 2.86, C.gold, 8); round(.02, 2.86, 2.92, C.gold, 6);
 }
 
 /** The fountain of the upper square. Its falling water is a ring of uneven threads, turned slowly. */
