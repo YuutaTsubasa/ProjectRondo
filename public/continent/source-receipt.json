@@ -240,6 +240,46 @@
       "sha256": "70ba62dca707747ccc46784880be408dee6c97f7244c113ad6ef30d7d627e5b4",
       "triangles": 11999,
       "textureMaxSize": 1024
+    },
+    {
+      "kind": "cafe-table",
+      "file": "cafe-table.glb",
+      "creation": "xSauzpVjfW",
+      "sourceFile": "cafe-table.glb",
+      "sourceSha256": "cdabf5e72fcda005f4ccfe0f610ee5538afe224020aac41168b09e858bdcbab5",
+      "sha256": "6a4a7fd56009e9e5f4322433c431e711fc1f5a265b652ee1790a2e6ced16d21d",
+      "triangles": 3999,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "cafe-chair",
+      "file": "cafe-chair.glb",
+      "creation": "P31LXEA42C",
+      "sourceFile": "cafe-chair.glb",
+      "sourceSha256": "6281aa80e4e13ea90050dc18c2e65b922edb5c08323b00a18dc41681460504b0",
+      "sha256": "c476dac52d8fd6c8f062c502b84841489792b6dd693105ea1e13add54a7e2c25",
+      "triangles": 3999,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "park-bench",
+      "file": "park-bench.glb",
+      "creation": "bx8h3Va5Y2",
+      "sourceFile": "park-bench.glb",
+      "sourceSha256": "024f4d2f48f251aba7f011670f9eb9d0246306e61e62b7dddf5721731aa410b1",
+      "sha256": "a07325c405ab0f4a8d5865605498e13bbe4d3a95ea23d22db753787607fc5eee",
+      "triangles": 8000,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "sailboat",
+      "file": "sailboat.glb",
+      "creation": "8an0l3jIrU",
+      "sourceFile": "sailboat.glb",
+      "sourceSha256": "133d8e0e336f473f5ab2daf65c61b5ede7595f48dbe47fd8c518162cff681949",
+      "sha256": "93074fd8211cdabb50303874bcbcfd86b3ab72f8fc34d0dd309bef6d81d48106",
+      "triangles": 12000,
+      "textureMaxSize": 1024
     }
   ]
 }
