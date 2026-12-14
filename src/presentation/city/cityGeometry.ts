@@ -104,13 +104,45 @@ function treads(into: Triangles, line: readonly DeckPoint[], half: number, from:
 }
 
 export const PLANKS = [1, .88, .95, .82].map(by => shade(COLORS.wood, by));
-/** A pier's deck: boards laid across it. */
+/** The pier's darker timbers: what shows between the boards, the sides and board edges, and the kerb. */
+export const PIER = { dark: shade(COLORS.wood, .45), side: shade(COLORS.wood, .62), kerb: shade(COLORS.wood, .72) } as const;
+const BOARD = { width: .3, gap: .03, thick: .045 } as const, KERB = { width: .14, tall: .1 } as const;
+/**
+ * A pier's deck: separate boards laid across it, with dark gaps between them and a little thickness, their ends
+ * ragged past the edge; and a timber kerb along each side beyond the first stretch from the quay.
+ */
 function boards(into: Triangles, line: readonly DeckPoint[], half: number): void {
   const edges = deckEdges(line, half);
+  // What shows through the gaps.
+  ribbon(into, line, half, PIER.dark);
   for (let i = 1, n = 0; i < line.length; i++) {
-    const a = edges[i - 1], b = edges[i], count = Math.max(1, Math.round(Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]) / .45));
-    const at = (side: 'left' | 'right', t: number): P3 => [a[side][0] + (b[side][0] - a[side][0]) * t, line[i - 1][2] + (line[i][2] - line[i - 1][2]) * t, a[side][1] + (b[side][1] - a[side][1]) * t];
-    for (let k = 0; k < count; k++, n++) quad(into, at('left', k / count), at('left', (k + 1) / count), at('right', (k + 1) / count), at('right', k / count), [0, 1, 0], PLANKS[n * 7 % 11 % 4]);
+    const a = edges[i - 1], b = edges[i], length = Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]), count = Math.max(1, Math.round(length / BOARD.width)), gap = BOARD.gap / length / 2;
+    const across = [a.left[0] - a.right[0], a.left[1] - a.right[1]], span = Math.hypot(across[0], across[1]), out = [across[0] / span, across[1] / span];
+    const along: P3 = [line[i][0] - line[i - 1][0], 0, line[i][1] - line[i - 1][1]], back: P3 = [-along[0], 0, -along[2]];
+    for (let k = 0; k < count; k++, n++) {
+      // Each board's ends reach a little past the edge, by a different amount.
+      const reach = (side: number) => .02 + ((n * 37 + side * 11) % 7) / 7 * .07;
+      const t0 = k / count + gap, t1 = (k + 1) / count - gap, color = PLANKS[n * 7 % 11 % 4];
+      const at = (side: 'left' | 'right', t: number, up: number): P3 => {
+        const s = side === 'left' ? 1 : -1, r = reach(s);
+        return [a[side][0] + (b[side][0] - a[side][0]) * t + out[0] * s * r, line[i - 1][2] + (line[i][2] - line[i - 1][2]) * t + up, a[side][1] + (b[side][1] - a[side][1]) * t + out[1] * s * r];
+      };
+      const top = [at('left', t0, BOARD.thick), at('left', t1, BOARD.thick), at('right', t1, BOARD.thick), at('right', t0, BOARD.thick)] as const;
+      const low = [at('left', t0, 0), at('left', t1, 0), at('right', t1, 0), at('right', t0, 0)] as const;
+      quad(into, top[0], top[1], top[2], top[3], [0, 1, 0], color);
+      quad(into, top[1], top[2], low[2], low[1], along, PIER.side); quad(into, top[0], top[3], low[3], low[0], back, PIER.side);
+      quad(into, top[0], top[1], low[1], low[0], [out[0], 0, out[1]], PIER.side); quad(into, top[3], top[2], low[2], low[3], [-out[0], 0, -out[1]], PIER.side);
+    }
+    if (i === 1) continue;
+    // The kerb: a squared timber on the boards along each side.
+    for (const side of [1, -1]) {
+      const inner = deckEdges([line[i - 1], line[i]], half - KERB.width), outer = deckEdges([line[i - 1], line[i]], half), key = side > 0 ? 'left' : 'right';
+      const y0 = line[i - 1][2] + BOARD.thick, y1 = line[i][2] + BOARD.thick, kerb = PIER.kerb;
+      const p = outer[0][key], q = outer[1][key], r = inner[1][key], o = inner[0][key];
+      quad(into, [p[0], y0 + KERB.tall, p[1]], [q[0], y1 + KERB.tall, q[1]], [r[0], y1 + KERB.tall, r[1]], [o[0], y0 + KERB.tall, o[1]], [0, 1, 0], kerb);
+      quad(into, [o[0], y0 + KERB.tall, o[1]], [r[0], y1 + KERB.tall, r[1]], [r[0], y1, r[1]], [o[0], y0, o[1]], [-out[0] * side, 0, -out[1] * side], PIER.side);
+      quad(into, [p[0], y0 + KERB.tall, p[1]], [q[0], y1 + KERB.tall, q[1]], [q[0], y1 - BOARD.thick, q[1]], [p[0], y0 - BOARD.thick, p[1]], [out[0] * side, 0, out[1] * side], PIER.side);
+    }
   }
 }
 
@@ -289,7 +321,7 @@ export function buildCityGeometry(withField = true, dressed = false): CityGeomet
     let head = 0, tail = last;
     while (head < last && deck.line[head + 1][2] === deck.line[0][2]) head++;
     while (tail > head && deck.line[tail - 1][2] === deck.line[last][2]) tail--;
-    const color = pier ? COLORS.wood : COLORS.street, side = pier ? COLORS.wood : COLORS.wall, lift = pier ? .04 : PAINT_LIFT;
+    const color = pier ? COLORS.wood : COLORS.street, side = pier ? PIER.side : COLORS.wall, lift = pier ? .04 : PAINT_LIFT;
     const drawn = deck.line.map(([x, z, y]): DeckPoint => [x, z, y + lift]), bottom = deck.kind === 'solid' ? () => FOUNDATION_Y : (y: number) => y - (pier ? .6 : ARCH.depth);
     ribbon(slopes, deck.line, deck.half, color);
     if (pier) boards(steps, drawn, deck.half);

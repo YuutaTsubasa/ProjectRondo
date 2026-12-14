@@ -17,12 +17,13 @@ import { createOverlook } from './cityOverlook';
 import { createWallBanners } from './cityBanners';
 import { createBunting } from './cityBunting';
 import { FLAGPOLE_REACH, createFlagpole } from './cityFlagpole';
+import { createBollards } from './cityBollard';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
 import type { Obstacle } from '../../domain/city/cityWalks';
 import type { Home, Spot } from '../../domain/city/townsfolk';
 import { createBoats, createGulls, type Boat, type Flock } from './seaLife';
 
-const C = Object.fromEntries(Object.entries({ stone: '#d9cfbd', iron: '#39434c', glass: '#ffe9b8', wood: '#7d5f42', plank: '#9a7a56', blue: '#2f5f9e', white: '#ece5d7', gold: '#c39c4e', soil: '#4b3c2c', citrus: '#e59a2f', apple: '#b8402f', leaf: '#5f7d3c', sail: '#f4efe2', hull: '#5b4330', water: '#8fc3d6' }).map(([name, hex]) => [name, linear(hex)])) as Record<'stone' | 'iron' | 'glass' | 'wood' | 'plank' | 'blue' | 'white' | 'gold' | 'soil' | 'citrus' | 'apple' | 'leaf' | 'sail' | 'hull' | 'water', Rgb>;
+const C = Object.fromEntries(Object.entries({ stone: '#d9cfbd', iron: '#39434c', glass: '#ffe9b8', wood: '#7d5f42', plank: '#9a7a56', blue: '#2f5f9e', white: '#ece5d7', gold: '#c39c4e', soil: '#4b3c2c', wet: '#3a3328', weed: '#4f5a3a', rope: '#b59d72', citrus: '#e59a2f', apple: '#b8402f', leaf: '#5f7d3c', sail: '#f4efe2', hull: '#5b4330', water: '#8fc3d6' }).map(([name, hex]) => [name, linear(hex)])) as Record<'stone' | 'iron' | 'glass' | 'wood' | 'plank' | 'blue' | 'white' | 'gold' | 'soil' | 'wet' | 'weed' | 'rope' | 'citrus' | 'apple' | 'leaf' | 'sail' | 'hull' | 'water', Rgb>;
 
 /** Places in X/Z. Everything stands clear of the walking routes. */
 const LAMPS: readonly PlanPoint[] = [[6.5, -50], [-6.5, -50], [4.6, -31], [-7, -31], [3, -8], [-8.2, -12], [-3.2, 27], [-14.2, 28], [1.6, 41], [-24.5, 43], [-2, 66], [-17, 69], ...STREET_LAMPS, ...OVERLOOK_LAMPS];
@@ -74,7 +75,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   const all = await Promise.all((['house', 'shop', 'tower', 'gate', 'harbour-house', 'townhouse', 'villa', 'palace-wing'] as const).map(kind => loadTownModel(scene, kind)));
   const [house, shop, tower, gate, harbour, townhouse, villa, wing] = all;
   // The streets' Tripo props, packed with the continent's (public/continent/README.md).
-  const [lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel] = await Promise.all((['street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold', 'cafe-table', 'cafe-chair', 'park-bench'] as const).map(kind => loadUnitModel(scene, `/continent/${kind}.glb`, kind)));
+  const [lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel, crateModel, barrelModel] = await Promise.all((['street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold', 'cafe-table', 'cafe-chair', 'park-bench', 'cargo-crate', 'cargo-barrel'] as const).map(kind => loadUnitModel(scene, `/continent/${kind}.glb`, kind)));
   const models: AbstractMesh[] = [], cores = createFinish(), homes: Home[] = [];
   CITY_LOTS.forEach((lot, i) => {
     const before = models.length;
@@ -141,14 +142,6 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     body(x, z, .6, 4, .6);
   });
 
-  /** A prop's own frame: `u` to its side, `v` out in front. */
-  const frame = (x: number, y: number, z: number, yaw: number) => {
-    const at = (u: number, h: number, v: number): P3 => [x + Math.cos(yaw) * u + Math.sin(yaw) * v, y + h, z - Math.sin(yaw) * u + Math.cos(yaw) * v];
-    return { at, block: (u: number, h: number, v: number, w: number, tall: number, d: number, color: Rgb) => {
-      const outline = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([a, b]): PlanPoint => { const p = at(u + a * w / 2, 0, v + b * d / 2); return [p[0], p[2]]; });
-      prism(out, outline, y + h, y + h + tall, color, color);
-    } };
-  };
   // A stall is a Tripo model 2.9 m tall: blue awnings sell fruit, gold ones bread and flowers. Its counter faces `yaw`.
   for (const [x, z, yaw, awning] of STALLS) {
     props.push((awning === C.blue ? stallBlue : stallGold).place(x, ground(x, z), z, 2.9, yaw));
@@ -170,18 +163,25 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
     }
     body(x, z, 1, .8, 1);
   });
+  // Cargo on the quay: Tripo crates (two on the ground, a small one on top) and barrels at either end, each turned a little differently.
   CARGO.forEach(([x, z], i) => {
-    const y = ground(x, z), barrel = (bx: number, bz: number) => { post(bx, bz, .3, y, y + .85, C.wood, 10); for (const h of [.12, .4, .68]) post(bx, bz, .33, y + h, y + h + .07, C.iron, 10); };
-    const crate = (u: number, h: number, v: number, size: number, yaw: number) => { const { block } = frame(x + u, y + h, z + v, yaw); block(0, 0, 0, size, size, size, C.plank); for (const e of [0, size - .08]) block(0, e, 0, size + .05, .08, size + .05, C.wood); };
+    const y = ground(x, z), crate = (u: number, h: number, v: number, size: number, yaw: number) => props.push(crateModel.place(x + u, y + h, z + v, size, yaw));
     crate(0, 0, -.6, .9, .1 + i); crate(-.05, 0, .45, .8, .5 * i); crate(0, .9, -.55, .6, .4 + i);
-    barrel(x + .05, z + 1.35); barrel(x - .4, z - 1.5);
+    for (const [bx, bz, turn] of [[x + .05, z + 1.35, i], [x - .4, z - 1.5, i * 2.3]] as const) props.push(barrelModel.place(bx, y, bz, .9, turn));
     body(x, z, 1.1, 1.4, 3.2);
   });
-  for (const [x, z] of BOLLARDS) { const y = ground(x, z); post(x, z, .16, y, y + .5, C.iron); post(x, z, .23, y + .5, y + .62, C.iron); body(x, z, .4, .6, .4); }
+  const bollards = createBollards(scene, BOLLARDS, ground);
+  for (const [x, z] of BOLLARDS) body(x, z, .4, .6, .4);
   // Piles either side of every pier, out over the water.
   for (const { id, half, line: [, , low, end] } of CITY_DECKS) if (id.startsWith('pier')) {
     const length = Math.hypot(end[0] - low[0], end[1] - low[1]), dx = (end[0] - low[0]) / length, dz = (end[1] - low[1]) / length;
-    for (let s = .6; s < length; s += (length - 1.2) / 5) for (const side of [-1, 1]) { const x = low[0] + dx * s - dz * side * half, z = low[1] + dz * s + dx * side * half; post(x, z, .2, -8, low[2] + .75, C.wood, 8); post(x, z, .23, low[2] + .62, low[2] + .8, C.iron, 8); }
+    for (let s = .6; s < length; s += (length - 1.2) / 5) for (const side of [-1, 1]) {
+      // A pile: dark and weedy where the tide wets it, a rope lashing under the deck, and a rounded, weathered head.
+      const x = low[0] + dx * s - dz * side * half, z = low[1] + dz * s + dx * side * half, top = low[2] + .95;
+      post(x, z, .2, -8, SEA_Y + .1, C.wet, 12); post(x, z, .205, SEA_Y + .1, SEA_Y + .45, C.weed, 12); post(x, z, .2, SEA_Y + .45, top - .08, C.wood, 12);
+      post(x, z, .215, low[2] - .5, low[2] - .38, C.rope, 12); post(x, z, .215, low[2] - .3, low[2] - .18, C.rope, 12);
+      post(x, z, .17, top - .08, top, C.plank, 12);
+    }
   }
   createFountain(scene, post, body, ground(...FOUNTAIN));
   const bunting = createBunting(scene, out, BUNTING.map(([from, y, to, toY]) => ({ from, y, to, toY, sag: .9 })), C.iron, C.gold);
@@ -197,7 +197,7 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   ], C.iron, C.gold);
   const meshes = [...createOverlook(scene), ...createFinishMeshes(scene, 'city-props', finish, 100), ...createFinishMeshes(scene, 'city-cores', cores, 100)];
   createBoats(scene, BOATS, SEA_Y); createGulls(scene, GULLS);
-  return { homes, casters: [...models, ...props, ...meshes, ...foliage, ...woods, bunting, ...poles], receivers: [...[...all, lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel].flatMap(model => model.drawn), ...meshes, crown, trunk, banners, bunting] };
+  return { homes, casters: [...models, ...props, ...meshes, ...foliage, ...woods, bunting, ...poles, ...bollards], receivers: [...[...all, lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel, crateModel, barrelModel].flatMap(model => model.drawn), ...meshes, crown, trunk, banners, bunting] };
 }
 
 /**
