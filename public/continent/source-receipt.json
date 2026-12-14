@@ -280,6 +280,26 @@
       "sha256": "93074fd8211cdabb50303874bcbcfd86b3ab72f8fc34d0dd309bef6d81d48106",
       "triangles": 12000,
       "textureMaxSize": 1024
+    },
+    {
+      "kind": "cargo-crate",
+      "file": "cargo-crate.glb",
+      "creation": "N2jSSke6D9",
+      "sourceFile": "cargo-crate.glb",
+      "sourceSha256": "4a53ef3b961d6b9a0074365cbc141c21f3db43146440824e1ccf8ec7469b1673",
+      "sha256": "674ced63e7658d4923701a16020f475c6c120bf77d035e7f9a816eeb4ffb0cc7",
+      "triangles": 3000,
+      "textureMaxSize": 1024
+    },
+    {
+      "kind": "cargo-barrel",
+      "file": "cargo-barrel.glb",
+      "creation": "ksmCC8a16B",
+      "sourceFile": "cargo-barrel.glb",
+      "sourceSha256": "e1774979f454771779154da023569b83a62fdf1df35bdda4342af545ed3d2afa",
+      "sha256": "25304d3d1d43ee2cb864aa1ef0f5e9b53e7e93f1ee18c7dc22c19ff54a5d7a86",
+      "triangles": 3000,
+      "textureMaxSize": 1024
     }
   ]
 }
