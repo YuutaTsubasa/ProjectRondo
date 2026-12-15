@@ -108,3 +108,16 @@ The marathon from continent-plan.md stays: a few laps round each town, racing NP
 
 Each item above has a GitHub issue in YuutaTsubasa/ProjectRondo. The issue holds the work, and this file
 holds the picture. When an idea changes, change it here first.
+
+| Issue | Item |
+| --- | --- |
+| #75 | The White City stage (replaces #6 and #7) |
+| #76 | Opening: harbour arrival and tutorial |
+| #77 | Main story: the dark organisation |
+| #78 | Mahjong road |
+| #79 | Fishing road |
+| #80 | Volleyball |
+| #81 | Tennis |
+| #82 | Desert racing |
+| #83 | Snowball fights |
+| #84 | 溫泉鄉: management road and sport |
