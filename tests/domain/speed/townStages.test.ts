@@ -70,6 +70,9 @@ describe.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('town stage %s', (
       expect(Math.abs(c.d)).toBeLessThanOrEqual(stage.laneHalf(c.s) - SPEED.edge);
       expect(stage.roadAt(c.s), `coin at ${c.s}`).toBeDefined();
     }
-    for (const o of [...stage.obstacles, ...stage.targets, ...stage.pads, ...stage.springs]) expect(stage.roadAt(o.s), String(o.s)).toBeDefined();
+    // Crystals hang over gaps; everything else stands on the road.
+    for (const o of [...stage.obstacles, ...stage.targets.filter(t => t.kind === 'guard'), ...stage.pads, ...stage.springs, ...stage.gates]) {
+      expect(stage.roadAt(o.s), String(o.s)).toBeDefined();
+    }
   });
 });

@@ -16,6 +16,7 @@ import { createMasonry } from '../babylon/masonry';
 import { createCrystals } from '../babylon/crystals';
 import { createArch, createArchSpandrel, createDome } from '../palace/palaceArchitecture';
 import { createSpeedCoins } from './speedCoins';
+import { createSpeedGates } from './speedGates';
 import { SPEED_SEA_Y, createSpeedKit, type SpeedKit } from './speedKit';
 import { dressOutdoors } from './speedOutdoors';
 import { merge } from './speedMerge';
@@ -75,7 +76,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: Scener
   const hung = stage.targets.flatMap((t, i) => t.kind === 'crystal' ? [i] : []);
   const crystals = createCrystals(scene, hung.map(i => { const t = stage.targets[i]; return stage.position(t.s, t.d, stage.at(t.s).y + t.y); }));
   const jewels = hung.map((target, i) => ({ target, meshes: [`crystal_${i}`, `crystalCore_${i}`].map(name => scene.getMeshByName(name)!) }));
-  const coins = createSpeedCoins(scene, stage);
+  const coins = createSpeedCoins(scene, stage), gates = createSpeedGates(kit);
 
   // Straight below the knight, whatever the sun does: where a jump will land.
   const spot = CreateCylinder('speed-spot', { height: .02, diameter: 1.5, tessellation: 24 }, scene), shade = new StandardMaterial('speed-shade', scene);
@@ -88,7 +89,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: Scener
       shade.alpha = run.mode === 'ground' ? .12 : .42; spot.setEnabled(run.mode !== 'rail' && !!stage.roadAt(run.s)); place(spot, run.s, run.d, .05); spot.rotation.x = -Math.atan(stage.at(run.s).slope);
       stage.obstacles.forEach((o, i) => { if (o.sweep) place(obstacles[i], o.s, obstacleOffset(o, run.time), 0); });
       for (const { target, meshes } of jewels) for (const mesh of meshes) mesh.setEnabled(!run.downTargets.has(target));
-      coins.update(run);
+      coins.update(run); gates.update(run);
     },
   };
 }

@@ -16,6 +16,23 @@ export interface Target { readonly kind: 'guard' | 'crystal'; readonly s: number
 /** A spring throws the knight on along the route: `up` and `forward` are the speeds it gives. */
 export interface Spring { readonly s: number; readonly half: number; readonly up: number; readonly forward: number }
 export interface Pad { readonly s: number; readonly half: number }
+/**
+ * A portcullis across the road. A `lock` gate stays down until every guard it names is beaten; a `drop` gate falls and
+ * rises on a clock (`GATE`), `phase` seconds into it at the start, and can be slid under while it is half down.
+ */
+export interface Gate { readonly kind: 'lock' | 'drop'; readonly s: number; readonly half: number; readonly guards: readonly number[]; readonly phase: number }
+/** A drop gate's clock, seconds: up, falling, down, rising. `top` is the height of its bars' foot when fully up. */
+export const GATE = { up: 1.9, fall: .45, down: 1.5, rise: .65, top: 4.2 } as const;
+const GATE_PERIOD = GATE.up + GATE.fall + GATE.down + GATE.rise;
+/** How high the foot of the gate's bars is at `time`, metres above the road. */
+export function gateFoot(gate: Gate, time: number, down: ReadonlySet<number>): number {
+  if (gate.kind === 'lock') return gate.guards.every(i => down.has(i)) ? GATE.top : 0;
+  let t = ((time + gate.phase) % GATE_PERIOD + GATE_PERIOD) % GATE_PERIOD;
+  if (t < GATE.up) return GATE.top;
+  if ((t -= GATE.up) < GATE.fall) return GATE.top * (1 - t / GATE.fall);
+  if ((t -= GATE.fall) < GATE.down) return 0;
+  return GATE.top * (t - GATE.down) / GATE.rise;
+}
 export interface Coin { readonly s: number; readonly d: number; readonly y: number }
 export interface Checkpoint { readonly s: number; readonly label: string }
 export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'homing' | 'rail';
@@ -35,6 +52,7 @@ export interface SpeedLayout {
   readonly roads: readonly Road[]; readonly rails: readonly Rail[]; readonly obstacles: readonly Obstacle[]; readonly targets: readonly Target[];
   readonly springs: readonly Spring[]; readonly pads: readonly Pad[]; readonly coins: readonly Coin[]; readonly checkpoints: readonly Checkpoint[];
   readonly sides?: readonly Side[];
+  readonly gates?: readonly Gate[];
   /** The route every metre, when it is drawn through given points rather than built from `sections`. */
   readonly samples?: readonly RoutePoint[];
 }
@@ -47,9 +65,9 @@ export interface SpeedStageText {
   /** Left out for the white city. */
   readonly theme?: SpeedTheme;
 }
-export interface SpeedStage extends SpeedStageText, Omit<SpeedLayout, 'startY' | 'sections' | 'samples' | 'sides'> {
+export interface SpeedStage extends SpeedStageText, Omit<SpeedLayout, 'startY' | 'sections' | 'samples' | 'sides' | 'gates'> {
   readonly length: number; readonly goal: number; readonly guards: number; readonly theme: SpeedTheme;
-  readonly sides: readonly Side[];
+  readonly sides: readonly Side[]; readonly gates: readonly Gate[];
   /** Whether `s` is in a side-on stretch. */
   side(s: number): boolean;
   /** One per move, at the place the stage first needs it. */
@@ -94,7 +112,7 @@ function sampleRoute({ startY, sections }: SpeedLayout): RoutePoint[] {
 
 /** Keeps the id's own type, so a list of city courses is known to hold only stage ids. */
 export function createSpeedStage<T extends SpeedStageText>(text: T, layout: SpeedLayout): SpeedStage & Pick<T, 'id'> {
-  const samples = layout.samples ?? sampleRoute(layout), length = samples.length - 1, { roads, rails, obstacles, targets, springs } = layout, sides = layout.sides ?? [];
+  const samples = layout.samples ?? sampleRoute(layout), length = samples.length - 1, { roads, rails, obstacles, targets, springs } = layout, sides = layout.sides ?? [], gates = layout.gates ?? [];
   const at = (s: number): RoutePoint => {
     const on = Math.max(0, Math.min(length, s)), i = Math.min(length - 1, Math.floor(on)), t = on - i, a = samples[i], b = samples[i + 1];
     const mix = (p: number, q: number) => p + (q - p) * t;
@@ -104,7 +122,7 @@ export function createSpeedStage<T extends SpeedStageText>(text: T, layout: Spee
   const gaps = roads.slice(0, -1).filter((r, i) => roads[i + 1].from - r.to < 40 && !springs.some(p => Math.abs(p.s - r.to) < 10)).map(r => ({ s: r.to }));
   return {
     ...text, theme: text.theme ?? 'city', length, goal: length - 70, guards: targets.filter(t => t.kind === 'guard').length,
-    roads, rails, obstacles, targets, springs, pads: layout.pads, coins: layout.coins, checkpoints: layout.checkpoints, sides,
+    roads, rails, obstacles, targets, springs, pads: layout.pads, coins: layout.coins, checkpoints: layout.checkpoints, sides, gates,
     side: s => sides.some(p => s >= p.from && s <= p.to),
     hints: [
       { move: 'run' as const, s: 0 }, { move: 'boost' as const, s: 80 }, ...first('dodge', obstacles.filter(o => o.kind === 'pillar')),
@@ -129,8 +147,12 @@ export interface Piece extends Section {
   readonly guards?: readonly (readonly [at: number, d: number])[]; readonly crystals?: readonly (readonly [at: number, d: number])[];
   readonly coins?: readonly (readonly [at: number, count: number, d: number, to?: number])[];
   readonly pad?: number; readonly spring?: number; readonly checkpoint?: readonly [at: number, label: string];
+  /** The spring's speeds, up and on, where it is not the usual one that lifts 14 m. */
+  readonly launch?: readonly [up: number, forward: number];
   /** Played side-on; see `Side`. */
   readonly side?: true;
+  /** A gate at `at`: a `lock` gate waits for this piece's guards. */
+  readonly gate?: readonly [at: number, kind: 'lock' | 'drop', phase?: number];
 }
 /** A chain of crystals over open air, 17 m apart, which one homing dash and its bounce carry between. */
 export const crossing = (offsets: readonly number[], section: Omit<Section, 'length'> = {}): Piece => {
@@ -141,7 +163,7 @@ export const crossing = (offsets: readonly number[], section: Omit<Section, 'len
 export const springUp: Piece = { length: 50, climb: 14, gap: [4, 38], spring: 0 };
 
 export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
-  const roads: Road[] = [], rails: Rail[] = [], obstacles: Obstacle[] = [], targets: Target[] = [], springs: Spring[] = [], pads: Pad[] = [], picked: Coin[] = [], checkpoints: Checkpoint[] = [], sides: Side[] = [];
+  const roads: Road[] = [], rails: Rail[] = [], obstacles: Obstacle[] = [], targets: Target[] = [], springs: Spring[] = [], pads: Pad[] = [], picked: Coin[] = [], checkpoints: Checkpoint[] = [], sides: Side[] = [], gates: Gate[] = [];
   let start = 0, half = 7, railsFrom: number | null = null;
   const road = (from: number, to: number) => {
     const last = roads.at(-1);
@@ -152,7 +174,7 @@ export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
   for (const p of pieces) {
     const s = (at: number) => start + at;
     half = p.half ?? half;
-    if (p.spring !== undefined) springs.push(spring(s(p.spring), half));
+    if (p.spring !== undefined) springs.push(p.launch ? { s: s(p.spring), half, up: p.launch[0], forward: p.launch[1] } : spring(s(p.spring), half));
     if (p.rails) railsFrom ??= start;
     else {
       // Rails start under the end of the road before them and stop 14 m short of the next.
@@ -165,7 +187,12 @@ export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
       ...(p.pillars ?? []).map(([at, d, sweep]) => pillar(s(at), d, sweep)), ...(p.low ?? []).map(at => low(s(at), half)),
       ...(p.high ?? []).map(at => high(s(at), half)), ...(p.spikes ?? []).map(([at, d]) => spike(s(at), d)),
     );
+    const first = targets.length;
     targets.push(...(p.guards ?? []).map(([at, d]) => guard(s(at), d)), ...(p.crystals ?? []).map(([at, d]) => crystal(s(at), d)));
+    if (p.gate) {
+      const [at, kind, phase = 0] = p.gate;
+      gates.push({ kind, s: s(at), half, phase, guards: kind === 'lock' ? (p.guards ?? []).map((_, i) => first + i) : [] });
+    }
     picked.push(...(p.coins ?? []).flatMap(([at, count, d, to]) => coins(s(at), count, d, to)));
     if (p.pad !== undefined) pads.push({ s: s(p.pad), half });
     if (p.checkpoint) checkpoints.push({ s: s(p.checkpoint[0]), label: p.checkpoint[1] });
@@ -176,7 +203,7 @@ export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
     }
     start += p.length;
   }
-  return { startY, sections: pieces, roads, rails, obstacles, targets, springs, pads, coins: picked, checkpoints, sides };
+  return { startY, sections: pieces, roads, rails, obstacles, targets, springs, pads, coins: picked, checkpoints, sides, gates };
 }
 
 /** A point in the world, metres: east is -X, north is +Z. */

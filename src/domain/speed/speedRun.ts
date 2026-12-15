@@ -1,4 +1,4 @@
-import { obstacleOffset, type Rail, type SpeedStage } from './speedStage';
+import { gateFoot, obstacleOffset, type Rail, type SpeedStage } from './speedStage';
 
 /** Starting values follow SilverKnight, the reference the user chose. Metres and seconds. */
 export const SPEED = {
@@ -29,6 +29,8 @@ export interface SpeedRun {
   padTime: number; invulnerable: number; coyote: number; buffer: number; slideTime: number; homingTime: number;
   readonly downTargets: Set<number>; readonly takenCoins: Set<number>;
   hits: number; falls: number; checkpoint: number; time: number; finished: boolean;
+  /** Seconds since the stage opened, running before the first move too: what drop gates keep time by. */
+  clock: number;
   held: SpeedInput;
 }
 export function createSpeedRun(stage: SpeedStage): SpeedRun {
@@ -37,7 +39,7 @@ export function createSpeedRun(stage: SpeedStage): SpeedRun {
     stage, s, d: 0, y: stage.at(s).y, v: 0, side: 0, up: 0, mode: 'ground',
     sliding: false, stomping: false, boosting: false, shedding: false, energy: 1, rail: null, hop: null, railCool: 0, target: null, dashed: false,
     padTime: 0, invulnerable: 0, coyote: 0, buffer: 0, slideTime: 0, homingTime: 0,
-    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, finished: false, held: NO_INPUT,
+    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, held: NO_INPUT,
   };
 }
 const toward = (a: number, b: number, by: number) => Math.abs(b - a) <= by ? b : a + Math.sign(b - a) * by;
@@ -80,7 +82,7 @@ export function stepSpeedRun(run: SpeedRun, input: SpeedInput, dt: number): Spee
 function step(run: SpeedRun, raw: SpeedInput, dt: number, events: SpeedEvent[]): void {
   const input = run.finished ? { ...NO_INPUT, y: -1 } : raw, before = run.held;
   const pressed = { jump: input.jump && !before.jump, attack: input.attack && !before.attack, slide: input.slide && !before.slide };
-  run.held = input;
+  run.held = input; run.clock += dt;
   // The clock starts with the first move.
   if (!run.finished && (run.time > 0 || run.v !== 0 || run.mode !== 'ground')) run.time += dt;
   for (const timer of ['padTime', 'invulnerable', 'coyote', 'buffer', 'railCool'] as const) run[timer] = Math.max(0, run[timer] - dt);
@@ -251,6 +253,12 @@ function touch(run: SpeedRun, events: SpeedEvent[]): void {
   for (const o of run.stage.obstacles) {
     if (Math.abs(o.s - run.s) > .9 || Math.abs(obstacleOffset(o, run.time) - run.d) > o.half + SPEED.radius || height >= o.hi || height + tall <= o.lo) continue;
     hurt(run, events);
+  }
+  // A gate that is down is a wall: it stops the knight without hurting.
+  for (const g of run.stage.gates) {
+    if (run.s < g.s - .6 || run.s > g.s + .4 || Math.abs(run.d) > g.half || height + tall <= gateFoot(g, run.clock, run.downTargets)) continue;
+    Object.assign(run, { s: g.s - .6, v: Math.min(run.v, 0), boosting: false, padTime: 0 } satisfies Partial<SpeedRun>);
+    if (run.mode === 'homing') Object.assign(run, { mode: 'air', target: null } satisfies Partial<SpeedRun>);
   }
   while (run.checkpoint + 1 < run.stage.checkpoints.length && run.s >= run.stage.checkpoints[run.checkpoint + 1].s) { run.checkpoint++; events.push('checkpoint'); }
   if (!run.finished && run.s >= run.stage.goal) { run.finished = true; run.boosting = false; run.padTime = 0; events.push('finish'); }

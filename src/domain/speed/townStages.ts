@@ -3,8 +3,9 @@ import { createSpeedStage, layOutPath, type Leg, type SpeedStage, type WayPoint 
 
 /**
  * The White City's own stage (docs/design/game-plan.md): one route through the real city, mixing dash runs with
- * side-on climbs. This is the first stretch of act 1, a prototype: from the south lighthouse along the harbour,
- * side-on up the north overlook's cliff, down the aqueduct and round the upper town to the palace square.
+ * side-on climbs and gates. This is the first stretch of act 1, a prototype: from the south lighthouse through the lower
+ * town and over the harbour, side-on up the north overlook's cliff, along the aqueduct and through the upper town, and
+ * side-on up round the main tower.
  */
 const subtitle = '白色王城 · 主關卡 第一幕';
 
@@ -14,23 +15,49 @@ const subtitle = '白色王城 · 主關卡 第一幕';
  */
 const ledge = (to: WayPoint): Leg => ({ to, side: true, gap: [0, Infinity] });
 
+/** Round the main tower, 13 m out from its centre: `deg` from the north of it, turning west, at height `y`. */
+const around = (deg: number, y: number): WayPoint => {
+  const a = deg * Math.PI / 180;
+  return [82 + 13 * Math.sin(a), 190 + 13 * Math.cos(a), y];
+};
+const climb = (deg: number, y: number, leg: Omit<Leg, 'to'> = {}): Leg => ({ ...leg, to: around(deg, y), side: true });
+
 const harbour = createSpeedStage({
   id: 'town-1', number: 'A1', title: '白城縱走', subtitle, theme: 'town',
-  description: '從南燈塔出發，沿著港口一路衝刺，攀上北眺望台的崖壁，再順著引水橋衝進上城，直抵王宮廣場。',
-  objective: '抵達王宮廣場', tip: '崖壁那段會轉成側面視角：看準平台的高度再跳，彈簧會把你送上一層。', times: [21, 27, 35, 46],
+  description: '從南燈塔出發，穿過下城街道、跳過港灣，攀上北眺望台的崖壁，順著引水橋衝進上城，最後繞著主塔一路爬上塔頂。',
+  objective: '登上主塔', tip: '紅色徽章的柵門要先打倒前面所有守衛才會升起；金色徽章的落閘會定時落下，看準時機穿過去。', times: [44, 54, 66, 86],
 }, layOutPath([-131, 34, 2], [
   // The south breakwater, round onto the quay.
-  { to: [-124, 14, 2], half: 4, checkpoint: [4, '南燈塔'], coins: [[6, 3, 0]] },
+  { to: [-124, 14, 2], half: 3, checkpoint: [4, '南燈塔'], coins: [[6, 3, 0]] },
   { to: [-100, -6, 2], coins: [[4, 5, 0]] },
-  { to: [-66, -15, 2], coins: [[6, 5, 0]] },
+  { to: [-66, -15, 2], gate: [20, 'drop', .5], coins: [[26, 2, 0]] },
   { to: [-50, -4, 2], checkpoint: [4, '南碼頭'] },
-  // North along the harbour quay.
-  { to: [-43, 18, 2], coins: [[2, 4, 0]] },
-  { to: [-42, 52, 2], low: [18], coins: [[4, 3, 0], [24, 2, 0]] },
-  { to: [-42.5, 124, 2], checkpoint: [6, '港口碼頭'], guards: [[30, -2], [30, 2]], high: [52], coins: [[10, 3, 0], [58, 3, 0]] },
-  { to: [-51, 166, 2], coins: [[6, 5, 0]] },
-  { to: [-63, 192, 2], pad: 10, coins: [[16, 2, 0]] },
-  { to: [-81, 222, 2], coins: [[4, 4, 0]] },
+  // Along the south quay and up the south street into the lower town, then down the quay steps again.
+  { to: [-28, -5, 2], low: [12], coins: [[4, 3, 0]] },
+  { to: [-8, -4.5, 2], guards: [[6, -1.2], [14, 1.2]], coins: [[16, 2, 0]] },
+  // Onto the street's own line before it climbs, so the turn does not swing the road into the terrace beside it.
+  { to: [-3.5, -2.5, 2] },
+  { to: [-3.76, -1, 2] },
+  { to: [-7.35, 18, 6], even: true, coins: [[4, 3, 0]] },
+  { to: [-7.75, 20, 6] },
+  { to: [-12, 30, 6], checkpoint: [4, '下城'] },
+  { to: [-21, 43, 6], high: [8], coins: [[12, 2, 0]] },
+  { to: [-27, 50.1, 6] },
+  { to: [-38, 51.6, 2], even: true },
+  { to: [-40, 51.9, 2] },
+  // North along the harbour quay, through the harbour master's gate.
+  { to: [-43.5, 64, 2], coins: [[4, 2, 0]] },
+  { to: [-42.5, 124, 2], checkpoint: [4, '港口碼頭'], guards: [[14, -1.2], [26, 1.2], [38, 0]], gate: [50, 'lock'], coins: [[54, 2, 0]] },
+  // Out over the harbour on crystals, onto rails, and back along the north breakwater.
+  { to: [-46, 140, 2], coins: [[4, 3, 0]] },
+  { to: [-62, 150, 2] },
+  { to: [-112, 150, 2], gap: [0, Infinity], crystals: [[14, 0], [31, 0], [48, 0]], halfAfter: 3 },
+  { to: [-122, 160, 2], checkpoint: [8, '港灣'] },
+  { to: [-128, 186, 4], rails: true },
+  { to: [-114, 200, 4], rails: true },
+  { to: [-96, 209, 2], gate: [6, 'drop', 2.2] },
+  { to: [-74, 213, 2], gate: [6, 'drop', 0] },
+  { to: [-84, 232, 2], coins: [[4, 3, 0]] },
   { to: [-94, 250, 2], checkpoint: [12, '崖下'] },
   // Side-on up past the overlook's cliffs: springs and ledges, round the corner, up again. The boost stays off here,
   // so every jump is made at a run; a ledge's top is long enough to land on from one.
@@ -39,25 +66,42 @@ const harbour = createSpeedStage({
   { to: [-96, 330, 16], side: true, coins: [[4, 2, 0]] },
   ledge([-96, 338, 18.5]), { to: [-95, 352, 18.5], side: true },
   ledge([-91, 360, 21]), { to: [-79, 366, 21], side: true, checkpoint: [3, '崖角'] },
-  { to: [-66, 367, 21], side: true },
-  { to: [-16, 367, 35], side: true, gap: [4, 38], spring: 0 },
-  { to: [-2, 367, 35], side: true, coins: [[4, 2, 0]] },
-  ledge([6, 367, 37.5]), { to: [20, 366, 37.5], side: true },
-  { to: [60, 345, 51.5], side: true, gap: [4, 38], spring: 0, halfAfter: 3 },
+  { to: [-50, 367, 21], side: true, guards: [[8, 0], [16, 0]], gate: [24, 'lock'] },
+  { to: [-2, 367, 35], side: true, gap: [4, 38], spring: 0 },
+  { to: [8, 367, 35], side: true, coins: [[4, 2, 0]] },
+  ledge([16, 367, 37.5]), { to: [30, 366, 37.5], side: true },
+  { to: [68, 343, 51.5], side: true, gap: [4, 38], spring: 0, halfAfter: 3 },
   // Down onto the aqueduct and along it to the upper town.
   { to: [72, 300, 38.53], checkpoint: [10, '引水橋'], coins: [[16, 6, 0]] },
-  { to: [118, 264, 33.32], even: true, low: [20], coins: [[34, 4, 0]] },
+  { to: [118, 264, 33.32], even: true, gate: [26, 'drop', 1], low: [44], coins: [[34, 2, 0], [50, 2, 0]] },
   { to: [121.9, 227, 30], even: true, checkpoint: [6, '引水橋頭'], coins: [[10, 4, 0]] },
-  // Round the upper town to the palace square, and on up the palace steps.
-  { to: [133, 190, 30], guards: [[14, -1.5], [14, 1.5]], coins: [[22, 2, 0]] },
-  { to: [128, 148, 30], high: [16], coins: [[24, 3, 0]] },
+  // Round the upper town, past its garrison, to the palace steps.
+  { to: [133, 190, 30], guards: [[6, -1], [18, 1], [30, 0]], gate: [36, 'lock'] },
+  { to: [128, 148, 30], high: [12], gate: [28, 'drop', 3], coins: [[20, 2, 0], [34, 2, 0]] },
   { to: [100, 131, 30], coins: [[6, 3, 0]] },
   { to: [84, 128, 30] },
   { to: [82, 133, 30] },
   { to: [82, 150, 36], even: true },
-  { to: [82, 154, 36] },
-  { to: [62, 160, 36] },
-  { to: [44, 166, 36] },
+  { to: [82, 154, 36], checkpoint: [2, '王宮前'] },
+  // Side-on: a spring onto the palace roof, and up round the main tower to the top of its shaft.
+  { to: [66, 158, 36], side: true },
+  { to: [62, 162, 36], side: true },
+  // Thrown high and slow, to clear the palace's front wall and come down on its roof.
+  { to: [62, 178, 52.4], side: true, gap: [2, Infinity], spring: 0, launch: [38, 18], halfAfter: 2.5 },
+  { to: [62, 196, 52.4], side: true },
+  { to: [70, 203, 52.4], side: true },
+  { to: around(0, 52.4), side: true, coins: [[2, 2, 0]] },
+  climb(45, 54.4, { even: true, coins: [[2, 2, 0]] }), climb(90, 56.4, { even: true }),
+  climb(150, 56.4, { gate: [6, 'drop', 1.5], checkpoint: [1, '主塔'] }), climb(190, 56.4, { guards: [[4, 0]] }),
+  climb(230, 58.9, { gap: [0, Infinity] }), climb(295, 58.9, { coins: [[4, 2, 0]] }),
+  climb(335, 61.4, { gap: [0, Infinity] }), climb(400, 61.4),
+  climb(440, 63.9, { gap: [0, Infinity] }), climb(505, 63.9, { coins: [[4, 2, 0]] }),
+  climb(588, 69.9, { gap: [2, 14], spring: 0, launch: [30, 14] }),
+  // Guards far enough past the spring that no homing dash from it reaches them, and a run-up after their gate.
+  climb(650, 69.9), climb(760, 69.9, { guards: [[10, 0], [16, 0]], gate: [21, 'lock'] }), climb(800, 69.9),
+  climb(840, 72.4, { gap: [0, Infinity] }), climb(900, 72.4, { coins: [[4, 2, 0]] }),
+  climb(960, 75, { even: true }), climb(1040, 75), climb(1100, 75),
+  climb(1140, 77.5, { gap: [0, Infinity] }), climb(1440, 84, { even: true }),
 ]));
 
 export const TOWN_SPEED_STAGES: readonly (SpeedStage & { readonly id: StageId })[] = [harbour];
