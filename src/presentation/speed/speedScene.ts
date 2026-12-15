@@ -30,6 +30,7 @@ import { createHubAudio } from '../audio/hubAudio';
 import { waitForAudioReadiness } from '../audio/audioReadiness';
 import { pilot } from '../../domain/speed/speedPilot';
 import type { SpeedStage } from '../../domain/speed/speedStage';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { SPEED, charging, createSpeedRun, homingTarget, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../domain/speed/speedRun';
 import { createSpeedAudio } from './speedAudio';
 import { createSpeedEffects } from './speedEffects';
@@ -37,16 +38,66 @@ import { loadSpeedGuards } from './speedGuards';
 import { createSpeedInput } from './speedInput';
 import { createSpeedStance } from './speedStance';
 import { SPEED_SEA_Y, createSpeedWorld } from './speedWorld';
+import { insideCity } from '../../domain/city/cityPlan';
 
 /** Metres behind and above the feet. The height clears the top of a high beam, which the camera passes straight over. */
-const CAMERA = { distance: 3.8, height: 3.2, lookAhead: 8, lookHeight: .7 } as const;
+const CAMERA = { distance: 6, height: 3.4, lookAhead: 10, lookHeight: .8 } as const;
 /** An ordinary jump lifts the camera half as far, which keeps the landing spot in view; a spring takes it along. */
 const rise = (height: number) => height < 3 ? height * .5 : height - 1.5;
 /** Only what stands near the knight casts: casters all along the route would stretch the shadow map until nothing shows. */
 const CAST = { behind: 60, ahead: 130, every: 20 } as const;
 const LEAN = { slide: 1, boost: -.32, run: -.12 } as const;
-/** Side-on: how far to the right of the route the camera stands, how much higher, and how far ahead it looks. */
-const SIDE = { distance: 13, height: 2.2, lead: 4 } as const;
+/**
+ * Side-on: how far to the right of the route the camera stands (and the closest it comes in, where the city is in the
+ * way), how much higher, and how far ahead it looks.
+ */
+const SIDE = { distance: 16, closest: 11, height: 3, lead: 5 } as const;
+
+/**
+ * How far the camera has to rise for nothing of the real city (the hillside, a terrace, a building, a tower) to stand
+ * between it and what it looks at.
+ */
+function sightLift(eye: { x: number; y: number; z: number }, look: { x: number; y: number; z: number }): number {
+  for (let lift = 0; lift < SIGHT.most; lift += SIGHT.step) {
+    let clear = true;
+    for (let i = 1; i <= SIGHT.samples && clear; i++) {
+      const t = i / SIGHT.samples;
+      clear = !insideCity(look.x + (eye.x - look.x) * t, look.y + (eye.y + lift - look.y) * t, look.z + (eye.z - look.z) * t);
+    }
+    if (clear) return lift;
+  }
+  return SIGHT.most;
+}
+const SIGHT = { most: 24, step: 3, samples: 6 } as const;
+
+/** Side-on, a tree on the hillside between the camera and the road would hide the knight: those few are left out. */
+function clearSideView(stage: SpeedStage, trees: readonly AbstractMesh[]): void {
+  const lines: [x: number, z: number, rightX: number, rightZ: number][] = [];
+  for (let s = 0; s < stage.length; s += 2) if (stage.side(s)) {
+    const on = stage.position(s, 0, 0), right = stage.position(s, 1, 0);
+    lines.push([on.x, on.z, right.x - on.x, right.z - on.z]);
+  }
+  for (const tree of trees) {
+    const { x, z } = tree.position;
+    const between = lines.some(([lx, lz, rx, rz]) => { const across = (x - lx) * rx + (z - lz) * rz, along = (z - lz) * rx - (x - lx) * rz; return across > 0 && across < SIDE.distance + 3 && Math.abs(along) < 4; });
+    if (between) tree.setEnabled(false);
+  }
+}
+
+/** Side-on, how far out the camera can stand with nothing of the city between it and the knight: it comes in closer. */
+function sideReach(stage: SpeedStage, s: number, y: number): number {
+  const look = stage.position(s, 0, y + 1);
+  for (let reach = SIDE.distance; reach > SIDE.closest; reach -= 2) {
+    const eye = stage.position(s, reach, y + SIDE.height);
+    let clear = true;
+    for (let i = 1; i <= SIGHT.samples * 2 && clear; i++) {
+      const t = i / (SIGHT.samples * 2);
+      clear = !insideCity(look.x + (eye.x - look.x) * t, look.y + (eye.y - look.y) * t, look.z + (eye.z - look.z) * t);
+    }
+    if (clear) return reach;
+  }
+  return SIDE.closest;
+}
 
 /**
  * Out of the city the air is clearer, to see the hills or the sea a long way off, and shade takes the colour
@@ -105,6 +156,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       // The finished city, as the region builds it. Its bodies are only there because the builders make them.
       scene.enablePhysics(Vector3.Zero(), new HavokPlugin(true, await loadHavok()));
       const city = createCityWorld(scene, false), dressing = await createCityDressing(scene);
+      clearSideView(stage, scene.meshes.filter(mesh => mesh.name.startsWith('city-hill-crown-') || mesh.name.startsWith('city-hill-trunk-')));
       castCity = createNearCasters(shadows, [...city.casters, ...dressing.casters], 70);
       shadows.receive(...city.receivers, ...dressing.receivers);
       createTownSea(scene);
@@ -142,7 +194,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       cast = near;
     };
 
-    let side = 0, lean = 0, roll = 0, cameraD = 0, cameraHeight = 0, cameraBack = 0, fov = 1, trail = false;
+    let side = 0, reach: number = SIDE.distance, sight = 0, lean = 0, roll = 0, cameraD = 0, cameraHeight = 0, cameraBack = 0, fov = 1, trail = false;
     const pose = (dt: number) => {
       const ease = (rate: number) => 1 - Math.exp(-rate * dt), at = stage.at(run.s), feet = stage.position(run.s, run.d, run.y), afoot = run.mode === 'ground' || run.mode === 'rail';
       lean += ((run.sliding ? LEAN.slide : charging(run) ? LEAN.boost : Math.abs(run.v) > 20 ? LEAN.run : 0) + (afoot ? Math.atan(at.slope) : 0) - lean) * ease(16);
@@ -166,8 +218,17 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       // Side-on, the camera stands off to the right of the route, level with the knight, and looks across at it.
       side += ((stage.side(run.s) ? 1 : 0) - side) * ease(2.5);
       if (side > .001) {
-        const across = stage.position(run.s + SIDE.lead, SIDE.distance, at.y + cameraHeight + SIDE.height), onto = stage.position(run.s + SIDE.lead, 0, at.y + cameraHeight + 1);
+        // In quickly where the city comes in the way, back out slowly.
+        if (stage.theme === 'town') { const want = sideReach(stage, run.s + SIDE.lead, at.y + cameraHeight); reach += (want - reach) * ease(want < reach ? 14 : 2); }
+        const across = stage.position(run.s + SIDE.lead, reach, at.y + cameraHeight + SIDE.height), onto = stage.position(run.s + SIDE.lead, 0, at.y + cameraHeight + 1);
         for (const axis of ['x', 'y', 'z'] as const) { eye[axis] += (across[axis] - eye[axis]) * side; look[axis] += (onto[axis] - look[axis]) * side; }
+      }
+      // In the real city a hillside or a building can come between the camera and the knight: the camera rises over it,
+      // quickly, and settles back slowly once the way is clear.
+      if (stage.theme === 'town') {
+        const want = sightLift(eye, look);
+        sight += (want - sight) * ease(want > sight ? 7 : 1.5);
+        eye.y += sight;
       }
       camera.fov = fov; camera.position.set(eye.x, eye.y, eye.z); camera.setTarget(new Vector3(look.x, look.y, look.z));
 

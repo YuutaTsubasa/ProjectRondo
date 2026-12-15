@@ -18,20 +18,21 @@ export interface Spring { readonly s: number; readonly half: number; readonly up
 export interface Pad { readonly s: number; readonly half: number }
 /**
  * A portcullis across the road. A `lock` gate stays down until every guard it names is beaten; a `drop` gate falls and
- * rises on a clock (`GATE`), `phase` seconds into it at the start, and can be slid under while it is half down.
+ * rises on a clock (`GATE`), `phase` seconds into it at the start. A drop gate never comes lower than `GATE.low`, so
+ * a slide always goes under it at full speed: it asks for the slide, never for a wait.
  */
 export interface Gate { readonly kind: 'lock' | 'drop'; readonly s: number; readonly half: number; readonly guards: readonly number[]; readonly phase: number }
-/** A drop gate's clock, seconds: up, falling, down, rising. `top` is the height of its bars' foot when fully up. */
-export const GATE = { up: 1.9, fall: .45, down: 1.5, rise: .65, top: 4.2 } as const;
+/** A drop gate's clock, seconds: up, falling, down, rising. `top` and `low` are the heights of its bars' foot, up and down. */
+export const GATE = { up: 1.9, fall: .45, down: 1.5, rise: .65, top: 4.2, low: 1.05 } as const;
 const GATE_PERIOD = GATE.up + GATE.fall + GATE.down + GATE.rise;
 /** How high the foot of the gate's bars is at `time`, metres above the road. */
 export function gateFoot(gate: Gate, time: number, down: ReadonlySet<number>): number {
   if (gate.kind === 'lock') return gate.guards.every(i => down.has(i)) ? GATE.top : 0;
   let t = ((time + gate.phase) % GATE_PERIOD + GATE_PERIOD) % GATE_PERIOD;
   if (t < GATE.up) return GATE.top;
-  if ((t -= GATE.up) < GATE.fall) return GATE.top * (1 - t / GATE.fall);
-  if ((t -= GATE.fall) < GATE.down) return 0;
-  return GATE.top * (t - GATE.down) / GATE.rise;
+  if ((t -= GATE.up) < GATE.fall) return GATE.top - (GATE.top - GATE.low) * t / GATE.fall;
+  if ((t -= GATE.fall) < GATE.down) return GATE.low;
+  return GATE.low + (GATE.top - GATE.low) * (t - GATE.down) / GATE.rise;
 }
 export interface Coin { readonly s: number; readonly d: number; readonly y: number }
 export interface Checkpoint { readonly s: number; readonly label: string }

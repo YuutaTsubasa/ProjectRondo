@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { GATE, createSpeedStage, gateFoot, layOut, type Gate } from '../../../src/domain/speed/speedStage';
-import { createSpeedRun, stepSpeedRun, type SpeedInput } from '../../../src/domain/speed/speedRun';
+import { SPEED, createSpeedRun, stepSpeedRun, type SpeedInput } from '../../../src/domain/speed/speedRun';
 import { pilot } from '../../../src/domain/speed/speedPilot';
 
 const RUN: SpeedInput = { x: 0, y: 1, jump: false, attack: false, slide: false, boost: false };
 const text = { id: 'course', number: 'T', title: 't', subtitle: 't', description: 't', objective: 't', tip: 't', times: [60, 70, 80, 90] } as const;
 
 describe('gates', () => {
-  it('a drop gate is up, falls, stays down and rises on its clock', () => {
+  it('a drop gate is up, falls to slide height, stays there and rises on its clock', () => {
     const gate: Gate = { kind: 'drop', s: 0, half: 3, guards: [], phase: 0 };
     expect(gateFoot(gate, .5, new Set())).toBe(GATE.top);
-    expect(gateFoot(gate, GATE.up + GATE.fall / 2, new Set())).toBeCloseTo(GATE.top / 2);
-    expect(gateFoot(gate, GATE.up + GATE.fall + .1, new Set())).toBe(0);
+    expect(gateFoot(gate, GATE.up + GATE.fall / 2, new Set())).toBeCloseTo((GATE.top + GATE.low) / 2);
+    expect(gateFoot(gate, GATE.up + GATE.fall + .1, new Set())).toBe(GATE.low);
     const period = GATE.up + GATE.fall + GATE.down + GATE.rise;
     expect(gateFoot(gate, period + .5, new Set())).toBe(GATE.top);
-    expect(gateFoot({ ...gate, phase: GATE.up + GATE.fall + .1 }, 0, new Set())).toBe(0);
+    expect(gateFoot({ ...gate, phase: GATE.up + GATE.fall + .1 }, 0, new Set())).toBe(GATE.low);
+    // Never so low that a slide would not go under it.
+    expect(GATE.low).toBeGreaterThan(SPEED.slideHeight);
   });
 
   it('a lock gate waits for every guard it names, and lays out with its own piece\'s guards', () => {
@@ -43,7 +45,12 @@ describe('gates', () => {
     ]));
     for (const fps of [30, 60, 144]) {
       const run = createSpeedRun(stage);
-      for (let i = 0; i < fps * 30 && !run.finished; i++) stepSpeedRun(run, pilot(run), 1 / fps);
+      let slowest = Infinity;
+      for (let i = 0; i < fps * 30 && !run.finished; i++) {
+        stepSpeedRun(run, pilot(run), 1 / fps);
+        if (run.s > 140 && run.s < 151) slowest = Math.min(slowest, run.v);
+      }
+      expect(slowest, `${fps} fps`).toBeGreaterThan(20);
       expect([run.finished, run.hits, run.falls], `${fps} fps`).toEqual([true, 0, 0]);
     }
   });

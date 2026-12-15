@@ -17,7 +17,8 @@ export function createSpeedGates(kit: SpeedKit): { update(run: SpeedRun): void }
   const { scene, stage, palace, place, box, casters } = kit, iron = kit.paint('gate-iron', '#30333b', .05), red = kit.paint('gate-red', '#c8323c', .6);
   const gates = stage.gates.map((gate, n) => {
     const width = gate.half * 2 + .3, frame: Mesh[] = [];
-    for (const side of [-1, 1]) frame.push(place(box(1, HOUSE + 3.6, 1.6, palace.light), gate.s, side * (gate.half + .7), (HOUSE + 3.6) / 2));
+    // Side-on, the camera stands off to the right of the road: a post on that side would stand between it and the knight.
+    for (const side of stage.side(gate.s) ? [-1] : [-1, 1]) frame.push(place(box(1, HOUSE + 3.6, 1.6, palace.light), gate.s, side * (gate.half + .7), (HOUSE + 3.6) / 2));
     frame.push(place(box(width + 2.4, 3.6, 2, palace.light), gate.s, 0, HOUSE + 1.8), place(box(width + 2.6, .3, 2.1, palace.gold), gate.s, 0, HOUSE + .15));
     const crest = place(box(1.4, 1.4, 2.2, gate.kind === 'lock' ? red : palace.gold), gate.s, 0, HOUSE + 1.9);
     crest.rotation.z = Math.PI / 4;

@@ -79,8 +79,16 @@ export function stepSpeedRun(run: SpeedRun, input: SpeedInput, dt: number): Spee
   return events;
 }
 
+/**
+ * Side-on, the route runs across the screen with the way on to the right, so right is on and left is back. Up still
+ * runs on too, whichever of the two is pushed further.
+ */
+function sideOn(input: SpeedInput): SpeedInput {
+  return { ...input, x: 0, y: Math.abs(input.x) > Math.abs(input.y) ? input.x : input.y };
+}
+
 function step(run: SpeedRun, raw: SpeedInput, dt: number, events: SpeedEvent[]): void {
-  const input = run.finished ? { ...NO_INPUT, y: -1 } : raw, before = run.held;
+  const input = run.finished ? { ...NO_INPUT, y: -1 } : run.stage.side(run.s) ? sideOn(raw) : raw, before = run.held;
   const pressed = { jump: input.jump && !before.jump, attack: input.attack && !before.attack, slide: input.slide && !before.slide };
   run.held = input; run.clock += dt;
   // The clock starts with the first move.
@@ -142,7 +150,8 @@ function runOnRoad(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEv
   if (input.slide && !run.sliding && run.v > 6) { run.sliding = true; run.slideTime = 0; if (run.v < 30) run.v += SPEED.slideKick; events.push('slide'); }
   if (run.sliding) {
     run.slideTime += dt; run.v -= SPEED.slideDrag * dt;
-    const under = run.stage.obstacles.some(o => o.kind === 'high' && Math.abs(o.s - run.s) < 1.5);
+    const under = run.stage.obstacles.some(o => o.kind === 'high' && Math.abs(o.s - run.s) < 1.5)
+      || run.stage.gates.some(g => g.kind === 'drop' && Math.abs(g.s - run.s) < 1.5 && gateFoot(g, run.clock, run.downTargets) < SPEED.height);
     if ((!input.slide && run.slideTime > .3 && !under) || run.v < 3.5) run.sliding = false;
   } else if (!run.boosting) {
     if (input.y > .15) {
@@ -254,10 +263,11 @@ function touch(run: SpeedRun, events: SpeedEvent[]): void {
     if (Math.abs(o.s - run.s) > .9 || Math.abs(obstacleOffset(o, run.time) - run.d) > o.half + SPEED.radius || height >= o.hi || height + tall <= o.lo) continue;
     hurt(run, events);
   }
-  // A gate that is down is a wall: it stops the knight without hurting.
+  // A gate that is down is a wall: it stops the knight without hurting. A boost held against it stays on, rather than
+  // ending and starting again every step.
   for (const g of run.stage.gates) {
     if (run.s < g.s - .6 || run.s > g.s + .4 || Math.abs(run.d) > g.half || height + tall <= gateFoot(g, run.clock, run.downTargets)) continue;
-    Object.assign(run, { s: g.s - .6, v: Math.min(run.v, 0), boosting: false, padTime: 0 } satisfies Partial<SpeedRun>);
+    Object.assign(run, { s: g.s - .6, v: Math.min(run.v, 0), padTime: 0 } satisfies Partial<SpeedRun>);
     if (run.mode === 'homing') Object.assign(run, { mode: 'air', target: null } satisfies Partial<SpeedRun>);
   }
   while (run.checkpoint + 1 < run.stage.checkpoints.length && run.s >= run.stage.checkpoints[run.checkpoint + 1].s) { run.checkpoint++; events.push('checkpoint'); }
