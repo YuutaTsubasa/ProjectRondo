@@ -1,5 +1,6 @@
 import type { StageId } from '../stage/stageIds';
-import { createSpeedStage, layOutPath, type Leg, type SpeedStage, type WayPoint } from './speedStage';
+import { SEA_Y, citySurfaceHeight } from '../city/cityPlan';
+import { createSpeedStage, layOutPath, type Floor, type Leg, type SpeedStage, type WayPoint } from './speedStage';
 
 /**
  * The White City's own stage (docs/design/game-plan.md): one route through the real city, mixing dash runs with
@@ -24,6 +25,12 @@ const around = (deg: number, y: number): WayPoint => {
   return [82 + 13 * Math.sin(a), 190 + 13 * Math.cos(a), y];
 };
 const climb = (deg: number, y: number, leg: Omit<Leg, 'to'> = {}): Leg => ({ ...leg, to: around(deg, y), side: true });
+
+/** The city's streets, terraces and decks hold the knight wherever it leaves the route. The sea does not. */
+const cityFloor: Floor = (x, z, ceiling) => {
+  const y = citySurfaceHeight(x, z, ceiling);
+  return y !== null && y > SEA_Y + .5 ? y : null;
+};
 
 const harbour = createSpeedStage({
   id: 'town-1', number: 'A1', title: '白城縱走', subtitle, theme: 'town',
@@ -84,21 +91,21 @@ const harbour = createSpeedStage({
   { to: [133, 190, 30], guards: [[6, -1], [18, 1], [30, 0]], gate: [36, 'lock'] },
   { to: [128, 148, 30], high: [12], gate: [28, 'drop', 3], coins: [[20, 2, 0], [34, 2, 0]] },
   { to: [110, 141, 30], checkpoint: [4, '王宮前'], coins: [[8, 2, 0]] },
-  // Thrown high and fast: 22 m up, and clear of the front wall before coming down on the roof.
-  { to: [86, 165, 52.4], gap: [3, Infinity], spring: 0, launch: [44, 26], halfAfter: 2.5 },
+  // Thrown high: 29.5 m up, clear of the front wall and down on a deck laid over the palace roof, whose slates reach 57 m.
+  { to: [86, 165, 59.5], gap: [3, Infinity], spring: 0, launch: [50, 22], halfAfter: 2.5 },
   // Side-on, up round the main tower to the top of its shaft.
-  { to: around(0, 52.4), coins: [[6, 2, 0]] },
-  climb(45, 54.4, { even: true, coins: [[2, 2, 0]] }), climb(90, 56.4, { even: true }),
-  climb(150, 56.4, { gate: [6, 'drop', 1.5], checkpoint: [1, '主塔'] }), climb(190, 56.4, { guards: [[4, 0]] }),
-  climb(230, 58.9, { gap: [0, Infinity] }), climb(295, 58.9, { coins: [[4, 2, 0]] }),
-  climb(335, 61.4, { gap: [0, Infinity] }), climb(400, 61.4),
-  climb(440, 63.9, { gap: [0, Infinity] }), climb(505, 63.9, { coins: [[4, 2, 0]] }),
-  climb(588, 69.9, { gap: [2, 14], spring: 0, launch: [30, 14] }),
+  { to: around(0, 59.5), coins: [[6, 2, 0]] },
+  climb(45, 61.5, { even: true, coins: [[2, 2, 0]] }), climb(90, 63.5, { even: true }),
+  climb(150, 63.5, { gate: [6, 'drop', 1.5], checkpoint: [1, '主塔'] }), climb(190, 63.5, { guards: [[4, 0]] }),
+  climb(230, 66.0, { gap: [0, Infinity] }), climb(295, 66.0, { coins: [[4, 2, 0]] }),
+  climb(335, 68.5, { gap: [0, Infinity] }), climb(400, 68.5),
+  climb(440, 71.0, { gap: [0, Infinity] }), climb(505, 71.0, { coins: [[4, 2, 0]] }),
+  climb(588, 77.0, { gap: [2, 14], spring: 0, launch: [30, 14] }),
   // Guards far enough past the spring that no homing dash from it reaches them, and a run-up after their gate.
-  climb(650, 69.9), climb(760, 69.9, { guards: [[10, 0], [16, 0]], gate: [21, 'lock'] }), climb(800, 69.9),
-  climb(840, 72.4, { gap: [0, Infinity] }), climb(900, 72.4, { coins: [[4, 2, 0]] }),
-  climb(960, 75, { even: true }), climb(1040, 75), climb(1100, 75),
-  climb(1140, 77.5, { gap: [0, Infinity] }), climb(1440, 84, { even: true }),
-]));
+  climb(650, 77.0), climb(760, 77.0, { guards: [[10, 0], [16, 0]], gate: [21, 'lock'] }), climb(800, 77.0),
+  climb(840, 79.5, { gap: [0, Infinity] }), climb(900, 79.5, { coins: [[4, 2, 0]] }),
+  climb(960, 82.1, { even: true }), climb(1040, 82.1), climb(1100, 82.1),
+  climb(1140, 84.6, { gap: [0, Infinity] }), climb(1440, 91.1, { even: true }),
+]), cityFloor);
 
 export const TOWN_SPEED_STAGES: readonly (SpeedStage & { readonly id: StageId })[] = [harbour];

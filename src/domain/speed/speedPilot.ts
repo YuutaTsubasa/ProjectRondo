@@ -6,7 +6,7 @@ export function pilot(run: SpeedRun, useBoost = true): SpeedInput {
   const { obstacles, rails, roads, targets, laneHalf, roadAt } = run.stage;
   const reach = (seconds: number, least: number) => Math.max(least, run.v * seconds);
   const within = (s: number, behind: number, ahead: number) => s > run.s - behind && s < run.s + ahead;
-  const target = homingTarget(run), boost = useBoost && target === null && run.energy > (run.boosting ? 0 : .45);
+  const target = homingTarget(run), boost = useBoost && !run.stage.side(run.s) && target === null && run.energy > (run.boosting ? 0 : .45);
   const input = { x: 0, y: 1, jump: false, attack: false, slide: false, boost };
 
   if (run.mode === 'rail') {

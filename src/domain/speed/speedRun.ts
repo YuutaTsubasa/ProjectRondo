@@ -4,7 +4,7 @@ import { gateFoot, obstacleOffset, type Rail, type SpeedStage } from './speedSta
 export const SPEED = {
   gravity: 38, slopeGravity: 22, jump: 14.8,
   run: 34, boost: 66, boostAccel: 58, boostKick: 14, boostSeconds: 3.6, boostDrop: 80,
-  brake: 78, coast: 26, reverse: 8,
+  brake: 78, coast: 26, reverse: 12, sideBack: 20,
   side: 12, boostSide: 14, sidePull: 120, edge: .7,
   slideKick: 3.5, slideDrag: 5, stomp: 78,
   homing: 62, homingRange: 25, airDash: 46, bounceUp: 13, bounceForward: 26,
@@ -13,6 +13,11 @@ export const SPEED = {
   height: 1.75, slideHeight: .8, radius: .42, coinEnergy: .045,
 } as const;
 const COYOTE = .1, BUFFER = .13, FALL = 25, STEP = 1 / 120;
+/**
+ * Off the road: ground up to `STEP_UP` higher is stepped onto and anything higher up to `HEAD` is a wall. Ground from
+ * which neither end of the road round it can be jumped back to (`CLIMB` up) is a pit, and ends the try after `TRAPPED`.
+ */
+const STEP_UP = .5, HEAD = 2.6, CLIMB = 2.6, TRAPPED = .6;
 
 export interface SpeedInput { readonly x: number; readonly y: number; readonly jump: boolean; readonly attack: boolean; readonly slide: boolean; readonly boost: boolean }
 export const NO_INPUT: SpeedInput = { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false };
@@ -29,6 +34,8 @@ export interface SpeedRun {
   padTime: number; invulnerable: number; coyote: number; buffer: number; slideTime: number; homingTime: number;
   readonly downTargets: Set<number>; readonly takenCoins: Set<number>;
   hits: number; falls: number; checkpoint: number; time: number; finished: boolean;
+  /** Seconds spent on ground off the road with no way back up to it. */
+  stuck: number;
   /** Seconds since the stage opened, running before the first move too: what drop gates keep time by. */
   clock: number;
   held: SpeedInput;
@@ -39,7 +46,7 @@ export function createSpeedRun(stage: SpeedStage): SpeedRun {
     stage, s, d: 0, y: stage.at(s).y, v: 0, side: 0, up: 0, mode: 'ground',
     sliding: false, stomping: false, boosting: false, shedding: false, energy: 1, rail: null, hop: null, railCool: 0, target: null, dashed: false,
     padTime: 0, invulnerable: 0, coyote: 0, buffer: 0, slideTime: 0, homingTime: 0,
-    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, held: NO_INPUT,
+    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, held: NO_INPUT, stuck: 0,
   };
 }
 const toward = (a: number, b: number, by: number) => Math.abs(b - a) <= by ? b : a + Math.sign(b - a) * by;
@@ -66,7 +73,7 @@ export function restartAt(run: SpeedRun, checkpoint: number): void {
   const { s } = run.stage.checkpoints[checkpoint];
   Object.assign(run, {
     checkpoint, s, d: 0, y: run.stage.at(s).y, v: 0, side: 0, up: 0, mode: 'ground', sliding: false, stomping: false, boosting: false, shedding: false,
-    rail: null, hop: null, railCool: 0, target: null, dashed: false, padTime: 0, buffer: 0, coyote: 0, invulnerable: 1.2, energy: Math.max(run.energy, .6),
+    rail: null, hop: null, railCool: 0, target: null, dashed: false, padTime: 0, buffer: 0, coyote: 0, invulnerable: 1.2, energy: Math.max(run.energy, .6), stuck: 0,
   } satisfies Partial<SpeedRun>);
   for (const i of run.downTargets) if (run.stage.targets[i].s > s) run.downTargets.delete(i);
   for (const i of run.takenCoins) if (run.stage.coins[i].s > s) run.takenCoins.delete(i);
@@ -109,13 +116,13 @@ function step(run: SpeedRun, raw: SpeedInput, dt: number, events: SpeedEvent[]):
     else if (run.mode === 'air') fly(run, input, dt, events);
   }
   touch(run, events);
-  if (run.y < run.stage.at(run.s).y - FALL) { run.falls++; events.push('fall'); restartAt(run, run.checkpoint); }
+  run.stuck = trapped(run) ? run.stuck + dt : 0;
+  if (run.y < run.stage.at(run.s).y - FALL || run.stuck > TRAPPED) { run.falls++; events.push('fall'); restartAt(run, run.checkpoint); }
 }
 
 function boost(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[]): void {
   const was = run.boosting;
-  // Side-on stretches are climbs, measured for a run: a boost would carry the knight over every ledge.
-  run.boosting = input.boost && !run.stage.side(run.s) && !run.sliding && !run.stomping && run.mode !== 'homing' && run.energy > 0 && (was || run.energy > .08);
+  run.boosting = input.boost && !run.sliding && !run.stomping && run.mode !== 'homing' && run.energy > 0 && (was || run.energy > .08);
   if (run.boosting) {
     run.energy = Math.max(0, run.energy - dt / SPEED.boostSeconds); run.shedding = false;
     if (!was) {
@@ -155,16 +162,46 @@ function runOnRoad(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEv
     if ((!input.slide && run.slideTime > .3 && !under) || run.v < 3.5) run.sliding = false;
   } else if (!run.boosting) {
     if (input.y > .15) {
-      if (run.v < SPEED.run) run.v = Math.min(SPEED.run, run.v + (run.v < 12 ? 32 : run.v < 24 ? 17 : 8) * input.y * dt);
+      if (run.v < 0) run.v = toward(run.v, 0, SPEED.brake * dt);
+      else if (run.v < SPEED.run) run.v = Math.min(SPEED.run, run.v + (run.v < 12 ? 32 : run.v < 24 ? 17 : 8) * input.y * dt);
       else run.v -= 4.5 * dt;
-    } else if (input.y < -.3) run.v = toward(run.v, run.finished ? 0 : -SPEED.reverse, SPEED.brake * dt);
-    else run.v = toward(run.v, 0, SPEED.coast * dt);
+    } else if (input.y < -.3) {
+      // Side-on, back is only the other way along the screen, and runs as on does.
+      if (run.stage.side(run.s) && !run.finished && run.v <= 0) run.v = Math.max(-SPEED.sideBack, run.v + (run.v > -12 ? 32 : 17) * input.y * dt);
+      else run.v = toward(run.v, run.finished ? 0 : -SPEED.reverse, SPEED.brake * dt);
+    } else run.v = toward(run.v, 0, SPEED.coast * dt);
   }
-  if (run.v > 6) run.v -= run.stage.at(run.s).slope * SPEED.slopeGravity * dt;
+  if (Math.abs(run.v) > 6) run.v -= run.stage.at(run.s).slope * SPEED.slopeGravity * dt;
   steer(run, input, dt);
-  run.s = Math.max(1, run.s + run.v * dt);
-  if (run.stage.roadAt(run.s)) run.y = run.stage.at(run.s).y;
+  walk(run, dt);
+}
+
+/** What is underfoot at `s`: a height, a wall too high to step onto, or nothing. */
+function footing(run: SpeedRun, s: number): number | 'wall' | null {
+  const { stage } = run;
+  let y: number | null;
+  if (stage.roadAt(s)) y = stage.at(s).y;
+  else { const p = stage.position(s, run.d, 0); y = stage.floor(p.x, p.z, run.y + HEAD); }
+  return y !== null && y > run.y + STEP_UP ? 'wall' : y;
+}
+
+/** On foot, along the road or, off it, over whatever ground the place has there; a drop is fallen from. */
+function walk(run: SpeedRun, dt: number): void {
+  const { stage } = run, from = run.s, to = Math.max(1, run.s + run.v * dt);
+  if (stage.roadAt(from) && stage.roadAt(to)) { run.s = to; run.y = stage.at(to).y; return; }
+  const y = footing(run, to);
+  if (y === 'wall') { run.v = 0; return; }
+  run.s = to;
+  if (y !== null && y >= run.y - STEP_UP) run.y = y;
   else { run.mode = 'air'; run.sliding = run.dashed = false; run.up = 0; run.coyote = COYOTE; }
+}
+
+/** On ground off the road, lower than a jump reaches up to the road on either side of it. */
+function trapped(run: SpeedRun): boolean {
+  const { stage } = run;
+  if (run.mode !== 'ground' || stage.roadAt(run.s)) return false;
+  const before = stage.roads.filter(r => r.to < run.s).at(-1), after = stage.roads.find(r => r.from > run.s);
+  return [before?.to, after?.from].every(s => s === undefined || stage.at(s).y - run.y > CLIMB);
 }
 
 function jump(run: SpeedRun, events: SpeedEvent[]): void {
@@ -180,24 +217,40 @@ function dash(run: SpeedRun, events: SpeedEvent[]): void {
 }
 
 function fly(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[]): void {
+  const { stage } = run;
   if (!run.stomping) run.up -= SPEED.gravity * dt;
-  if (input.y < -.3) run.v = toward(run.v, 0, 40 * dt);
+  if (stage.side(run.s)) {
+    // Side-on, the knight can be steered back the way it came in the air as on foot.
+    if (input.y < -.3) run.v = toward(run.v, run.finished ? 0 : -SPEED.sideBack, 40 * dt);
+    else if (input.y > .15 && run.v < SPEED.run) run.v = Math.min(SPEED.run, run.v + (run.v < 0 ? 40 : 10) * dt);
+  } else if (input.y < -.3) run.v = toward(run.v, 0, 40 * dt);
   else if (input.y > .15 && run.v < SPEED.run) run.v = Math.min(SPEED.run, run.v + 10 * dt);
   steer(run, input, dt);
-  const was = run.y - run.stage.at(run.s).y, from = run.s;
+  const was = run.y - stage.at(run.s).y, from = run.s, high = run.y;
   run.s = Math.max(1, run.s + run.v * dt); run.y += run.up * dt;
-  const ground = run.stage.at(run.s).y;
-  if (run.y > ground) return;
-  const rail = run.railCool > 0 ? undefined : run.stage.rails.filter(r => run.s >= r.from && run.s <= r.to && Math.abs(r.d - run.d) <= SPEED.railCatch)
+  const ground = stage.at(run.s).y, road = stage.roadAt(run.s);
+  const land = (y: number) => { Object.assign(run, { mode: 'ground', y, up: 0, stomping: false, dashed: false, coyote: 0 } satisfies Partial<SpeedRun>); events.push('land'); };
+  if (road) {
+    if (run.y > ground) return;
+    // Just below the surface still lands on it; lower than that is the end face of the road.
+    if (was >= -.9) land(ground);
+    else if (!stage.roadAt(from)) { run.s = from; run.v = 0; }
+    return;
+  }
+  const rail = run.railCool > 0 || run.y > ground ? undefined : stage.rails.filter(r => run.s >= r.from && run.s <= r.to && Math.abs(r.d - run.d) <= SPEED.railCatch)
     .sort((a, b) => Math.abs(a.d - run.d) - Math.abs(b.d - run.d))[0];
-  if (rail && !run.stage.roadAt(run.s) && was >= -1.2) {
+  if (rail && was >= -1.2) {
     Object.assign(run, { mode: 'rail', rail, hop: { from: run.d, t: 0 }, y: ground, up: 0, side: 0, stomping: false, dashed: false, v: Math.max(run.v, SPEED.railMin) } satisfies Partial<SpeedRun>);
     events.push('rail');
-  } else if (run.stage.roadAt(run.s)) {
-    // Just below the surface still lands on it; lower than that is the end face of the road.
-    if (was >= -.9) { Object.assign(run, { mode: 'ground', y: ground, up: 0, stomping: false, dashed: false, coyote: 0 } satisfies Partial<SpeedRun>); events.push('land'); }
-    else if (!run.stage.roadAt(from)) { run.s = from; run.v = 0; }
+    return;
   }
+  // Over a gap, the place's own ground is solid: its walls stop the knight and its floors catch it.
+  const p = stage.position(run.s, run.d, 0), top = stage.floor(p.x, p.z, run.y + HEAD);
+  if (top !== null && top > Math.max(high, run.y) + STEP_UP) { run.s = from; run.v = 0; return; }
+  if (top !== null && run.y <= top) { land(top); return; }
+  // So is another part of the route under this one, as on the turn below on a climb round a tower.
+  const below = run.up < 0 ? stage.roadBelow(run.s, run.d, high + .05, run.y) : null;
+  if (below) { run.s = below.s; run.d = below.d; land(stage.at(below.s).y); }
 }
 
 function home(run: SpeedRun, dt: number, events: SpeedEvent[]): void {
@@ -267,7 +320,9 @@ function touch(run: SpeedRun, events: SpeedEvent[]): void {
   // ending and starting again every step.
   for (const g of run.stage.gates) {
     if (run.s < g.s - .6 || run.s > g.s + .4 || Math.abs(run.d) > g.half || height + tall <= gateFoot(g, run.clock, run.downTargets)) continue;
-    Object.assign(run, { s: g.s - .6, v: Math.min(run.v, 0), padTime: 0 } satisfies Partial<SpeedRun>);
+    // Coming back to it from beyond, it holds on that side.
+    const back = run.v < 0;
+    Object.assign(run, { s: back ? g.s + .4 : g.s - .6, v: back ? Math.max(run.v, 0) : Math.min(run.v, 0), padTime: 0 } satisfies Partial<SpeedRun>);
     if (run.mode === 'homing') Object.assign(run, { mode: 'air', target: null } satisfies Partial<SpeedRun>);
   }
   while (run.checkpoint + 1 < run.stage.checkpoints.length && run.s >= run.stage.checkpoints[run.checkpoint + 1].s) { run.checkpoint++; events.push('checkpoint'); }

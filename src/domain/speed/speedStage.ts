@@ -79,7 +79,19 @@ export interface SpeedStage extends SpeedStageText, Omit<SpeedLayout, 'startY' |
   roadAt(s: number): Road | undefined;
   /** Half-width of the road at `s`, or of the next one while crossing a gap. */
   laneHalf(s: number): number;
+  /**
+   * The highest ground at or below `ceiling` at a world point, besides the route's own roads: in the real city, its
+   * streets, terraces and decks, which a fall into a gap lands on. Null where there is none, as over the sea.
+   */
+  floor(x: number, z: number, ceiling: number): number | null;
+  /**
+   * A road of the route under the point (s, d), between heights `top` and `bottom`, on another part of the route:
+   * where a fall from one turn of a climb lands on the turn below. The highest such place, or null.
+   */
+  roadBelow(s: number, d: number, top: number, bottom: number): { readonly s: number; readonly d: number } | null;
 }
+/** Ground the route passes over, for `SpeedStage.floor`. */
+export type Floor = (x: number, z: number, ceiling: number) => number | null;
 
 export const pillar = (s: number, d: number, sweep?: number): Obstacle => ({ kind: 'pillar', s, d, half: 1.9, lo: 0, hi: 4, sweep });
 /** Jump over it. */
@@ -112,7 +124,7 @@ function sampleRoute({ startY, sections }: SpeedLayout): RoutePoint[] {
 }
 
 /** Keeps the id's own type, so a list of city courses is known to hold only stage ids. */
-export function createSpeedStage<T extends SpeedStageText>(text: T, layout: SpeedLayout): SpeedStage & Pick<T, 'id'> {
+export function createSpeedStage<T extends SpeedStageText>(text: T, layout: SpeedLayout, floor: Floor = () => null): SpeedStage & Pick<T, 'id'> {
   const samples = layout.samples ?? sampleRoute(layout), length = samples.length - 1, { roads, rails, obstacles, targets, springs } = layout, sides = layout.sides ?? [], gates = layout.gates ?? [];
   const at = (s: number): RoutePoint => {
     const on = Math.max(0, Math.min(length, s)), i = Math.min(length - 1, Math.floor(on)), t = on - i, a = samples[i], b = samples[i + 1];
@@ -120,6 +132,10 @@ export function createSpeedStage<T extends SpeedStageText>(text: T, layout: Spee
     return { x: mix(a.x, b.x), y: mix(a.y, b.y), z: mix(a.z, b.z), heading: mix(a.heading, b.heading), slope: mix(a.slope, b.slope) };
   };
   const first = (move: Move, items: readonly { readonly s: number }[], ahead = 55) => items.length ? [{ move, s: Math.min(...items.map(item => item.s)) - ahead }] : [];
+  const roadAt = (s: number) => roads.find(r => s >= r.from && s <= r.to);
+  // Every metre of road, by 8 m square, for finding the road under a point.
+  const cells = new Map<string, number[]>(), cell = (x: number, z: number) => `${Math.floor(x / 8)},${Math.floor(z / 8)}`;
+  for (let s = 0; s <= length; s++) if (roadAt(s)) { const p = at(s), key = cell(p.x, p.z); (cells.get(key) ?? cells.set(key, []).get(key)!).push(s); }
   const gaps = roads.slice(0, -1).filter((r, i) => roads[i + 1].from - r.to < 40 && !springs.some(p => Math.abs(p.s - r.to) < 10)).map(r => ({ s: r.to }));
   return {
     ...text, theme: text.theme ?? 'city', length, goal: length - 70, guards: targets.filter(t => t.kind === 'guard').length,
@@ -131,10 +147,23 @@ export function createSpeedStage<T extends SpeedStageText>(text: T, layout: Spee
       ...first('smash', targets.filter(t => t.kind === 'guard')), ...first('homing', targets.filter(t => t.kind === 'crystal'), 74), ...first('rail', rails.map(r => ({ s: r.from })), 38),
     ].sort((a, b) => a.s - b.s),
     at,
-    position(s, d, y) { const p = at(s); return { x: p.x - Math.cos(p.heading) * d, y, z: p.z + Math.sin(p.heading) * d }; },
-    roadAt: s => roads.find(r => s >= r.from && s <= r.to),
+    position, roadAt, floor,
     laneHalf: s => (roads.find(r => s <= r.to) ?? roads[roads.length - 1]).half,
+    roadBelow(s, d, top, bottom) {
+      const { x, z } = position(s, d, 0);
+      let best: { s: number; d: number } | null = null, height = -Infinity;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of cells.get(cell(x + i * 8, z + j * 8)) ?? []) {
+        if (Math.abs(k - s) < 4) continue;
+        const p = at(k), dx = x - p.x, dz = z - p.z, along = dx * Math.sin(p.heading) + dz * Math.cos(p.heading);
+        if (Math.abs(along) > .75) continue;
+        const there = k + along, road = roadAt(there), y = at(there).y, side = -dx * Math.cos(p.heading) + dz * Math.sin(p.heading);
+        if (!road || Math.abs(side) > road.half || y > top || y < bottom || y <= height) continue;
+        best = { s: there, d: side }; height = y;
+      }
+      return best;
+    },
   };
+  function position(s: number, d: number, y: number) { const p = at(s); return { x: p.x - Math.cos(p.heading) * d, y, z: p.z + Math.sin(p.heading) * d }; }
 }
 
 /** A stretch of a stage. Distances inside it are from its own start; a road keeps its half-width until a piece changes it. */

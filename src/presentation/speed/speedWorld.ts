@@ -230,7 +230,8 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
 
   for (const s of [...stage.checkpoints.slice(1).map(c => c.s), stage.goal]) {
     const half = stage.laneHalf(s) + .6, goal = s === stage.goal, parts: Mesh[] = [], height = goal ? 8 : 6;
-    for (const side of [-1, 1]) parts.push(place(column(height, .55, palace.light), s, side * half, 0));
+    // Side-on, the camera stands on the right: a post there would stand between it and the knight.
+    for (const side of stage.side(s) ? [-1] : [-1, 1]) parts.push(place(column(height, .55, palace.light), s, side * half, 0));
     const arch = createArch('speed-gate', { width: half * 2 - .6, rise: 3.4, thickness: .7, depth: 1.2, segments: 24 }, scene); arch.material = goal ? bright : palace.light;
     parts.push(place(arch, s, 0, height), place(box(1, 1.4, 1.5, goal ? bright : palace.gold), s, 0, height + 3.7));
     for (const mesh of merge(`speed-gate-${s}`, parts)) { mesh.freezeWorldMatrix(); casters.push({ s, mesh }); }
