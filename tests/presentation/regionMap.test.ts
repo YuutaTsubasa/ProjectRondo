@@ -20,7 +20,7 @@ it('selects from the location list and displays real progress without tracking',
  list!.querySelector<HTMLButtonElement>('[data-place="palace"]')!.click();flushSync();
  expect(document.querySelector('[data-location-detail]')?.textContent).toContain('接待員 · 汐亞');expect(track).not.toHaveBeenCalled();
  expect(document.querySelector('[aria-label="探索紀錄"]')?.textContent).toContain('1 / 5');
- expect(document.querySelector('[aria-label="探索紀錄"]')?.textContent).toContain('0 / 20');
+ expect(document.querySelector('[aria-label="探索紀錄"]')?.textContent).toContain('0 / 21');
  expect(document.querySelector('image')?.getAttribute('href')).toContain('/maps/continent-atlas.png'); // the continent under the city
  expect(document.querySelector('image[href*="white-tide-atlas"]')).not.toBeNull();
  }finally{await unmount(app);document.body.innerHTML='';}
@@ -70,7 +70,7 @@ it('lists the parlor as a place to track that counts for no record',async()=>{
  const track=vi.fn();const app=mount(RegionMap,{target:document.body,props:{progress:createRegionProgress(),position:{x:0,y:1.3,z:-35},onTrack:track,onClose:vi.fn()}});
  try{flushSync();document.querySelector<HTMLButtonElement>('[data-place="parlor"]')!.click();flushSync();
  expect(document.querySelector('[data-location-detail]')?.textContent).toContain('店家');
- expect(document.querySelector('[role=progressbar]')?.getAttribute('aria-valuemax')).toBe('25');
+ expect(document.querySelector('[role=progressbar]')?.getAttribute('aria-valuemax')).toBe('26');
  document.querySelector<HTMLButtonElement>('[aria-label="追蹤白石台麻館"]')!.click();expect(track).toHaveBeenCalledWith('parlor');
  }finally{await unmount(app);document.body.innerHTML='';}
 });

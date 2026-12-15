@@ -18,6 +18,12 @@ import { createAtmosphere } from '../babylon/postProcessing';
 import { createShadows } from '../babylon/shadows';
 import { exposeDevHandle } from '../babylon/devHandles';
 import { loadTownModel } from '../city/townModels';
+import { HavokPlugin } from '@babylonjs/core/Physics/v2/Plugins/havokPlugin';
+import '@babylonjs/core/Physics/joinedPhysicsEngineComponent';
+import { loadHavok } from '../babylon/havokModule';
+import { createNearCasters } from '../babylon/nearCasters';
+import { createCityWorld } from '../city/cityWorld';
+import { createCityDressing } from '../city/cityDressing';
 import { createFootingMap } from '../../domain/region/shoreMap';
 import { createTownSea } from '../town/townSea';
 import { createHubAudio } from '../audio/hubAudio';
@@ -39,6 +45,8 @@ const rise = (height: number) => height < 3 ? height * .5 : height - 1.5;
 /** Only what stands near the knight casts: casters all along the route would stretch the shadow map until nothing shows. */
 const CAST = { behind: 60, ahead: 130, every: 20 } as const;
 const LEAN = { slide: 1, boost: -.32, run: -.12 } as const;
+/** Side-on: how far to the right of the route the camera stands, how much higher, and how far ahead it looks. */
+const SIDE = { distance: 13, height: 2.2, lead: 4 } as const;
 
 /**
  * Out of the city the air is clearer, to see the hills or the sea a long way off, and shade takes the colour
@@ -92,10 +100,20 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     // As in the region: clears the stripes the shared bias leaves on stone.
     shadows.generator.bias = .002; shadows.generator.normalBias = .01;
     shadows.receive(...world.receivers);
-    const middle = stage.at(stage.length / 2), sea = createTownSea(scene, world.footings.length ? createFootingMap(world.footings) : undefined);
-    sea.position.set(middle.x, SPEED_SEA_Y, middle.z); sea.scaling.set(3, 1, 3);
+    let castCity: ((around: Vector3) => void) | null = null;
+    if (stage.theme === 'town') {
+      // The finished city, as the region builds it. Its bodies are only there because the builders make them.
+      scene.enablePhysics(Vector3.Zero(), new HavokPlugin(true, await loadHavok()));
+      const city = createCityWorld(scene, false), dressing = await createCityDressing(scene);
+      castCity = createNearCasters(shadows, [...city.casters, ...dressing.casters], 70);
+      shadows.receive(...city.receivers, ...dressing.receivers);
+      createTownSea(scene);
+    } else {
+      const middle = stage.at(stage.length / 2), sea = createTownSea(scene, world.footings.length ? createFootingMap(world.footings) : undefined);
+      sea.position.set(middle.x, SPEED_SEA_Y, middle.z); sea.scaling.set(3, 1, 3);
+    }
     createClouds(scene); createAtmosphere(scene, camera); applyClearDay(scene, sun); scene.fogDensity = .0014;
-    if (stage.theme !== 'city') dressOutdoorDay(scene, camera, stage.theme);
+    if (stage.theme === 'meadow' || stage.theme === 'coast') dressOutdoorDay(scene, camera, stage.theme);
 
     let run = createSpeedRun(stage);
     const root = new TransformNode('player', scene), aim = createAim(scene);
@@ -124,7 +142,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       cast = near;
     };
 
-    let lean = 0, roll = 0, cameraD = 0, cameraHeight = 0, cameraBack = 0, fov = 1, trail = false;
+    let side = 0, lean = 0, roll = 0, cameraD = 0, cameraHeight = 0, cameraBack = 0, fov = 1, trail = false;
     const pose = (dt: number) => {
       const ease = (rate: number) => 1 - Math.exp(-rate * dt), at = stage.at(run.s), feet = stage.position(run.s, run.d, run.y), afoot = run.mode === 'ground' || run.mode === 'rail';
       lean += ((run.sliding ? LEAN.slide : charging(run) ? LEAN.boost : Math.abs(run.v) > 20 ? LEAN.run : 0) + (afoot ? Math.atan(at.slope) : 0) - lean) * ease(16);
@@ -145,6 +163,12 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       const eye = stage.position(run.s - back, cameraD, Math.max(behind.y, at.y - back * .5) + cameraHeight + CAMERA.height), ahead = stage.at(run.s + CAMERA.lookAhead);
       const look = stage.position(run.s + CAMERA.lookAhead, cameraD, (ahead.y + at.y) / 2 + cameraHeight + CAMERA.lookHeight);
       fov += ((52 + Math.min(speed, 72) * .14 + (charging(run) ? 4 : 0)) * Math.PI / 180 - fov) * ease(5);
+      // Side-on, the camera stands off to the right of the route, level with the knight, and looks across at it.
+      side += ((stage.side(run.s) ? 1 : 0) - side) * ease(2.5);
+      if (side > .001) {
+        const across = stage.position(run.s + SIDE.lead, SIDE.distance, at.y + cameraHeight + SIDE.height), onto = stage.position(run.s + SIDE.lead, 0, at.y + cameraHeight + 1);
+        for (const axis of ['x', 'y', 'z'] as const) { eye[axis] += (across[axis] - eye[axis]) * side; look[axis] += (onto[axis] - look[axis]) * side; }
+      }
       camera.fov = fov; camera.position.set(eye.x, eye.y, eye.z); camera.setTarget(new Vector3(look.x, look.y, look.z));
 
       effects.update(run, dt);
@@ -155,7 +179,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
         const t = stage.targets[target], p = stage.position(t.s, t.d, stage.at(t.s).y + t.y);
         aim.position.set(p.x, p.y, p.z); aim.lookAt(camera.position, 0, Math.PI / 2); aim.scaling.setAll(Vector3.Distance(aim.position, camera.position) * .1);
       }
-      world.update(run); guards.update(run, dt); castNear(run.s);
+      world.update(run); guards.update(run, dt); castNear(run.s); castCity?.(new Vector3(feet.x, feet.y, feet.z));
     };
     pose(1);
     let suspended = true, auto = false;

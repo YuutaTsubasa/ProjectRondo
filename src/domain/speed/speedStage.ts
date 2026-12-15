@@ -19,8 +19,13 @@ export interface Pad { readonly s: number; readonly half: number }
 export interface Coin { readonly s: number; readonly d: number; readonly y: number }
 export interface Checkpoint { readonly s: number; readonly label: string }
 export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'homing' | 'rail';
-/** Where a stage is set: the white city's marble causeways, the meadow outside the south gate, or the sea cliffs and beach. */
-export type SpeedTheme = 'city' | 'meadow' | 'coast';
+/**
+ * Where a stage is set: the white city's marble causeways, the meadow outside the south gate, the sea cliffs and beach,
+ * or the white city itself, whose streets and terraces the route runs over (`town`).
+ */
+export type SpeedTheme = 'city' | 'meadow' | 'coast' | 'town';
+/** A stretch played side-on: the camera stands to the right of the route and the knight keeps to its centre line. */
+export interface Side { readonly from: number; readonly to: number }
 /** The courses outside the city, which the world map and the stage list do not place yet. */
 export const OUTDOOR_COURSE_IDS = ['course-2-1', 'course-2-2', 'course-2-3', 'course-2-4', 'course-2-5'] as const;
 export type OutdoorCourseId = typeof OUTDOOR_COURSE_IDS[number];
@@ -29,6 +34,9 @@ export interface SpeedLayout {
   readonly startY: number; readonly sections: readonly Section[];
   readonly roads: readonly Road[]; readonly rails: readonly Rail[]; readonly obstacles: readonly Obstacle[]; readonly targets: readonly Target[];
   readonly springs: readonly Spring[]; readonly pads: readonly Pad[]; readonly coins: readonly Coin[]; readonly checkpoints: readonly Checkpoint[];
+  readonly sides?: readonly Side[];
+  /** The route every metre, when it is drawn through given points rather than built from `sections`. */
+  readonly samples?: readonly RoutePoint[];
 }
 export interface SpeedStageText {
   readonly id: StageId | OutdoorCourseId; readonly number: string; readonly title: string; readonly subtitle: string;
@@ -39,8 +47,11 @@ export interface SpeedStageText {
   /** Left out for the white city. */
   readonly theme?: SpeedTheme;
 }
-export interface SpeedStage extends SpeedStageText, Omit<SpeedLayout, 'startY' | 'sections'> {
+export interface SpeedStage extends SpeedStageText, Omit<SpeedLayout, 'startY' | 'sections' | 'samples' | 'sides'> {
   readonly length: number; readonly goal: number; readonly guards: number; readonly theme: SpeedTheme;
+  readonly sides: readonly Side[];
+  /** Whether `s` is in a side-on stretch. */
+  side(s: number): boolean;
   /** One per move, at the place the stage first needs it. */
   readonly hints: readonly { readonly s: number; readonly move: Move }[];
   at(s: number): RoutePoint;
@@ -83,7 +94,7 @@ function sampleRoute({ startY, sections }: SpeedLayout): RoutePoint[] {
 
 /** Keeps the id's own type, so a list of city courses is known to hold only stage ids. */
 export function createSpeedStage<T extends SpeedStageText>(text: T, layout: SpeedLayout): SpeedStage & Pick<T, 'id'> {
-  const samples = sampleRoute(layout), length = samples.length - 1, { roads, rails, obstacles, targets, springs } = layout;
+  const samples = layout.samples ?? sampleRoute(layout), length = samples.length - 1, { roads, rails, obstacles, targets, springs } = layout, sides = layout.sides ?? [];
   const at = (s: number): RoutePoint => {
     const on = Math.max(0, Math.min(length, s)), i = Math.min(length - 1, Math.floor(on)), t = on - i, a = samples[i], b = samples[i + 1];
     const mix = (p: number, q: number) => p + (q - p) * t;
@@ -93,7 +104,8 @@ export function createSpeedStage<T extends SpeedStageText>(text: T, layout: Spee
   const gaps = roads.slice(0, -1).filter((r, i) => roads[i + 1].from - r.to < 40 && !springs.some(p => Math.abs(p.s - r.to) < 10)).map(r => ({ s: r.to }));
   return {
     ...text, theme: text.theme ?? 'city', length, goal: length - 70, guards: targets.filter(t => t.kind === 'guard').length,
-    roads, rails, obstacles, targets, springs, pads: layout.pads, coins: layout.coins, checkpoints: layout.checkpoints,
+    roads, rails, obstacles, targets, springs, pads: layout.pads, coins: layout.coins, checkpoints: layout.checkpoints, sides,
+    side: s => sides.some(p => s >= p.from && s <= p.to),
     hints: [
       { move: 'run' as const, s: 0 }, { move: 'boost' as const, s: 80 }, ...first('dodge', obstacles.filter(o => o.kind === 'pillar')),
       ...first('jump', [...obstacles.filter(o => o.kind === 'low'), ...gaps]), ...first('slide', obstacles.filter(o => o.kind === 'high')),
@@ -117,6 +129,8 @@ export interface Piece extends Section {
   readonly guards?: readonly (readonly [at: number, d: number])[]; readonly crystals?: readonly (readonly [at: number, d: number])[];
   readonly coins?: readonly (readonly [at: number, count: number, d: number, to?: number])[];
   readonly pad?: number; readonly spring?: number; readonly checkpoint?: readonly [at: number, label: string];
+  /** Played side-on; see `Side`. */
+  readonly side?: true;
 }
 /** A chain of crystals over open air, 17 m apart, which one homing dash and its bounce carry between. */
 export const crossing = (offsets: readonly number[], section: Omit<Section, 'length'> = {}): Piece => {
@@ -127,7 +141,7 @@ export const crossing = (offsets: readonly number[], section: Omit<Section, 'len
 export const springUp: Piece = { length: 50, climb: 14, gap: [4, 38], spring: 0 };
 
 export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
-  const roads: Road[] = [], rails: Rail[] = [], obstacles: Obstacle[] = [], targets: Target[] = [], springs: Spring[] = [], pads: Pad[] = [], picked: Coin[] = [], checkpoints: Checkpoint[] = [];
+  const roads: Road[] = [], rails: Rail[] = [], obstacles: Obstacle[] = [], targets: Target[] = [], springs: Spring[] = [], pads: Pad[] = [], picked: Coin[] = [], checkpoints: Checkpoint[] = [], sides: Side[] = [];
   let start = 0, half = 7, railsFrom: number | null = null;
   const road = (from: number, to: number) => {
     const last = roads.at(-1);
@@ -155,7 +169,71 @@ export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
     picked.push(...(p.coins ?? []).flatMap(([at, count, d, to]) => coins(s(at), count, d, to)));
     if (p.pad !== undefined) pads.push({ s: s(p.pad), half });
     if (p.checkpoint) checkpoints.push({ s: s(p.checkpoint[0]), label: p.checkpoint[1] });
+    if (p.side) {
+      const last = sides.at(-1);
+      if (last?.to === start) sides[sides.length - 1] = { ...last, to: start + p.length };
+      else sides.push({ from: start, to: start + p.length });
+    }
     start += p.length;
   }
-  return { startY, sections: pieces, roads, rails, obstacles, targets, springs, pads, coins: picked, checkpoints };
+  return { startY, sections: pieces, roads, rails, obstacles, targets, springs, pads, coins: picked, checkpoints, sides };
+}
+
+/** A point in the world, metres: east is -X, north is +Z. */
+export type WayPoint = readonly [x: number, z: number, y: number];
+/** A piece of a route drawn through points: it runs from the point before it to `to`, and its length is measured. */
+export type Leg = Omit<Piece, 'length' | 'turn' | 'climb'> & {
+  readonly to: WayPoint;
+  /** Height changes at an even rate, as on a ramp the city already has, instead of easing in and out. */
+  readonly even?: true;
+};
+
+/** Centripetal Catmull-Rom between b and c, so the route passes through every point without looping at tight corners. */
+function curve(a: WayPoint, b: WayPoint, c: WayPoint, d: WayPoint, u: number): readonly [number, number] {
+  const knot = (p: WayPoint, q: WayPoint) => Math.max(1e-6, Math.sqrt(Math.hypot(q[0] - p[0], q[1] - p[1])));
+  const t1 = knot(a, b), t2 = t1 + knot(b, c), t3 = t2 + knot(c, d), t = t1 + (t2 - t1) * u;
+  const lerp = (p: readonly number[], q: readonly number[], from: number, to: number) => [0, 1].map(i => (p[i] * (to - t) + q[i] * (t - from)) / (to - from));
+  const a1 = lerp(a, b, 0, t1), a2 = lerp(b, c, t1, t2), a3 = lerp(c, d, t2, t3);
+  const b1 = lerp(a1, a2, 0, t2), b2 = lerp(a2, a3, t1, t3), p = lerp(b1, b2, t1, t2);
+  return [p[0], p[1]];
+}
+
+/**
+ * Lays a route out through points in the world, for a stage set in a real place. Each leg is one piece: its things
+ * are placed from the start of the leg, as in `layOut`. Height eases from point to point, so a leg between two points
+ * at the same height is level all the way.
+ */
+export function layOutPath(start: WayPoint, legs: readonly Leg[]): SpeedLayout {
+  const points = [start, ...legs.map(l => l.to)], samples: RoutePoint[] = [], lengths: number[] = [];
+  const at = (i: number) => points[Math.max(0, Math.min(points.length - 1, i))];
+  const end = (i: number, j: number): WayPoint => [2 * at(i)[0] - at(j)[0], 2 * at(i)[1] - at(j)[1], at(i)[2]];
+  let heading = 0;
+  legs.forEach((leg, i) => {
+    const a = i === 0 ? end(0, 1) : at(i - 1), b = at(i), c = at(i + 1), d = i + 2 < points.length ? at(i + 2) : end(i + 1, i);
+    // A fine table of the curve, then one sample a metre along it.
+    const fine = Math.max(64, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]) * 8)), table: { x: number; z: number; run: number }[] = [];
+    for (let k = 0, run = 0; k <= fine; k++) {
+      const [x, z] = curve(a, b, c, d, k / fine), last = table.at(-1);
+      if (last) run += Math.hypot(x - last.x, z - last.z);
+      table.push({ x, z, run });
+    }
+    const total = table.at(-1)!.run, length = Math.max(1, Math.round(total)), climb = c[2] - b[2];
+    lengths.push(length);
+    for (let k = 0, j = 0; k < length; k++) {
+      const want = k / length * total;
+      while (j < fine - 1 && table[j + 1].run < want) j++;
+      const p = table[j], q = table[j + 1], f = (want - p.run) / Math.max(1e-9, q.run - p.run), t = k / length;
+      // Unwrapped, so blending neighbouring samples never swings the long way round.
+      let next = Math.atan2(q.x - p.x, q.z - p.z);
+      while (next - heading > Math.PI) next -= Math.PI * 2;
+      while (next - heading < -Math.PI) next += Math.PI * 2;
+      heading = next;
+      const rise = leg.even ? t : t * t * (3 - 2 * t), slope = leg.even ? climb / length : climb * 6 * t * (1 - t) / length;
+      samples.push({ x: p.x + (q.x - p.x) * f, y: b[2] + climb * rise, z: p.z + (q.z - p.z) * f, heading, slope });
+    }
+  });
+  const last = points.at(-1)!;
+  samples.push({ x: last[0], y: last[2], z: last[1], heading, slope: 0 });
+  const laid = layOut(start[2], legs.map(({ to: _, even: __, ...leg }, i) => ({ ...leg, length: lengths[i] })));
+  return { ...laid, samples };
 }

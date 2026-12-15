@@ -21,9 +21,23 @@ import { dressOutdoors } from './speedOutdoors';
 import { merge } from './speedMerge';
 import { createSkyline, createTowers, type SceneryModels } from './speedScenery';
 import { createBoats, createGulls, type Boat, type Flock } from '../city/seaLife';
+import { SEA_Y, citySurfaceHeight } from '../../domain/city/cityPlan';
 
-const THICKNESS = 1.6, CHUNK = 80, BAY = 40, FOOTING = -20;
+const THICKNESS = 1.6, CHUNK = 80, BAY = 40, FOOTING = -20, TOWN_LIFT = .04;
 export { SPEED_SEA_Y };
+
+/** The same route drawn `by` metres higher. */
+function lifted(stage: SpeedStage, by: number): SpeedStage {
+  return { ...stage, at: s => { const p = stage.at(s); return { ...p, y: p.y + by }; } };
+}
+/** Whether the city's own paving carries the route at `s`: the course draws nothing of its own there. */
+function onCityGround(stage: SpeedStage, s: number): boolean {
+  const at = stage.at(s), half = stage.roadAt(s)?.half ?? 0;
+  return [-half, 0, half].every(d => {
+    const p = stage.position(s, d, at.y), ground = citySurfaceHeight(p.x, p.z, at.y + .3);
+    return ground !== null && ground > at.y - .3;
+  });
+}
 /** The balustrade along both edges: its rail's top, and how far apart the balusters stand. */
 const RAIL = { top: 1.14, from: .42, spacing: .42, inset: .24 } as const;
 
@@ -40,8 +54,9 @@ export interface SpeedWorld {
 
 /** The course as a race: red is hit, blue is slid under, bright gold launches. Each theme dresses it its own way. */
 export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: SceneryModels): SpeedWorld {
-  const kit = createSpeedKit(scene, stage), { palace, receivers, casters, footings, place, box } = kit, bright = kit.paint('bright', '#ffb81c', .8);
-  const obstacles = stage.theme === 'city' ? dressCity(kit, models, bright) : dressOutdoors(kit, models, bright);
+  // In the real city a road laid on its paving would flicker with it, so the course's own surfaces sit a little above.
+  const kit = createSpeedKit(scene, stage.theme === 'town' ? lifted(stage, TOWN_LIFT) : stage), { palace, receivers, casters, footings, place, box } = kit, bright = kit.paint('bright', '#ffb81c', .8);
+  const obstacles = stage.theme === 'city' || stage.theme === 'town' ? dressCity(kit, models, bright) : dressOutdoors(kit, models, bright);
   for (const p of stage.pads) launcher(p.s, p.half, 5, .1);
   for (const p of stage.springs) launcher(p.s, p.half, 2.4, .5);
   function launcher(s: number, half: number, depth: number, height: number): void {
@@ -95,17 +110,25 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
   const foot = (s: number, width: number, depth: number) => { const { x, z, heading } = stage.at(s); footings.push({ x, z, width, depth, turn: heading }); };
   /** Nothing else of the route passes below this part of it. */
   const clearBelow = (s: number, y: number) => { const at = stage.at(s); return !centre.some(p => Math.abs(p.s - s) > 60 && p.y < y && Math.hypot(p.x - at.x, p.z - at.z) < 18); };
+  // In the real city the route uses the streets where it can; the course builds only where it leaves them.
+  const town = stage.theme === 'town', seaY = town ? SEA_Y : SPEED_SEA_Y;
+  const ground = town ? Array.from({ length: Math.ceil(stage.length) + 1 }, (_, s) => onCityGround(stage, s)) : [];
+  const built = (s: number) => !ground[Math.floor(s)];
+  /** Side-on, a balustrade or a lamp post would stand between the camera and the knight. */
+  const railed = (s: number) => built(s) && !stage.side(s);
 
   stage.roads.forEach((road, index) => {
     const { half } = road;
     for (let from = road.from; from < road.to; from += CHUNK) {
       const end = Math.min(road.to, from + CHUNK), parts: Mesh[] = [], steps: [number, number][] = [];
-      for (let s = from; s < end; s += 4) steps.push([s, Math.min(end, s + 4)]);
+      for (let s = from; s < end; s += 4) if (built(s) || built(Math.min(end, s + 4) - .01)) steps.push([s, Math.min(end, s + 4)]);
+      if (!steps.length) continue;
       parts.push(strip(slabs, t => steps.forEach(([a, b]) => t.add(a, b, [-half, 0], [half, 0], 0, 1))));
       parts.push(strip(palace.light, t => steps.forEach(([a, b]) => {
         for (const side of [-1, 1]) {
           t.add(a, b, [side * half, .42], [side * (half - .45), .42], 0, 1);
           t.add(a, b, [side * (half - .45), 0], [side * (half - .45), .42], -side, 0);
+          if (!railed(a)) continue;
           // The balustrade's rail, on the balusters.
           const inner = side * (half - RAIL.inset - .16), outer = side * (half - RAIL.inset + .16), low = RAIL.top - .1;
           t.add(a, b, [inner, RAIL.top], [outer, RAIL.top], 0, 1);
@@ -120,16 +143,16 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
         });
       }));
       // Cross joints and a blue runner are what the eye reads speed from.
-      parts.push(strip(seam, t => { for (let s = Math.ceil(from / 8) * 8; s + .25 < end; s += 8) t.add(s, s + .25, [-half + .5, .012], [half - .5, .012], 0, 1); }));
+      parts.push(strip(seam, t => { for (let s = Math.ceil(from / 8) * 8; s + .25 < end; s += 8) if (built(s)) t.add(s, s + .25, [-half + .5, .012], [half - .5, .012], 0, 1); }));
       parts.push(strip(palace.banner, t => steps.forEach(([a, b]) => { for (const side of [-1, 1]) t.add(a, b, [side * (half - .95), .016], [side * (half - .6), .016], 0, 1); })));
       parts.push(strip(palace.gold, t => steps.forEach(([a, b]) => { for (const side of [-1, 1]) t.add(a, b, [side * (half + .02), -.25], [side * (half + .02), -.4], side, 0); })));
-      for (const edge of [road.from, road.to]) if (edge >= from && edge <= end) {
+      for (const edge of [road.from, road.to]) if (edge >= from && edge <= end && built(Math.min(edge, stage.length - 1))) {
         parts.push(place(box(half * 2, THICKNESS - .02, .3, palace.light), edge === road.from ? edge + .14 : edge - .14, 0, -THICKNESS / 2 - .02));
         if (edge > 0 && edge < stage.length) parts.push(place(box(half * 2 - 1, .05, .7, bright), edge === road.from ? edge + .5 : edge - .5, 0, .01));
       }
       const gates = [...stage.checkpoints.slice(1).map(c => c.s), stage.goal], balusters = baluster(`speed-balusters-${index}-${from}`);
       for (let s = from + RAIL.spacing / 2; s < end; s += RAIL.spacing) {
-        if (s < road.from + .4 || s > road.to - .4 || gates.some(g => Math.abs(g - s) < 1.4) || (s + 10) % 20 < .7 || (s + 10) % 20 > 19.3) continue;
+        if (!railed(s) || s < road.from + .4 || s > road.to - .4 || gates.some(g => Math.abs(g - s) < 1.4) || (s + 10) % 20 < .7 || (s + 10) % 20 > 19.3) continue;
         const at = stage.at(s);
         for (const side of [-1, 1]) {
           const p = stage.position(s, side * (half - RAIL.inset), at.y + RAIL.from);
@@ -138,7 +161,7 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
       }
       balusters.thinInstanceBufferUpdated('matrix'); balusters.thinInstanceRefreshBoundingInfo(); balusters.freezeWorldMatrix();
       receivers.push(balusters); casters.push({ s: (from + end) / 2, mesh: balusters });
-      for (let s = Math.ceil((from - 10) / 20) * 20 + 10; s < end; s += 20) if (s > road.from + 4 && s < road.to - 4) for (const side of [-1, 1]) {
+      for (let s = Math.ceil((from - 10) / 20) * 20 + 10; s < end; s += 20) if (s > road.from + 4 && s < road.to - 4 && railed(s)) for (const side of [-1, 1]) {
         const d = side * (half + .5);
         parts.push(place(column(5, .3, palace.light), s, d, -.1));
         // A lantern hangs over the road from every post; every other post flies a banner as well.
@@ -156,19 +179,19 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
       // A viaduct underneath, left out wherever the route passes below itself.
       for (let s = Math.ceil(from / BAY) * BAY; s < end; s += BAY) {
         const at = stage.at(s), top = at.y - THICKNESS;
-        if (!clearBelow(s, at.y - 5)) continue;
+        if (!built(s) || !clearBelow(s, at.y - 5)) continue;
         if (s >= road.from + 2 && s <= road.to - 2) {
           foot(s, half * 2 - 2, 3);
           parts.push(place(box(half * 2 - 2, top - FOOTING, 3, blocks), s, 0, (FOOTING - top) / 2 - THICKNESS));
           parts.push(place(box(half * 2 - 1.2, .5, 3.8, palace.light), s, 0, -THICKNESS - 13));
           // A cutwater base where the pier meets the sea.
-          const sea = SPEED_SEA_Y - at.y;
-          if (top - SPEED_SEA_Y > 8) {
+          const sea = seaY - at.y;
+          if (top - seaY > 8) {
             parts.push(place(box(half * 2 - .6, 5, 4.6, blocks), s, 0, sea - 1.5), place(box(half * 2 - .2, .45, 5, palace.light), s, 0, sea + 1.2));
             for (const end of [-1, 1]) { const point = box(3.2, 5, 3.2, blocks); point.rotation.y = Math.PI / 4; point.position.x = end * (half - .3); point.bakeCurrentTransformIntoVertices(); parts.push(place(point, s, 0, sea - 1.5)); }
           }
         }
-        if (s < road.from || s + BAY > road.to || !clearBelow(s + BAY / 2, at.y - 5)) continue;
+        if (s < road.from || s + BAY > road.to || !built(s + BAY / 2) || !clearBelow(s + BAY / 2, at.y - 5)) continue;
         const next = stage.at(s + BAY), wall = createArchSpandrel('speed-viaduct', { width: BAY - 4, rise: 11, thickness: .9, depth: half * 2 - 2.6, segments: 20 }, scene);
         wall.material = blocks;
         place(wall, s + BAY / 2, 0, 0);
@@ -212,9 +235,12 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
     for (const mesh of merge(`speed-gate-${s}`, parts)) { mesh.freezeWorldMatrix(); casters.push({ s, mesh }); }
   }
 
-  footings.push(...createTowers(scene, stage, palace, blocks, centre, models.tower));
-  createSkyline(scene, palace, centre, models, SPEED_SEA_Y);
-  createSeaLife(scene, stage, centre);
+  // The real city brings its own towers, skyline and harbour.
+  if (!town) {
+    footings.push(...createTowers(scene, stage, palace, blocks, centre, models.tower));
+    createSkyline(scene, palace, centre, models, SPEED_SEA_Y);
+    createSeaLife(scene, stage, centre);
+  }
 
   return stage.obstacles.map(o => { const mesh = createObstacle(o); place(mesh, o.s, o.d, 0); casters.push({ s: o.s, mesh }); return mesh; });
   function createObstacle(o: Obstacle): Mesh {

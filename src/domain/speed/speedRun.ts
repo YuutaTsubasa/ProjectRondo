@@ -104,7 +104,8 @@ function step(run: SpeedRun, raw: SpeedInput, dt: number, events: SpeedEvent[]):
 
 function boost(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[]): void {
   const was = run.boosting;
-  run.boosting = input.boost && !run.sliding && !run.stomping && run.mode !== 'homing' && run.energy > 0 && (was || run.energy > .08);
+  // Side-on stretches are climbs, measured for a run: a boost would carry the knight over every ledge.
+  run.boosting = input.boost && !run.stage.side(run.s) && !run.sliding && !run.stomping && run.mode !== 'homing' && run.energy > 0 && (was || run.energy > .08);
   if (run.boosting) {
     run.energy = Math.max(0, run.energy - dt / SPEED.boostSeconds); run.shedding = false;
     if (!was) {
@@ -127,6 +128,8 @@ function boost(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[
 
 /** Sideways is for changing lanes, and the kerb holds: only a gap ahead can be fallen into. */
 function steer(run: SpeedRun, input: SpeedInput, dt: number): void {
+  // Side-on, the stick only runs and the knight is drawn back onto the line it is seen along.
+  if (run.stage.side(run.s)) { run.side = 0; run.d = toward(run.d, 0, 20 * dt); return; }
   const most = run.boosting ? SPEED.boostSide : 5 + (SPEED.side - 5) * clamp(Math.abs(run.v) / 20, 0, 1), half = run.stage.laneHalf(run.s) - SPEED.edge;
   run.side = toward(run.side, input.x * most * (run.sliding ? .5 : 1), SPEED.sidePull * dt);
   run.d += run.side * dt;
