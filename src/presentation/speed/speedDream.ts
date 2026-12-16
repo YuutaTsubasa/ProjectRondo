@@ -35,6 +35,31 @@ export function dressDream(kit: SpeedKit, models: SceneryModels): void {
   const plank = kit.paint('dream-plank', '#9a7a56', 0), glow = kit.paint('dream-glow', '#ffd9f0', 1.4);
   const [house, shop, harbourHouse] = models.street ?? [models.townhouse, models.villa, models.townhouse];
   const houses: readonly TownModel[] = [models.townhouse, house, shop, models.villa, models.townhouse, shop];
+  const moss = kit.paint('dream-moss', '#a7b98c', 0), trim = palace.light;
+  /**
+   * A piece of the city torn loose: a paved top with a kerb of light stone, over rock that narrows downward in uneven,
+   * turned layers, with a stone or two still hanging below it.
+   */
+  const islandOf = (x: number, y: number, z: number, radius: number, seed: number): Mesh[] => {
+    const parts: Mesh[] = [], at = (mesh: Mesh, dx: number, dy: number, dz: number, turn: number) => { mesh.position.set(x + dx, y + dy, z + dz); mesh.rotation.y = turn; parts.push(mesh); return mesh; };
+    const turn = hash(seed + .7) * 6;
+    at(CreateCylinder('dream-island-top', { diameter: radius * 2 - .2, height: .4, tessellation: 9 }, scene), 0, 0, 0, turn).material = quay;
+    at(CreateCylinder('dream-island-kerb', { diameter: radius * 2 + .2, height: .5, tessellation: 9 }, scene), 0, -.4, 0, turn).material = trim;
+    if (hash(seed + .4) > .4) at(CreateCylinder('dream-island-lawn', { diameter: radius * 1.1, height: .2, tessellation: 7 }, scene), radius * .3, .25, -radius * .2, turn).material = moss;
+    // Layers of rock, each narrower, deeper and a little off the last.
+    let top = -.65, width = radius * 2;
+    for (let k = 0; k < 3; k++) {
+      const tall = radius * (.45 + hash(seed + k) * .3), narrow = width * (.55 + hash(seed + k + .3) * .15);
+      const drift = radius * .12 * k, a = hash(seed + k + .6) * 6;
+      at(CreateCylinder('dream-island-rock', { diameterTop: width, diameterBottom: narrow, height: tall, tessellation: 7 }, scene), Math.sin(a) * drift, top - tall / 2, Math.cos(a) * drift, turn + k).material = rock;
+      top -= tall; width = narrow;
+    }
+    for (let k = 0; k < 2; k++) if (hash(seed + k + 2) > .35) {
+      const size = radius * (.15 + hash(seed + k + 2.5) * .15), a = hash(seed + k + 2.8) * 6;
+      at(CreateCylinder('dream-island-stone', { diameterTop: size * 2, diameterBottom: size * .4, height: size * 2, tessellation: 6 }, scene), Math.sin(a) * radius * .8, top - size * (2 + k * 2), Math.cos(a) * radius * .8, a).material = rock;
+    }
+    return parts;
+  };
   /** Far enough from every part of the route. */
   const clear = (x: number, z: number, room: number) => !centre.some(p => Math.hypot(p.x - x, p.z - z) < room);
   /** Whatever the haze may hide once the camera is far enough away. */
@@ -91,6 +116,10 @@ export function dressDream(kit: SpeedKit, models: SceneryModels): void {
     const middle = stage.position(s, -(half + 1 + deep / 2), 0);
     if (centre.some(p => Math.abs(p.s - s) > 40 && Math.hypot(p.x - middle.x, p.z - middle.z) < deep / 2 + 36)) continue;
     add(s, place(box(deep, top - sea, 16, rock), s, -(half + 1 + deep / 2), (top + sea) / 2));
+    // A ledge of strata part way down, and a paved or grassy top a little wider than the rock.
+    const band = sea + (top - sea) * (.45 + hash(s * .13) * .3);
+    add(s, place(box(deep + .8, 1.2, 16.6, rock), s, -(half + 1 + deep / 2) - .4, band));
+    add(s, place(box(deep + 1.2, .5, 16.8, hash(s * .53) > .5 ? moss : quay), s, -(half + 1 + deep / 2), top + .25));
     if (hash(s * 1.7) > .55) {
       const height = 9 + hash(s) * 5, p = stage.position(s, -(half + 1 + deep / 2), at.y + top);
       hazed.push(models.villa.place(p.x, p.y, p.z, height, at.heading + Math.PI / 2));
@@ -104,16 +133,22 @@ export function dressDream(kit: SpeedKit, models: SceneryModels): void {
     const half = stage.laneHalf(s), reach = tower.radius - half - tower.half + .6;
     add(s, place(box(reach, 1, .8, palace.light), s, -(half + reach / 2 - .3), -1.1), place(box(reach * .7, .5, .5, palace.gold), s, -(half + reach * .35 - .3), -1.9));
   }
+  // Belts of light stone and gold round the tower, a storey apart, so its height reads as it is climbed.
+  if (tower) {
+    const [from, to] = stage.circled!, low = stage.at(from).y - 14, high = stage.at(to).y + 4;
+    for (let y = low, k = 0; y < high; y += 7, k++) {
+      const belt = CreateCylinder('dream-tower-belt', { diameter: tower.half * 2 + .7, height: k % 2 ? .45 : .9, tessellation: 48 }, scene);
+      belt.material = k % 2 ? palace.gold : trim; belt.position.set(tower.x, y, tower.z);
+      add(from + (to - from) * k / ((high - low) / 7), belt);
+    }
+  }
 
   // Pieces of the city adrift in the haze: an island of rock with a house or a tower on it, well clear of the route.
   for (let s = 30, i = 0; s < stage.length; s += 60, i++) {
     const side = i % 2 ? 1 : -1, at = stage.at(s), d = side * (60 + hash(i) * 110), lift = (hash(i + .5) - .35) * 60, p = stage.position(s, d, at.y + lift);
     if (!clear(p.x, p.z, 40)) continue;
-    const radius = 7 + hash(i + .2) * 9, island = CreateCylinder('dream-island', { diameterTop: radius * 2, diameterBottom: radius * .3, height: radius * 1.5, tessellation: 9 }, scene);
-    island.material = rock; island.position.set(p.x, p.y - radius * .75, p.z); island.rotation.y = hash(i + .7) * 6;
-    const lawn = CreateCylinder('dream-island-top', { diameter: radius * 2 - .2, height: .4, tessellation: 9 }, scene);
-    lawn.material = quay; lawn.position.set(p.x, p.y, p.z); lawn.rotation.y = island.rotation.y;
-    add(s, island, lawn);
+    const radius = 7 + hash(i + .2) * 9;
+    add(s, ...islandOf(p.x, p.y, p.z, radius, i));
     const model = i % 5 === 2 ? models.tower : houses[i % houses.length], height = model === models.tower ? radius * 2.2 : radius * .9;
     hazed.push(model.place(p.x, p.y + .2, p.z, height, hash(i + .9) * 6));
   }
