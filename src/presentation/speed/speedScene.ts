@@ -47,7 +47,7 @@ const SIDE = { distance: 16, height: 3, lead: 5 } as const;
 /** In a push-block room: further back and high over the walls, looking down at the knight the way it came in. */
 const ROOM = { distance: 9, height: 8.5, lookAhead: 2, lookHeight: 0 } as const;
 /** How fast the knight turns to face its way, and the camera swings round behind it. */
-const TURN = { knight: 14, camera: 3.2 } as const;
+const TURN = { knight: 14, camera: 4.5 } as const;
 /** The shorter way round from one angle to another. */
 const turnToward = (from: number, to: number, by: number) => { const d = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return from + d * by; };
 
@@ -171,7 +171,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       // Side-on, the camera stands off to the right of the route, level with the knight, and looks across at it.
       side += ((stage.side(run.s) ? 1 : 0) - side) * ease(2.5);
       if (side > .001) {
-        const beside = stage.position(run.s + SIDE.lead * run.dir, SIDE.distance, at.y + cameraHeight + SIDE.height), onto = stage.position(run.s + SIDE.lead * run.dir, 0, at.y + cameraHeight + 1);
+        const beside = stage.position(run.s + SIDE.lead * along, SIDE.distance, at.y + cameraHeight + SIDE.height), onto = stage.position(run.s + SIDE.lead * along, 0, at.y + cameraHeight + 1);
         for (const axis of ['x', 'y', 'z'] as const) { eye[axis] += (beside[axis] - eye[axis]) * side; look3[axis] += (onto[axis] - look3[axis]) * side; }
       }
       camera.fov = fov; camera.position.set(eye.x, eye.y, eye.z); camera.setTarget(new Vector3(look3.x, look3.y, look3.z));

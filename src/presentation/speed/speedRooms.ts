@@ -9,7 +9,9 @@ import { merge } from './speedMerge';
 import type { SpeedKit } from './speedKit';
 
 /** Wall height: low enough for the camera to see over into the room, and the knight never jumps in one. */
-const WALL = 1.3, BLOCK = { width: ROOM_CELL * .88, height: 1.9 } as const;
+const WALL = 1.5, BLOCK = { width: ROOM_CELL * .88, height: 2.2 } as const;
+/** The house round a room: its walls' height and thickness, the doorways' height, and the window rows. */
+const HOUSE = { height: 7.5, wall: .8, arch: 4.6, windows: [2.4, 5.2] } as const;
 const PLATE = { up: Color3.FromHexString('#7fd0e8'), down: Color3.FromHexString('#7be08a') } as const;
 
 /**
@@ -19,7 +21,7 @@ const PLATE = { up: Color3.FromHexString('#7fd0e8'), down: Color3.FromHexString(
 export function createSpeedRooms(kit: SpeedKit): { update(run: SpeedRun): void } {
   const { stage, palace, paint, place, box, casters } = kit;
   const wall = paint('room-wall', '#d8cbdc', .04), tiles = paint('room-tiles', '#cfc3d6', .05), base = paint('room-base', '#b9aebf', .02), hole = paint('room-pit', '#2a2436', 0);
-  const red = paint('room-door', '#d9534a', .25), orange = paint('room-block', '#e59a4c', .12), yellow = paint('room-lever', '#f2cf4a', .35), fill = paint('room-fill', '#a99cb4', .03);
+  const glass = paint('room-window', '#3e4c6e', .08), red = paint('room-door', '#d9534a', .25), orange = paint('room-block', '#e59a4c', .12), yellow = paint('room-lever', '#f2cf4a', .35), fill = paint('room-fill', '#a99cb4', .03);
 
   const rooms = stage.doors.map((door, n) => {
     const { room } = door;
@@ -56,10 +58,40 @@ export function createSpeedRooms(kit: SpeedKit): { update(run: SpeedRun): void }
         ring.material = yellow; lever = put(ring, x, z, 1.75); lever.rotation.x = Math.PI / 2;
       }
     }));
+    // The house round the room: tall marble walls with windows, a gold cornice and corner piers, open to the sky, with
+    // an arched doorway where the road runs in and another where it runs out. The wall nearest the camera fades while
+    // the knight is inside, so the room shows from above.
+    const { width: W, height: H } = room, M = 1 / ROOM_CELL, south: Mesh[] = [], north: Mesh[] = [];
+    const along = (mesh: Mesh, x: number, z: number, y: number, group: Mesh[]) => group.push(put(mesh, x, z, y));
+    for (const [x, group] of [[0, statics], [W, statics]] as const) {
+      along(box(HOUSE.wall, HOUSE.height, H * ROOM_CELL, palace.light), x, H / 2, HOUSE.height / 2, group);
+      along(box(HOUSE.wall + .3, .35, H * ROOM_CELL + HOUSE.wall, palace.gold), x, H / 2, HOUSE.height, group);
+      const out = x === 0 ? -1 : 1;
+      for (let z = 1; z < H - 1; z++) for (const y of HOUSE.windows) along(box(.1, 1.7, 1.1, glass), x + out * (HOUSE.wall / 2 + .03) * M, z + .5, y, group);
+    }
+    for (const [z, gap, group] of [[H, room.start[0], south], [0, room.exit[0], north]] as const) {
+      for (const [from, to] of [[0, gap], [gap + 1, W]]) {
+        if (to <= from) continue;
+        along(box((to - from) * ROOM_CELL, HOUSE.height, HOUSE.wall, palace.light), (from + to) / 2, z, HOUSE.height / 2, group);
+        const out = z === 0 ? -1 : 1;
+        for (let x = from + 1; x < to - 1; x++) for (const y of HOUSE.windows) along(box(1.1, 1.7, .1, glass), x + .5, z + out * (HOUSE.wall / 2 + .03) * M, y, group);
+        // Pilasters between the windows, and a gold band between the storeys.
+        for (let x = from + 1; x < to; x++) along(box(.45, HOUSE.height - .3, HOUSE.wall + .3, palace.light), x, z, (HOUSE.height - .3) / 2, group);
+        along(box((to - from) * ROOM_CELL, .16, HOUSE.wall + .2, palace.gold), (from + to) / 2, z, 3.8, group);
+      }
+      along(box(ROOM_CELL, HOUSE.height - HOUSE.arch, HOUSE.wall, palace.light), gap + .5, z, (HOUSE.height + HOUSE.arch) / 2, group);
+      along(box(.6, .9, HOUSE.wall + .2, palace.gold), gap + .5, z, HOUSE.arch + .3, group);
+      along(box(W * ROOM_CELL + HOUSE.wall, .35, HOUSE.wall + .3, palace.gold), W / 2, z, HOUSE.height, group);
+      for (const x of [gap, gap + 1]) along(box(.5, HOUSE.arch, HOUSE.wall + .25, palace.gold), x, z, HOUSE.arch / 2, group);
+    }
+    for (const x of [0, W]) for (const z of [0, H]) along(box(HOUSE.wall + .5, HOUSE.height + .7, HOUSE.wall + .5, palace.light), x, z, (HOUSE.height + .7) / 2, z === 0 ? north : south);
+    const fronts = { south: merge(`speed-room-${n}-south`, south), north: merge(`speed-room-${n}-north`, north) };
+    for (const mesh of [...fronts.south, ...fronts.north]) { mesh.freezeWorldMatrix(); casters.push({ s: door.s, mesh }); }
+
     for (const mesh of merge(`speed-room-${n}`, statics)) { mesh.freezeWorldMatrix(); casters.push({ s: door.s, mesh }); }
     const blocks = room.blocks.map(() => { const mesh = box(BLOCK.width, BLOCK.height, BLOCK.width, orange); casters.push({ s: door.s, mesh }); return mesh; });
     for (const d of doors) casters.push({ s: door.s, mesh: d.panel });
-    return { door, n, put, plates, doors, pits, blocks, lever: lever as Mesh | null };
+    return { door, n, put, plates, doors, pits, blocks, lever: lever as Mesh | null, fronts, fade: { south: 1, north: 1 } };
   });
 
   let t = 0;
@@ -88,6 +120,12 @@ export function createSpeedRooms(kit: SpeedKit): { update(run: SpeedRun): void }
           d.panel.position.y = run.stage.at(r.door.s).y + (WALL + .3) / 2 - d.open * (WALL + .4);
         }
         if (r.lever) r.lever.rotation.y = t * 1.2;
+        // The wall between the camera and the knight fades while it is inside.
+        for (const side of ['south', 'north'] as const) {
+          const near = walker !== null && (walker.view === 1) === (side === 'south');
+          r.fade[side] += ((near ? .12 : 1) - r.fade[side]) * (1 - Math.exp(-8 * dt));
+          for (const mesh of r.fronts[side]) mesh.visibility = r.fade[side];
+        }
       }
     },
   };

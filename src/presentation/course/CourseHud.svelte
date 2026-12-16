@@ -31,7 +31,8 @@
     stats={[{ label: '金幣', value: `${view.coins} / ${stage.coins.length}`, icon: 'coin' }, { label: '紀錄點', value: `${view.checkpoint} / ${last}`, icon: 'gate' }, { label: '守衛', value: `${view.guards} / ${stage.guards}`, icon: 'guard' }]}
     player={onMap(view.s, view.d)} {facing} target={onMap(next.s)} {route} statusLabel="衝刺能量" statusValue={Math.round(view.energy * 100)} statusMax={100} {onPause} />
   <div class="speed" aria-hidden="true">{Math.round(Math.abs(view.v))}<small>m/s</small></div>
-  {#if status === 'playing'}<SpeedHint {stage} s={view.s} />{/if}
+  <!-- The dream is played without move hints: what to do there shows for itself. -->
+  {#if status === 'playing' && stage.theme !== 'dream'}<SpeedHint {stage} s={view.s} />{/if}
 </div>
 {#if status === 'paused'}
   <PauseScreen chapterNumber={stage.number} {onResume} chapterLabel="TRIAL" chapterTitle={stage.title} subtitle={stage.subtitle} location={here} elapsed={stageTime(view.time)} objective={stage.objective} detail={stage.description} tip={stage.tip}

@@ -132,7 +132,9 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
       parts.push(strip(palace.gold, t => steps.forEach(([a, b]) => { for (const side of [-1, 1]) t.add(a, b, [side * (half + .02), -.25], [side * (half + .02), -.4], side, 0); })));
       for (const edge of [road.from, road.to]) if (edge >= from && edge <= end) {
         parts.push(place(box(half * 2, THICKNESS - .02, .3, palace.light), edge === road.from ? edge + .14 : edge - .14, 0, -THICKNESS / 2 - .02));
-        if (edge > 0 && edge < stage.length) parts.push(place(box(half * 2 - 1, .05, .7, bright), edge === road.from ? edge + .5 : edge - .5, 0, .01));
+        // No yellow edge where the road runs into a room's house or the goal's tower: the way goes on.
+        const housed = stage.doors.some(r => Math.abs(edge - r.s) < 1 || Math.abs(edge - r.s - r.length) < 1);
+        if (edge > 0 && edge < stage.length - 5 && !housed) parts.push(place(box(half * 2 - 1, .05, .7, bright), edge === road.from ? edge + .5 : edge - .5, 0, .01));
       }
       const gates = [...stage.checkpoints.slice(1).map(c => c.s), stage.goal], balusters = baluster(`speed-balusters-${index}-${from}`);
       for (let s = from + RAIL.spacing / 2; s < end; s += RAIL.spacing) {

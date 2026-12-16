@@ -100,8 +100,8 @@ const dream = createSpeedStage({
   id: 'town-1', number: 'A1', title: '白城縱走', subtitle, theme: 'dream', scenes,
   // The tower's laps, which the dressing raises the tower inside.
   circled: [scenes[3][0], scenes[4][0]],
-  description: '走進白城的幻境：穿過下城街巷與市集屋頂，越過港灣的棧橋與防波堤，攀上崖壁，最後繞著主塔一路爬上塔頂。路上有四個推方塊的房間，跑進去就慢下來用走的，推方塊開門再跑出去。',
-  objective: '登上主塔', tip: '紅色徽章的柵門要先打倒前面所有守衛才會升起；金色徽章的落閘會定時落下，看準時機滑過去。推方塊的房間：朝方塊一直推就會推動，把方塊推上藍色踏板開門；推錯了就用劍打黃色拉桿重來。',
+  description: '走進白城的幻境，一路跑上主塔塔頂。',
+  objective: '登上主塔', tip: '房間裡的方塊推上藍色踏板就會開門；推錯了，用劍打黃色拉桿重來。',
   // Each room adds the time a knight who has worked it out takes there, and more for one seeing it the first time.
   times: [160, 220, 300, 420],
 }, layOut(40, acts.flatMap(([, p]) => p)));

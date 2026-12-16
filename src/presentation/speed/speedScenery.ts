@@ -28,6 +28,8 @@ const KINDS: readonly TowerKind[] = ['square', 'round', 'bastion'];
 /** How far a shaft reaches down, and how tall the modelled crown stands on one ten metres wide. */
 const SHAFT = 110, CROWN = 27;
 /** Each kind's width at the sea, and how large the modelled crown is on it. */
+/** How far to lift the goal's tower so that its door sits on the road's end. */
+const END_RISE = -1.6;
 const TOWER: Record<TowerKind, { readonly width: number; readonly crown: number }> = { square: { width: 10, crown: 1 }, round: { width: 10.4, crown: 0 }, bastion: { width: 15, crown: .84 } };
 
 /** Builds parts around an origin and merges them, one mesh per material. */
@@ -99,7 +101,9 @@ export function createTowers(scene: Scene, stage: SpeedStage, palace: PalaceMate
     if (clear(x, z, room)) raise(KINDS[(i * 7 + Math.floor(i / 3)) % 3], x, at.y + 2 + i * 17 % 30, z, at.heading, .85 + i * 5 % 7 * .06);
   }
   const end = stage.at(stage.length);
-  raise('square', end.x + Math.sin(end.heading) * 60, end.y + 45, end.z + Math.cos(end.heading) * 60, end.heading, 2.6);
+  // In the dream, the goal's tower stands at the very end of the road, which runs up to its door.
+  const reach = stage.theme === 'dream' ? TOWER.square.width * 2.6 / 2 + 1 : 60;
+  raise('square', end.x + Math.sin(end.heading) * reach, end.y + 45 + (stage.theme === 'dream' ? END_RISE : 0), end.z + Math.cos(end.heading) * reach, end.heading, 2.6);
   const circled = circledTower(stage);
   if (circled) {
     const { x, z, radius } = circled, [from, to] = stage.circled!;

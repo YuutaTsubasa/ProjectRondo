@@ -1,12 +1,12 @@
 import { gateFoot, obstacleOffset, type Rail, type SpeedStage } from './speedStage';
 import { doorOpen, startState, type RoomState } from '../puzzle/pushRoom';
-import { enterRoom, roomToRoute, stepWalk, type RoomWay, type Walker } from '../puzzle/roomWalk';
+import { ROOM_CELL, enterRoom, roomToRoute, stepWalk, type RoomWay, type Walker } from '../puzzle/roomWalk';
 
 /** Starting values follow SilverKnight, the reference the user chose. Metres and seconds. */
 export const SPEED = {
   gravity: 38, slopeGravity: 22, jump: 14.8,
   run: 34, boost: 66, boostAccel: 58, boostKick: 14, boostSeconds: 3.6, boostDrop: 80,
-  brake: 78, coast: 26, turn: 1.5, walkOut: 8.5,
+  brake: 78, airBrake: 110, coast: 26, turn: 1.5, walkOut: 8.5,
   side: 12, boostSide: 14, sidePull: 120, edge: .7,
   slideKick: 3.5, slideDrag: 5, stomp: 78,
   homing: 62, homingRange: 25, airDash: 46, bounceUp: 13, bounceForward: 26,
@@ -101,7 +101,7 @@ export function restartAt(run: SpeedRun, checkpoint: number): void {
 function walkIn(run: SpeedRun, i: number, by: RoomWay, events: SpeedEvent[]): void {
   const door = run.stage.doors[i];
   Object.assign(run, {
-    room: i, walker: enterRoom(door.room, by), y: run.stage.at(door.s).y, v: 0, up: 0, side: 0, mode: 'ground', turned: false,
+    room: i, walker: enterRoom(door.room, by, Math.abs(run.v) / ROOM_CELL), y: run.stage.at(door.s).y, v: 0, up: 0, side: 0, mode: 'ground', turned: false,
     boosting: false, sliding: false, stomping: false, shedding: false, padTime: 0, target: null, rail: null, hop: null,
   } satisfies Partial<SpeedRun>);
   placeInRoom(run);
@@ -115,7 +115,9 @@ function placeInRoom(run: SpeedRun): void {
 function walkOut(run: SpeedRun, way: RoomWay): void {
   const i = run.room!, door = run.stage.doors[i], dir = way === 'exit' ? 1 : -1, s = way === 'exit' ? door.s + door.length + .6 : door.s - .6;
   if (way === 'exit') run.rooms.add(i);
-  Object.assign(run, { room: null, walker: null, s, d: 0, y: run.stage.at(s).y, dir, v: dir * SPEED.walkOut, mode: 'ground' } satisfies Partial<SpeedRun>);
+  // Out at the speed it ran in the room, and on from there.
+  const speed = Math.max(SPEED.walkOut, (run.walker?.speed ?? 0) * ROOM_CELL);
+  Object.assign(run, { room: null, walker: null, s, d: 0, y: run.stage.at(s).y, dir, v: dir * speed, mode: 'ground' } satisfies Partial<SpeedRun>);
 }
 /** Out by the exit at once, the room's time counted: for the tests and the preview's autopilot. */
 export function skipRoom(run: SpeedRun, seconds: number): void {
@@ -289,9 +291,9 @@ function fly(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[])
   if (!run.stomping) run.up -= SPEED.gravity * dt;
   const u = ahead(run);
   if (input.y < -.3) {
-    setAhead(run, toward(u, 0, 40 * dt));
-    // Side-on, the knight turns round in the air as on foot.
-    if (stage.side(run.s) && !run.finished && Math.abs(run.v) < SPEED.turn) turnRound(run, events);
+    setAhead(run, toward(u, 0, SPEED.airBrake * dt));
+    // The knight turns round in the air as on foot, and the camera with it.
+    if (!run.finished && Math.abs(run.v) < SPEED.turn) turnRound(run, events);
   } else if (input.y > .15 && u < SPEED.run) setAhead(run, Math.min(SPEED.run, u + (u < 0 ? 40 : 10) * dt));
   steer(run, input, dt);
   const was = run.y - stage.at(run.s).y, from = run.s, high = run.y;

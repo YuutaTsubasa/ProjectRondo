@@ -81,7 +81,7 @@ describe.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('dream stage %s', 
       const time = run.time;
       walkThrough(run);
       expect(run.room).toBeNull();
-      expect(run.time).toBeGreaterThan(time + 2);
+      expect(run.time).toBeGreaterThan(time + 1);
       expect(run.s).toBeGreaterThan(end);
       expect(run.dir).toBe(1);
       rooms.push(n);

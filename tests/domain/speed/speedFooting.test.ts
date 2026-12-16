@@ -109,6 +109,13 @@ describe('turning round', () => {
     expect(run.dir).toBe(1); expect(run.v).toBeCloseTo(SPEED.run, 0);
   });
 
+  it('turns round in the air at once, not only on landing', () => {
+    const run = Object.assign(at(SPEED.run), { mode: 'air' as const, y: 20, up: 0 });
+    steps(run, BACK, .3);
+    expect(run.mode).toBe('air');
+    expect(run.dir).toBe(-1);
+  });
+
   it('boosts, dashes and homes the way it faces', () => {
     const run = at(0);
     steps(run, BACK, .5);

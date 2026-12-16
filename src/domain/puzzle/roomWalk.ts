@@ -8,8 +8,12 @@ import { HEADINGS, blockAt, push, startState, walkable, type Cell, type Heading,
  * the way the knight came in: north from the entrance, south from the exit; the stick is read the way the camera looks.
  */
 export const ROOM_CELL = 2.5;
-/** Cells a second on foot, how near (in cells) the knight's middle comes to a wall, and the time a block takes. */
-const WALK = 3.4, RADIUS = .3, SLIDE = .18;
+/**
+ * Cells a second running and boosting (a room is run through, not crept round), how fast the knight gets up to speed
+ * and stops, how near (in cells) its middle comes to a wall, and the time a block takes.
+ */
+export const ROOM_RUN = 5.6, ROOM_BOOST = 8.4;
+const SPEED_UP = 26, SLOW_DOWN = 40, RADIUS = .3, SLIDE = .18;
 /** Seconds the knight leans on a block before it goes, and how near the lever the sword reaches. */
 const PUSH_HOLD = .25, LEVER_REACH = 1.45;
 
@@ -31,9 +35,10 @@ export interface WalkStep { readonly state: RoomState; readonly out: RoomWay | n
 export const roomDepth = (room: Room): number => room.height * ROOM_CELL;
 export const knightCell = (w: Walker): Cell => [Math.floor(w.x), Math.floor(w.z)];
 
-export function enterRoom(room: Room, by: RoomWay): Walker {
+/** In by the entrance or the exit, still running at `speed` cells a second (up to a boost's). */
+export function enterRoom(room: Room, by: RoomWay, speed = 0): Walker {
   const [c, r] = by === 'entrance' ? room.start : room.exit;
-  return { x: c + .5, z: r + .5, face: by === 'entrance' ? 0 : Math.PI, speed: 0, view: by === 'entrance' ? 1 : -1, hold: 0, slide: null };
+  return { x: c + .5, z: r + .5, face: by === 'entrance' ? 0 : Math.PI, speed: Math.min(ROOM_BOOST, speed), view: by === 'entrance' ? 1 : -1, hold: 0, slide: null };
 }
 
 /** Where a room position is along the route: metres past the entrance (`along`) and to the right of the road (`across`). */
@@ -41,26 +46,31 @@ export function roomToRoute(room: Room, x: number, z: number): { along: number; 
   return { along: (room.height - z) * ROOM_CELL, across: (x - room.start[0] - .5) * ROOM_CELL };
 }
 
-export function stepWalk(room: Room, state: RoomState, w: Walker, stick: { readonly x: number; readonly y: number }, strike: boolean, dt: number): WalkStep {
+export function stepWalk(room: Room, state: RoomState, w: Walker, stick: { readonly x: number; readonly y: number; readonly boost?: boolean }, strike: boolean, dt: number): WalkStep {
   let pushed = false, reset = false;
   if (w.slide && (w.slide.t += dt / SLIDE) >= 1) w.slide = null;
 
   // The stick, turned the way the camera looks.
-  const length = Math.min(1, Math.hypot(stick.x, stick.y)), dx = stick.x * w.view, dz = -stick.y * w.view;
-  w.speed = length > .15 ? WALK * length : 0;
+  const length = Math.min(1, Math.hypot(stick.x, stick.y)), steering = length > .15;
+  const target = steering ? (stick.boost ? ROOM_BOOST : ROOM_RUN) * length : 0;
+  w.speed += Math.max(-SLOW_DOWN * dt, Math.min(SPEED_UP * dt, target - w.speed));
+  // Let go, the knight runs on the way it faces a moment before it stops.
+  const dx = steering ? stick.x * w.view : Math.sin(w.face), dz = steering ? -stick.y * w.view : -Math.cos(w.face);
   if (w.speed > 0) {
-    const n = Math.hypot(dx, dz);
-    w.face = Math.atan2(dx, -dz);
+    const n = Math.hypot(dx, dz), x = w.x, z = w.z;
+    if (steering) w.face = Math.atan2(dx, -dz);
     const here = knightCell(w), blocked = (c: number, r: number) => blocks(room, state, w, here, c, r);
     w.x = slideAxis(w.x, dx / n * w.speed * dt, w.z, blocked);
     w.z = slideAxis(w.z, dz / n * w.speed * dt, w.x, (a, b) => blocked(b, a));
+    // Up against a wall, the legs slow to what the knight still makes good.
+    if (dt > 0) w.speed = Math.min(w.speed, Math.hypot(w.x - x, w.z - z) / dt + .5);
 
     // Leaning on a block, square on, pushes it once the lean has lasted. Half a cell to one side of it, the knight
     // steps across to line up behind it first.
     const heading = squareOn(dx, dz, length), lean = heading && !w.slide ? leaningOn(room, state, w, heading, blocked) : null;
     if (heading && lean) {
       const { cell, next, block, lateral } = lean, middle = lateral === 'x' ? cell[0] + .5 : cell[1] + .5;
-      w[lateral] += Math.max(-WALK * dt, Math.min(WALK * dt, middle - w[lateral]));
+      w[lateral] += Math.max(-ROOM_RUN * dt, Math.min(ROOM_RUN * dt, middle - w[lateral]));
       if (Math.abs(middle - w[lateral]) < .15) w.hold += dt;
       if (w.hold >= PUSH_HOLD) {
         const moved = push(room, state, block, heading, cell);

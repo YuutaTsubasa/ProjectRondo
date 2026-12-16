@@ -29,8 +29,6 @@
   let discardNextFrame = false, outro = 0;
   /** A dream's veil stays over the first moments of the run while it lifts. */
   let veiled = $state(true);
-  /** The push-block room the knight is walking in, by name, or null on the road. */
-  let room = $state<string | null>(null);
   $effect(() => { if (status === 'loading') return; const timer = setTimeout(() => veiled = false, 1700); return () => clearTimeout(timer); });
 
   function pause() {
@@ -79,7 +77,6 @@
       const events = course.step(dt);
       course.scene.render();
       view = viewSpeedRun(course.run);
-      room = course.run.room === null ? null : stage.doors[course.run.room].room.plan.name;
       if (events.includes('finish')) { outro = OUTRO_SECONDS; recordStageClear(stage.id, course.run.time); onComplete?.(); }
       else if (course.run.finished && (outro -= dt) <= 0) { status = 'finished'; course.suspendInput(true); }
     });
@@ -117,12 +114,6 @@
   <CourseHud {stage} {view} {status} onPause={pause} onResume={resume} onRestart={restart} onExit={leave} {exitLabel} />
 {/if}
 </UiViewport>
-{#if room && status === 'playing'}
-  <div class="room-card" aria-live="polite">
-    <strong>{room}</strong>
-    <span>朝方塊一直推就會推動，把方塊推上藍色踏板，門就會打開。推錯了，用劍（J）打黃色拉桿重來。</span>
-  </div>
-{/if}
 {#if status === 'loading' && isDreamStage(stage.id)}
   <DreamVeil message="望著海面，白城的幻影浮了上來…" />
 {:else if isDreamStage(stage.id) && veiled}
@@ -130,7 +121,3 @@
   <DreamVeil direction="out" />
 {/if}
 
-<style>
-  .room-card{position:fixed;left:50%;bottom:5vh;translate:-50% 0;z-index:15;display:grid;gap:.2em;max-width:min(520px,86vw);padding:.55em 1.1em;border-radius:12px;background:#fffaf4d9;box-shadow:0 4px 18px #6a4c7a33;color:#4a3656;font:14px/1.55 var(--font-body),sans-serif;text-align:center;pointer-events:none}
-  .room-card strong{font-size:1.1em;letter-spacing:.3em;color:#7b5a86}
-</style>
