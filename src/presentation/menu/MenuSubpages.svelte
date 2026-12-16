@@ -4,7 +4,7 @@
  import InputHint from '../input/InputHint.svelte';
  import {onDestroy,onMount} from 'svelte';
  import type {FrontDoorAction} from '../../app/frontDoor';
- import {REGION_VISTAS,type RegionProgress} from '../../domain/region/regionProgress';
+ import {REGION_EXPEDITIONS,REGION_VISTAS,completedRegionExpeditions,type RegionProgress} from '../../domain/region/regionProgress';
  import {explorationObjective} from '../../domain/region/regionObjectives';
  import RondoWordmark from './RondoWordmark.svelte';
  import {HEROES,HERO_LABEL,type Hero} from '../../domain/hero';
@@ -69,7 +69,7 @@
     {#if saveAvailable}<p class="save-warning">目前的旅程會先備份，再開始新的存檔。</p>{/if}
    {:else if phase==='load-game'}
     <button class="option-row save-slot" class:selected={saveAvailable} aria-label="自動存檔" disabled={!saveAvailable}><span class="diamond" aria-hidden="true">◇</span><span class="option-title">{saveAvailable?'白潮原野':'尚無存檔'}<small>AUTO SAVE · 01</small></span><span class="option-description">{saveAvailable?explorationObjective.title:'開始新旅程後，會在這裡留下紀錄。'}</span>{#if saveAvailable}<b aria-hidden="true">✓</b>{/if}</button>
-    {#if saveAvailable}<div class="save-details"><h3>{explorationObjective.title}</h3><p>{explorationObjective.detail}</p>{#if saveProgress}<dl><div><dt>發現風景</dt><dd>{saveProgress.discoveries.length}<small> / {REGION_VISTAS.length}</small></dd></div><div><dt>完成遠征</dt><dd>{saveProgress.completedExpeditions.length}<small> / 2</small></dd></div></dl>{/if}</div>{:else}<div class="empty-save"><span aria-hidden="true">◇</span><h3>旅程，還等著你開始。</h3><p>目前沒有可讀取的自動存檔。</p></div>{/if}
+    {#if saveAvailable}<div class="save-details"><h3>{explorationObjective.title}</h3><p>{explorationObjective.detail}</p>{#if saveProgress}<dl><div><dt>發現風景</dt><dd>{saveProgress.discoveries.length}<small> / {REGION_VISTAS.length}</small></dd></div><div><dt>完成遠征</dt><dd>{completedRegionExpeditions(saveProgress)}<small> / {REGION_EXPEDITIONS.length}</small></dd></div></dl>{/if}</div>{:else}<div class="empty-save"><span aria-hidden="true">◇</span><h3>旅程，還等著你開始。</h3><p>目前沒有可讀取的自動存檔。</p></div>{/if}
    {:else}<div class="extra-options" data-input-scroll aria-label="可遊玩內容">{#each entries as item}<button class="option-row" class:selected={selected===item.id} aria-pressed={selected===item.id} aria-label={item.label} onclick={()=>selected=item.id} onkeydown={rowKeys}><span class="diamond" aria-hidden="true">✧</span><span class="option-title">{item.title}<small>{item.en}</small></span><span class="option-description">{item.short}</span><b aria-hidden="true">›</b></button>{/each}</div><div class="extra-description"><span>{selection.tag}</span><p>{selection.description}</p></div>{/if}
    </div>{/key}
    {#if phase!=='new-game'}<div class="journey-preview"><figure><img src="/title/white-palace-city-v1.png" alt="白色王城景觀意象"/><figcaption>WHITE PALACE · 景觀意象</figcaption></figure><div><small>{phase==='extras'?selection.en:'A JOURNEY BEYOND THE KNOWN.'}</small><i></i><p>{phase==='load-game'?'從上次停下的地方繼續。':phase==='extras'?'下一步，交給你的腳步。':'與悠太翼一起，走向更寬廣的明天。'}</p></div></div>{/if}

@@ -1,8 +1,7 @@
-import {STAGE_IDS} from '../../src/domain/stage/stageIds';
 import {REGION_VISTAS} from '../../src/domain/region/regionProgress';
 import {CITY_LOTS,CITY_MARKERS,CITY_TOWERS,insideOutline} from '../../src/domain/city/cityPlan';
 import { describe, expect, it } from 'vitest';
-import { COURSE_RETURN, REGION_INTERACTION_PLACES, REGION_PLACES, REGION_SPAWN, REGION_TRAILS, regionHeight, regionLocation, isRegionPositionSafe } from '../../src/domain/region/regionLayout';
+import { OVERWORLD_STAGE_IDS, REGION_INTERACTION_PLACES, REGION_PLACES, REGION_SPAWN, REGION_TRAILS, regionHeight, regionLocation, isRegionPositionSafe } from '../../src/domain/region/regionLayout';
 
 describe('first region traversal', () => {
   it('joins the town and outdoor road at exactly the same supported height', () => {
@@ -26,8 +25,8 @@ describe('first region traversal', () => {
       }
     }
   });
-  it('provides every stage and vista with safe, gently sloped interaction clearings', () => {
-    expect(REGION_PLACES.map(p => p.id).sort()).toEqual([...STAGE_IDS,...REGION_VISTAS].sort());
+  it('provides the main stage and every vista with safe, gently sloped interaction clearings', () => {
+    expect(REGION_PLACES.map(p => p.id).sort()).toEqual([...OVERWORLD_STAGE_IDS,...REGION_VISTAS].sort());
     for (const place of REGION_PLACES) {
       const y = regionHeight(place.x, place.z);
       expect(isRegionPositionSafe({ ...place, y: y + 1.3 })).toBe(true);
@@ -57,10 +56,8 @@ describe('places in the city', () => {
   it('keeps interactions apart', () => {
     for (const a of REGION_INTERACTION_PLACES) for (const b of REGION_INTERACTION_PLACES) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z), a.id + ' ' + b.id).toBeGreaterThan(8);
   });
-  it('returns from the skyway to the square beside its host', () => {
-    const host = REGION_PLACES.find(p => p.id === 'course')!;
-    expect(COURSE_RETURN.y - regionHeight(COURSE_RETURN.x, COURSE_RETURN.z)).toBeCloseTo(1.3);
-    expect(Math.hypot(COURSE_RETURN.x - host.x, COURSE_RETURN.z - host.z)).toBeLessThan(4.1);
+  it('marks only the main stage with a pillar, by the south quay', () => {
+    expect(CITY_MARKERS.filter(m => m.kind === 'stage').map(m => m.id)).toEqual(['town-1']);
   });
   it('tells the aqueduct from the valley under it', () => {
     const deck = regionHeight(40, 309), valley = regionHeight(40, 309, 20);

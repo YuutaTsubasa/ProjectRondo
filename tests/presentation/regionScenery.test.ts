@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { createRegionScenery } from '../../src/presentation/region/regionScenery';
-import { COURSE_RETURN, REGION_INTERACTION_PLACES, REGION_PLACES, REGION_TRAILS, regionHeight } from '../../src/domain/region/regionLayout';
+import { REGION_INTERACTION_PLACES, REGION_PLACES, REGION_TRAILS, regionHeight } from '../../src/domain/region/regionLayout';
 vi.mock('@babylonjs/core/Physics/v2/physicsAggregate', () => ({ PhysicsAggregate: class {} }));
 it('keeps interactions and every road clear of scenery colliders', () => {
   const engine = new NullEngine(), scene = new Scene(engine);
@@ -19,7 +19,6 @@ it('keeps interactions and every road clear of scenery colliders', () => {
         expect(isBlocked(x,z),`Road blocked at ${x}, ${z}`).toBe(false);
       }
     }
-    expect(isBlocked(COURSE_RETURN.x, COURSE_RETURN.z)).toBe(false);
     for(const target of REGION_INTERACTION_PLACES.filter(place=>place.kind!=='expedition')){
       const pole=scene.getMeshByName('region-beacon-base-'+target.id)!;
       expect([pole.position.x,pole.position.z]).toEqual([target.x,target.z]);
