@@ -111,7 +111,8 @@ export function dressDream(kit: SpeedKit, models: SceneryModels): void {
   // The cliffs: a wall of rock behind the side-on climb, in steps of uneven height, low enough that the sky still shows
   // over it, with a house on some of its tops. None stands where another part of the route, or its camera, passes.
   for (let s = 0; s < stage.length; s += 14) {
-    if (sceneAt(s) !== 'cliff') continue;
+    // Nor where a push-block room stands on the route.
+    if (sceneAt(s) !== 'cliff' || stage.doors.some(r => s > r.s - 12 && s < r.s + r.length + 12)) continue;
     const at = stage.at(s), half = stage.laneHalf(s), top = 2 + hash(s * .37) * 8, deep = 18 + hash(s * .91) * 14, sea = SPEED_SEA_Y - at.y;
     const middle = stage.position(s, -(half + 1 + deep / 2), 0);
     if (centre.some(p => Math.abs(p.s - s) > 40 && Math.hypot(p.x - middle.x, p.z - middle.z) < deep / 2 + 36)) continue;

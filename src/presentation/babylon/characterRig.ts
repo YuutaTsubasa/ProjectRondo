@@ -43,8 +43,6 @@ export interface CharacterRig {
   readonly player: Player;
   readonly knight: Knight;
   readonly readMotion: () => KnightMotionSample;
-  /** The movement stick as it is held: x right, y forward, relative to the camera. */
-  readonly axis: () => { x: number; y: number };
   /**
    * Suspends (on=true) or resumes (on=false) gameplay input and camera look.
    *
@@ -218,7 +216,7 @@ async function buildCharacterRig(
 
   let suspended = true, held = false;
   return {
-    follow, shadows, player, knight, readMotion, axis: () => input.axis(),
+    follow, shadows, player, knight, readMotion,
     suspendInput: (on: boolean) => { suspended = on; input.setEnabled(!on && !held); follow.setEnabled(!on); },
     holdMovement: (on: boolean) => { held = on; input.setEnabled(!suspended && !on); },
     // The same call the `catch` above makes, over the same `pieces` — a finished rig and a rejected

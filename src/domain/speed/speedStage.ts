@@ -1,3 +1,5 @@
+import { parseRoom, type Room, type RoomPlan } from '../puzzle/pushRoom';
+import { roomDepth } from '../puzzle/roomWalk';
 import type { StageId } from '../stage/stageIds';
 
 /**
@@ -39,8 +41,8 @@ export function gateFoot(gate: Gate, time: number, down: ReadonlySet<number>): n
 }
 export interface Coin { readonly s: number; readonly d: number; readonly y: number }
 export interface Checkpoint { readonly s: number; readonly label: string }
-/** A door off the road into one of the dream's rooms (`DREAM_ROOMS`), which the run stops at until the room is left. */
-export interface RoomDoor { readonly s: number; readonly room: number }
+/** A push-block room laid on the route from `s`, `length` deep: the knight walks it on foot, in by either end. */
+export interface RoomDoor { readonly s: number; readonly length: number; readonly room: Room }
 export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'homing' | 'rail' | 'lock' | 'drop';
 /**
  * Where a stage is set: the white city's marble causeways, the meadow outside the south gate, the sea cliffs and beach,
@@ -194,8 +196,8 @@ export interface Piece extends Section {
   readonly side?: true;
   /** A gate at `at`: a `lock` gate waits for this piece's guards. */
   readonly gate?: readonly [at: number, kind: 'lock' | 'drop', phase?: number];
-  /** A door at `at` into one of the dream's rooms, by its number. */
-  readonly room?: readonly [at: number, room: number];
+  /** A push-block room laid on the route at `at`: the road stops at its entrance and goes on past its exit. */
+  readonly room?: readonly [at: number, plan: RoomPlan];
 }
 /** A chain of crystals over open air, 17 m apart, which one homing dash and its bounce carry between. */
 export const crossing = (offsets: readonly number[], section: Omit<Section, 'length'> = {}): Piece => {
@@ -239,7 +241,7 @@ export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
     picked.push(...(p.coins ?? []).flatMap(([at, count, d, to]) => coins(s(at), count, d, to)));
     if (p.pad !== undefined) pads.push({ s: s(p.pad), half });
     if (p.checkpoint) checkpoints.push({ s: s(p.checkpoint[0]), label: p.checkpoint[1] });
-    if (p.room) doors.push({ s: s(p.room[0]), room: p.room[1] });
+    if (p.room) { const room = parseRoom(p.room[1]); doors.push({ s: s(p.room[0]), length: roomDepth(room), room }); }
     if (p.side) {
       const last = sides.at(-1);
       if (last?.to === start) sides[sides.length - 1] = { ...last, to: start + p.length };

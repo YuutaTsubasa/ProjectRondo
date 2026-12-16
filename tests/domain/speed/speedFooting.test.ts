@@ -59,15 +59,21 @@ describe('footing off the road', () => {
 describe('side-on', () => {
   const stage = createSpeedStage(text, layOut(0, [{ length: 300, side: true, checkpoint: [2, 'a'] }]));
 
-  it('back runs the other way along the screen, on foot and in the air', () => {
+  it('left turns the knight round to run back along the screen as fast as on, on foot and in the air', () => {
+    const left: SpeedInput = { ...RUN, y: 0, x: -1 }, right: SpeedInput = { ...RUN, y: 0, x: 1 };
     const run = createSpeedRun(stage);
     Object.assign(run, { s: 150 });
-    steps(run, BACK, 2);
-    expect(run.v).toBe(-SPEED.sideBack);
-    expect(run.s).toBeLessThan(130);
-    Object.assign(run, { v: 10 });
-    steps(run, { ...BACK, jump: true }, .05); steps(run, BACK, .5);
-    expect(run.v).toBeLessThan(0);
+    steps(run, left, 3);
+    expect(run.dir).toBe(-1);
+    expect(run.v).toBeCloseTo(-SPEED.run, 0);
+    expect(run.s).toBeLessThan(100);
+    // Left keeps it running back.
+    steps(run, left, .3);
+    expect(run.v).toBeCloseTo(-SPEED.run, 0);
+    // In the air it turns round as well.
+    steps(run, { ...right, jump: true }, .05); steps(run, right, .8);
+    expect(run.dir).toBe(1);
+    expect(run.v).toBeGreaterThan(0);
   });
 
   it('the boost works side-on', () => {
@@ -84,5 +90,40 @@ describe('side-on', () => {
     Object.assign(run, { s: 60, v: -10 });
     steps(run, BACK, 2);
     expect(run.s).toBeGreaterThan(50);
+  });
+});
+
+describe('turning round', () => {
+  const stage = createSpeedStage(text, layOut(0, [{ length: 1200, checkpoint: [2, 'a'] }]));
+  const at = (v: number) => Object.assign(createSpeedRun(stage), { s: 600, v });
+
+  it('brakes, turns round and runs back at a full run while back is held', () => {
+    const run = at(SPEED.run);
+    steps(run, BACK, 3.5);
+    expect(run.dir).toBe(-1);
+    expect(run.v).toBeCloseTo(-SPEED.run, 0);
+    // The camera has swung round behind it: up is on the way it now faces, and back turns it round again.
+    steps(run, RUN, .3);
+    expect(run.dir).toBe(-1); expect(run.v).toBeCloseTo(-SPEED.run, 0);
+    steps(run, BACK, 3.5);
+    expect(run.dir).toBe(1); expect(run.v).toBeCloseTo(SPEED.run, 0);
+  });
+
+  it('boosts, dashes and homes the way it faces', () => {
+    const run = at(0);
+    steps(run, BACK, .5);
+    expect(run.dir).toBe(-1);
+    steps(run, { ...RUN, boost: true }, 1);
+    expect(run.v).toBeLessThan(-SPEED.run - 10);
+    steps(run, RUN, 1);
+    // A dash in the air with nothing to home on.
+    steps(run, { ...RUN, jump: true }, 1 / 60); steps(run, RUN, .1); steps(run, { ...RUN, attack: true }, 1 / 60);
+    expect(run.v).toBeLessThanOrEqual(-SPEED.airDash);
+  });
+
+  it("steers by the knight's own right once it faces back", () => {
+    const run = at(0);
+    steps(run, BACK, .5); steps(run, { ...RUN, x: 1 }, .5);
+    expect(run.d).toBeLessThan(-1);
   });
 });

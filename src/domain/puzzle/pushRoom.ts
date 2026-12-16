@@ -133,7 +133,7 @@ export const DREAM_ROOMS: readonly RoomPlan[] = [
       '#..P..#',
       '#..B..#',
       '#....R#',
-      '#S#####',
+      '##S####',
     ],
   },
   {
@@ -144,7 +144,7 @@ export const DREAM_ROOMS: readonly RoomPlan[] = [
       '#.......#',
       '#.B.....#',
       '#R......#',
-      '###S#####',
+      '#######S#',
     ],
   },
   {
@@ -168,7 +168,7 @@ export const DREAM_ROOMS: readonly RoomPlan[] = [
       '#..B..#',
       '#.C..R#',
       '#.....#',
-      '###S###',
+      '#####S#',
     ],
   },
 ];

@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { TOWN_SPEED_STAGES } from '../../../src/domain/speed/townStages';
-import { SPEED, createSpeedRun, leaveRoom, restartAt, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../../src/domain/speed/speedRun';
+import { SPEED, createSpeedRun, restartAt, skipRoom, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../../src/domain/speed/speedRun';
 import { pilot } from '../../../src/domain/speed/speedPilot';
-import { DREAM_ROOMS } from '../../../src/domain/puzzle/pushRoom';
+import { DREAM_ROOMS, startState } from '../../../src/domain/puzzle/pushRoom';
+import { walkThrough } from '../puzzle/walkRoom';
 
 /** Seconds a knight who knows the rooms takes in each. */
 const QUICK_ROOM = 15;
-/** Plays the road; at a room's door the knight is taken to have solved it in `room` seconds. */
+/** Plays the road; in a room the knight is taken to have solved it in `room` seconds. */
 function play(run: SpeedRun, input: (run: SpeedRun) => SpeedInput, seconds: number, fps = 60, room = QUICK_ROOM) {
   const events: { event: SpeedEvent; s: number }[] = [];
   for (let i = 0; i < seconds * fps && !run.finished; i++) {
     const s = Math.round(run.s);
     for (const event of stepSpeedRun(run, input(run), 1 / fps)) events.push({ event, s });
-    if (run.room !== null) leaveRoom(run, room);
+    if (run.room !== null) skipRoom(run, room);
   }
   return events;
 }
@@ -66,30 +67,46 @@ describe.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('dream stage %s', 
       expect(stage.roadAt(o.s), String(o.s)).toBeDefined();
     }
   });
-  it('stops at each room door in turn, waits there, and runs on once the room is left', () => {
-    expect(stage.doors.map(d => d.room)).toEqual(DREAM_ROOMS.map((_, i) => i));
+  it('walks into each room on the road in turn, solved with the stick, and runs on out of its exit', () => {
+    expect(stage.doors.map(d => d.room.plan.name)).toEqual(DREAM_ROOMS.map(r => r.name));
     const run = createSpeedRun(stage), rooms: number[] = [];
-    for (let i = 0; i < 200 * 60 && !run.finished; i++) {
+    for (let i = 0; i < 400 * 60 && !run.finished; i++) {
       const events = stepSpeedRun(run, pilot(run), 1 / 60);
       if (!events.includes('room')) continue;
-      const door = stage.doors[run.room!], { s, time } = run;
-      expect(stage.roadAt(door.s), String(door.s)).toBeDefined();
-      expect(Math.abs(s - door.s)).toBeLessThan(1);
-      // The road waits while the room is played.
-      for (let j = 0; j < 60; j++) expect(stepSpeedRun(run, pilot(run), 1 / 60)).toEqual([]);
-      expect([run.s, run.time]).toEqual([s, time]);
-      rooms.push(run.room!); leaveRoom(run, 40);
-      expect(run.time).toBeCloseTo(time + 40);
-      // Past its door, a checkpoint: a fall further on does not send the knight through the room again.
-      const after = stage.checkpoints.find(c => c.s > door.s)!;
-      expect(after.s - door.s).toBeLessThan(1.5);
+      const n = run.room!, door = stage.doors[n], end = door.s + door.length;
+      // The road runs straight into the entrance and on from the exit, with no road in between.
+      expect([stage.roadAt(door.s - 1), stage.roadAt(end + 1), stage.roadAt(door.s + door.length / 2)].map(Boolean)).toEqual([true, true, false]);
+      expect(Math.abs(run.s - door.s)).toBeLessThan(2);
+      expect(run.v).toBe(0);
+      const time = run.time;
+      walkThrough(run);
+      expect(run.room).toBeNull();
+      expect(run.time).toBeGreaterThan(time + 2);
+      expect(run.s).toBeGreaterThan(end);
+      expect(run.dir).toBe(1);
+      rooms.push(n);
+      // Past it, a checkpoint: a fall further on does not send the knight back through the room.
+      expect(stage.checkpoints.find(c => c.s > door.s)!.s - end).toBeLessThan(3);
     }
     expect(run.finished).toBe(true);
     expect(rooms).toEqual([0, 1, 2, 3]);
   });
-  it('homes back the way the knight is running', () => {
+  it('lets a knight running back walk into a room by its exit once it is open, and holds it outside while shut', () => {
+    const door = stage.doors[0], end = door.s + door.length, run = createSpeedRun(stage);
+    Object.assign(run, { s: end + 6, y: stage.at(end + 6).y, dir: -1, v: -10 });
+    for (let i = 0; i < 60; i++) stepSpeedRun(run, { x: 0, y: 1, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
+    expect(run.room).toBeNull();
+    expect(run.s).toBeGreaterThan(end);
+    // Solved: the block stands on the plate.
+    const room = door.room, plate = [...room.marks].find(([, ch]) => ch === 'P')![0].split(',').map(Number) as [number, number];
+    run.roomStates[0] = { ...startState(room), blocks: [plate] };
+    for (let i = 0; i < 60 && run.room === null; i++) stepSpeedRun(run, { x: 0, y: 1, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
+    expect(run.room).toBe(0);
+    expect(run.walker!.view).toBe(-1);
+  });
+  it('homes back the way the knight faces', () => {
     const run = createSpeedRun(stage), guard = stage.targets.findIndex(t => t.kind === 'guard'), t = stage.targets[guard];
-    Object.assign(run, { s: t.s + 8, d: t.d, y: stage.at(t.s + 8).y + 2, mode: 'air', up: 0, v: -10 });
+    Object.assign(run, { s: t.s + 8, d: t.d, y: stage.at(t.s + 8).y + 2, mode: 'air', up: 0, v: -10, dir: -1 });
     stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: true, slide: false, boost: false }, 1 / 60);
     expect(run.target).toBe(guard);
     for (let i = 0; i < 60 && !run.downTargets.has(guard); i++) stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60);

@@ -8,6 +8,8 @@ export function pilot(run: SpeedRun, useBoost = true): SpeedInput {
   const within = (s: number, behind: number, ahead: number) => s > run.s - behind && s < run.s + ahead;
   const target = homingTarget(run), boost = useBoost && !run.stage.side(run.s) && target === null && run.energy > (run.boosting ? 0 : .45);
   const input = { x: 0, y: 1, jump: false, attack: false, slide: false, boost };
+  // A room is walked by whoever plays; the tests and the preview's autopilot skip it (`skipRoom`).
+  if (run.room !== null) return { ...input, y: 0, boost: false };
 
   if (run.mode === 'rail') {
     const blocked = (d: number) => obstacles.some(o => o.kind === 'spike' && o.d === d && within(o.s, 1, reach(.8, 30)));
@@ -52,6 +54,15 @@ export function pilot(run: SpeedRun, useBoost = true): SpeedInput {
   if (drop && run.mode === 'ground' && !(lock && lock.s < drop.s) && !passes(run, drop)) Object.assign(input, { slide: true, jump: false });
   const off = want - run.d;
   input.x = Math.abs(off) < .15 ? 0 : Math.max(-1, Math.min(1, off));
+  // Backing up goes no faster than it needs to, to come at a guard again.
+  if (input.y < 0 && run.v < -12) input.y = 0;
+  // Nor does it turn round in the air: it lands first.
+  if (run.mode !== 'ground' && input.y * run.dir < 0) input.y = 0;
+  // A boost goes the way the knight faces: not while it still has to turn round.
+  if (input.y * run.dir <= 0) input.boost = false;
+  // Everything above is along the route. Behind the knight the stick is read the way it faces; side-on, as the screen.
+  if (run.stage.side(run.s)) input.x = 0;
+  else { input.x *= run.dir; input.y *= run.dir; }
   return input;
 }
 

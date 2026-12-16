@@ -53,6 +53,8 @@ describe('dream push rooms', () => {
     for (const room of rooms) {
       expect(room.start[1], room.plan.name).toBe(room.height - 1);
       expect(room.exit[1], room.plan.name).toBe(0);
+      // Straight through, in line with the road on either side.
+      expect(room.exit[0], room.plan.name).toBe(room.start[0]);
       expect(room.tiles.flat().filter(t => t === 'lever'), room.plan.name).toHaveLength(1);
     }
   });

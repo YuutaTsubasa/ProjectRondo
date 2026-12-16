@@ -1,5 +1,7 @@
 import type { StageId } from '../stage/stageIds';
 import { createSpeedStage, layOut, springUp, type DreamScene, type Piece, type SpeedStage } from './speedStage';
+import { DREAM_ROOMS } from '../puzzle/pushRoom';
+import { ROOM_CELL } from '../puzzle/roomWalk';
 
 /**
  * The White City's main stage (docs/design/game-plan.md), entered as a dream from the south pier. It is built from the
@@ -25,10 +27,14 @@ const lap = (runs: readonly [Partial<Piece>, Partial<Piece>, Partial<Piece>, Par
   round(LAP[i], { climb: 1, ...run }), round(9, { climb: 2.5, gap: [0, 9] }),
 ]);
 /**
- * A door off the road into one of the dream's rooms (`DREAM_ROOMS`), walked round at the knight's own pace, with a
- * checkpoint just past it so that a fall further on never sends the knight through the room again.
+ * One of the dream's push-block rooms (`DREAM_ROOMS`) laid on the route: the road runs straight into its entrance and
+ * on from its exit, and the knight walks it on foot. A checkpoint just past it means a fall further on never sends the
+ * knight back through it.
  */
-const door = (room: number, label: string, more: Partial<Piece> = {}): Piece => ({ length: 40, room: [14, room], checkpoint: [15, label], coins: [[22, 3, 0]], ...more });
+const door = (room: number, label: string, more: Partial<Piece> = {}): Piece => {
+  const plan = DREAM_ROOMS[room], deep = plan.rows.length * ROOM_CELL;
+  return { length: 34 + deep, room: [14, plan], gap: [14, 14 + deep], checkpoint: [16 + deep, label], coins: [[22 + deep, 3, 0]], ...more };
+};
 
 /** The long run's guard, and its gate. */
 const held: Partial<Piece> = { guards: [[27, 0]], gate: [33, 'lock'] };
@@ -70,7 +76,7 @@ const cliffs: Piece[] = [
   { length: 50, side: true, checkpoint: [4, '崖下'], coins: [[16, 4, 0]] },
   sideSpring(), { length: 30, side: true, coins: [[6, 3, 0]] },
   ledge(), { length: 24, side: true }, ledge(), { length: 70, side: true, checkpoint: [4, '崖角'], guards: [[22, 0], [30, 0]], gate: [40, 'lock'], coins: [[50, 3, 0]] },
-  door(2, '側室', { side: true }),
+  door(2, '側室'),
   sideSpring(), { length: 30, side: true, coins: [[6, 3, 0]] }, ledge(), { length: 40, side: true, low: [22] },
 ];
 const tower: Piece[] = [
@@ -94,8 +100,8 @@ const dream = createSpeedStage({
   id: 'town-1', number: 'A1', title: '白城縱走', subtitle, theme: 'dream', scenes,
   // The tower's laps, which the dressing raises the tower inside.
   circled: [scenes[3][0], scenes[4][0]],
-  description: '走進白城的幻境：穿過下城街巷與市集屋頂，越過港灣的棧橋與防波堤，攀上崖壁，最後繞著主塔一路爬上塔頂。路上有四扇光門，門後是要慢慢走、推方塊開門的房間。',
-  objective: '登上主塔', tip: '紅色徽章的柵門要先打倒前面所有守衛才會升起；金色徽章的落閘會定時落下，看準時機滑過去。光門後的房間：朝方塊一直推就會推動，把方塊推上藍色踏板開門；推錯了就用劍打黃色拉桿重來。',
+  description: '走進白城的幻境：穿過下城街巷與市集屋頂，越過港灣的棧橋與防波堤，攀上崖壁，最後繞著主塔一路爬上塔頂。路上有四個推方塊的房間，跑進去就慢下來用走的，推方塊開門再跑出去。',
+  objective: '登上主塔', tip: '紅色徽章的柵門要先打倒前面所有守衛才會升起；金色徽章的落閘會定時落下，看準時機滑過去。推方塊的房間：朝方塊一直推就會推動，把方塊推上藍色踏板開門；推錯了就用劍打黃色拉桿重來。',
   // Each room adds the time a knight who has worked it out takes there, and more for one seeing it the first time.
   times: [160, 220, 300, 420],
 }, layOut(40, acts.flatMap(([, p]) => p)));
