@@ -35,6 +35,8 @@
     rail: `滑軌：左右換軌，${key('SPACE')} 跳`,
     lock: '紅徽章柵門：打倒它前面的守衛，門就會升起',
     drop: `金徽章落閘：看準時機，按住 ${key('SLIDE')} 從底下滑過去`,
+    wave: '青徽章閘門會一道接一道升起：等第一道升起時出發，一口氣衝過去',
+    bell: `藍徽章鐘門：跳起來按 ${key('SPACE')} 一路敲響所有的鐘；在門前等久了，鐘也會自己響`,
   } satisfies Record<Move, string>)[move]);
 </script>
 

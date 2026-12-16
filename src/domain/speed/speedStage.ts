@@ -14,8 +14,8 @@ export interface Road { readonly from: number; readonly to: number; readonly hal
 export interface Rail { readonly from: number; readonly to: number; readonly d: number }
 /** Something to avoid between `lo` and `hi` metres above the route. A `sweep` slides from side to side that far. */
 export interface Obstacle { readonly kind: 'pillar' | 'low' | 'high' | 'spike'; readonly s: number; readonly d: number; readonly half: number; readonly lo: number; readonly hi: number; readonly sweep?: number }
-/** Guards stand on the road; crystals hang over a gap. Both can be homed on. */
-export interface Target { readonly kind: 'guard' | 'crystal'; readonly s: number; readonly d: number; readonly y: number }
+/** Guards stand on the road; crystals hang over a gap; bells hang over the road before a bell gate. All can be homed on. */
+export interface Target { readonly kind: 'guard' | 'crystal' | 'bell'; readonly s: number; readonly d: number; readonly y: number }
 /** A spring throws the knight on along the route: `up` and `forward` are the speeds it gives. */
 export interface Spring { readonly s: number; readonly half: number; readonly up: number; readonly forward: number }
 export interface Pad { readonly s: number; readonly half: number }
@@ -23,23 +23,33 @@ export interface Pad { readonly s: number; readonly half: number }
  * A portcullis across the road. A `lock` gate stays down until every guard it names is beaten; a `drop` gate falls and
  * rises on a clock (`GATE`), `phase` seconds into it at the start. A drop gate never comes lower than `GATE.low`, so
  * a slide always goes under it at full speed: it asks for the slide, never for a wait.
+ *
+ * The two puzzles are gates too. A `bell` gate stays down until every bell it names (in `guards`) is rung; one that is
+ * waited at for `BELL_WAIT` seconds rings its bells by itself, so a missed bell costs time and never the run. A `wave`
+ * gate keeps a drop gate's clock but shuts to the road: a row of them rises one after another (`WAVE_SPEED`), and the
+ * knight who sets off as the first rises runs through them all, while one who does not waits at each.
  */
-export interface Gate { readonly kind: 'lock' | 'drop'; readonly s: number; readonly half: number; readonly guards: readonly number[]; readonly phase: number }
+export interface Gate { readonly kind: 'lock' | 'drop' | 'bell' | 'wave'; readonly s: number; readonly half: number; readonly guards: readonly number[]; readonly phase: number }
 /** A drop gate's clock, seconds: up, falling, down, rising. `top` and `low` are the heights of its bars' foot, up and down. */
 export const GATE = { up: 1.9, fall: .45, down: 1.5, rise: .65, top: 4.2, low: 1.05 } as const;
 const GATE_PERIOD = GATE.up + GATE.fall + GATE.down + GATE.rise;
+/** Seconds held at a closed bell gate before its bells ring by themselves. */
+export const BELL_WAIT = 3;
+/** Metres a second the opening runs along a row of wave gates: a little under a full boost, so a boost keeps up with it. */
+export const WAVE_SPEED = 60;
 /** How high the foot of the gate's bars is at `time`, metres above the road. */
 export function gateFoot(gate: Gate, time: number, down: ReadonlySet<number>): number {
-  if (gate.kind === 'lock') return gate.guards.every(i => down.has(i)) ? GATE.top : 0;
+  if (gate.kind === 'lock' || gate.kind === 'bell') return gate.guards.every(i => down.has(i)) ? GATE.top : 0;
+  const low = gate.kind === 'wave' ? 0 : GATE.low;
   let t = ((time + gate.phase) % GATE_PERIOD + GATE_PERIOD) % GATE_PERIOD;
   if (t < GATE.up) return GATE.top;
-  if ((t -= GATE.up) < GATE.fall) return GATE.top - (GATE.top - GATE.low) * t / GATE.fall;
-  if ((t -= GATE.fall) < GATE.down) return GATE.low;
-  return GATE.low + (GATE.top - GATE.low) * (t - GATE.down) / GATE.rise;
+  if ((t -= GATE.up) < GATE.fall) return GATE.top - (GATE.top - low) * t / GATE.fall;
+  if ((t -= GATE.fall) < GATE.down) return low;
+  return low + (GATE.top - low) * (t - GATE.down) / GATE.rise;
 }
 export interface Coin { readonly s: number; readonly d: number; readonly y: number }
 export interface Checkpoint { readonly s: number; readonly label: string }
-export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'homing' | 'rail' | 'lock' | 'drop';
+export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'homing' | 'rail' | 'lock' | 'drop' | 'bell' | 'wave';
 /**
  * Where a stage is set: the white city's marble causeways, the meadow outside the south gate, the sea cliffs and beach,
  * or a dream of the white city (`dream`): its streets, harbour, cliffs and tower, laid out along the route.
@@ -108,6 +118,7 @@ export const high = (s: number, half = 7): Obstacle => ({ kind: 'high', s, d: 0,
 export const spike = (s: number, d: number): Obstacle => ({ kind: 'spike', s, d, half: 1, lo: 0, hi: 1.1 });
 export const guard = (s: number, d: number): Target => ({ kind: 'guard', s, d, y: 1 });
 export const crystal = (s: number, d: number): Target => ({ kind: 'crystal', s, d, y: 3.4 });
+export const bell = (s: number, d: number, y: number): Target => ({ kind: 'bell', s, d, y });
 export const coins = (from: number, count: number, d: number, to = d): Coin[] => Array.from({ length: count }, (_, i) => ({ s: from + i * 6, d: d + (to - d) * i / Math.max(1, count - 1), y: 1 }));
 export const railSet = (from: number, to: number): Rail[] => [-4, 0, 4].map(d => ({ from, to, d }));
 export const spring = (s: number, half: number): Spring => ({ s, half, up: 38, forward: 36 });
@@ -153,6 +164,7 @@ export function createSpeedStage<T extends SpeedStageText>(text: T, layout: Spee
       ...first('jump', [...obstacles.filter(o => o.kind === 'low'), ...gaps]), ...first('slide', obstacles.filter(o => o.kind === 'high')),
       ...first('smash', targets.filter(t => t.kind === 'guard')), ...first('homing', targets.filter(t => t.kind === 'crystal'), 74), ...first('rail', rails.map(r => ({ s: r.from })), 38),
       ...first('lock', gates.filter(g => g.kind === 'lock'), 90), ...first('drop', gates.filter(g => g.kind === 'drop'), 70),
+      ...first('wave', gates.filter(g => g.kind === 'wave'), 90), ...first('bell', targets.filter(t => t.kind === 'bell'), 50),
     ].sort((a, b) => a.s - b.s),
     at,
     position, roadAt, floor,
@@ -189,8 +201,12 @@ export interface Piece extends Section {
   readonly launch?: readonly [up: number, forward: number];
   /** Played side-on; see `Side`. */
   readonly side?: true;
-  /** A gate at `at`: a `lock` gate waits for this piece's guards. */
-  readonly gate?: readonly [at: number, kind: 'lock' | 'drop', phase?: number];
+  /** Bells over the road, `y` metres up, for this piece's bell gate. */
+  readonly bells?: readonly (readonly [at: number, d: number, y: number])[];
+  /** A gate at `at`: a `lock` gate waits for this piece's guards, a `bell` gate for its bells. */
+  readonly gate?: readonly [at: number, kind: 'lock' | 'drop' | 'bell', phase?: number];
+  /** A row of `count` wave gates from `at`, `spacing` apart, the first `phase` seconds into its clock. */
+  readonly wave?: readonly [at: number, count: number, spacing: number, phase: number];
 }
 /** A chain of crystals over open air, 17 m apart, which one homing dash and its bounce carry between. */
 export const crossing = (offsets: readonly number[], section: Omit<Section, 'length'> = {}): Piece => {
@@ -227,9 +243,15 @@ export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
     );
     const first = targets.length;
     targets.push(...(p.guards ?? []).map(([at, d]) => guard(s(at), d)), ...(p.crystals ?? []).map(([at, d]) => crystal(s(at), d)));
+    const rung = targets.length;
+    targets.push(...(p.bells ?? []).map(([at, d, y]) => bell(s(at), d, y)));
     if (p.gate) {
-      const [at, kind, phase = 0] = p.gate;
-      gates.push({ kind, s: s(at), half, phase, guards: kind === 'lock' ? (p.guards ?? []).map((_, i) => first + i) : [] });
+      const [at, kind, phase = 0] = p.gate, named = kind === 'lock' ? p.guards ?? [] : kind === 'bell' ? p.bells ?? [] : [];
+      gates.push({ kind, s: s(at), half, phase, guards: named.map((_, i) => (kind === 'lock' ? first : rung) + i) });
+    }
+    if (p.wave) {
+      const [at, count, spacing, phase] = p.wave;
+      for (let i = 0; i < count; i++) gates.push({ kind: 'wave', s: s(at + i * spacing), half, phase: phase - i * spacing / WAVE_SPEED, guards: [] });
     }
     picked.push(...(p.coins ?? []).flatMap(([at, count, d, to]) => coins(s(at), count, d, to)));
     if (p.pad !== undefined) pads.push({ s: s(p.pad), half });

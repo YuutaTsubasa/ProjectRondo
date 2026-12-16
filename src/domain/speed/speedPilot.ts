@@ -15,7 +15,8 @@ export function pilot(run: SpeedRun, useBoost = true): SpeedInput {
     if (blocked(run.rail!.d) && free && !run.held.x && !run.hop) input.x = Math.sign(free.d - run.rail!.d);
     return input;
   }
-  if (run.mode === 'air') input.jump = !roadAt(run.s) && target !== null && run.up < 8 && !run.held.jump;
+  // Over a gap, home on what hangs there once falling; a bell, at once.
+  if (run.mode === 'air') input.jump = target !== null && !run.held.jump && (targets[target].kind === 'bell' || (!roadAt(run.s) && run.up < 8));
   if (run.mode === 'ground') {
     const road = roadAt(run.s) ?? roads[0];
     // Rails take over by themselves at the end of their road.
@@ -50,6 +51,13 @@ export function pilot(run: SpeedRun, useBoost = true): SpeedInput {
   }
   const drop = run.stage.gates.find(g => g.kind === 'drop' && within(g.s, 1.5, reach(.35, 5)));
   if (drop && run.mode === 'ground' && !(lock && lock.s < drop.s) && !passes(run, drop)) Object.assign(input, { slide: true, jump: false });
+  // A bell gate's bells: under the next, jump and home on it, and on from each to the next. One missed is waited out.
+  const bells = run.stage.gates.find(g => g.kind === 'bell' && within(g.s, 0, 120) && g.guards.some(i => !run.downTargets.has(i)));
+  const bell = bells?.guards.map(i => targets[i]).filter((t, k) => !run.downTargets.has(bells.guards[k]) && t.s > run.s + .5).sort((a, b) => a.s - b.s)[0];
+  if (bell) { want = bell.d; if (run.mode === 'ground' && bell.s - run.s < 9) input.jump = !run.held.jump; }
+  // Wave gates: hold back until the next will be up as the knight goes through, then go.
+  const wave = run.stage.gates.find(g => g.kind === 'wave' && within(g.s, .6, reach(.6, 8)));
+  if (wave && run.mode === 'ground' && !passes(run, wave)) Object.assign(input, { y: run.v > 1 ? -1 : 0, boost: false, slide: false });
   const off = want - run.d;
   input.x = Math.abs(off) < .15 ? 0 : Math.max(-1, Math.min(1, off));
   return input;

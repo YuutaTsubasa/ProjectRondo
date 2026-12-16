@@ -1,4 +1,4 @@
-import { gateFoot, obstacleOffset, type Rail, type SpeedStage } from './speedStage';
+import { BELL_WAIT, gateFoot, obstacleOffset, type Rail, type SpeedStage } from './speedStage';
 
 /** Starting values follow SilverKnight, the reference the user chose. Metres and seconds. */
 export const SPEED = {
@@ -36,6 +36,8 @@ export interface SpeedRun {
   hits: number; falls: number; checkpoint: number; time: number; finished: boolean;
   /** Seconds spent on ground off the road with no way back up to it. */
   stuck: number;
+  /** Seconds held at a closed bell gate. */
+  wait: number;
   /** Seconds since the stage opened, running before the first move too: what drop gates keep time by. */
   clock: number;
   held: SpeedInput;
@@ -46,7 +48,7 @@ export function createSpeedRun(stage: SpeedStage): SpeedRun {
     stage, s, d: 0, y: stage.at(s).y, v: 0, side: 0, up: 0, mode: 'ground',
     sliding: false, stomping: false, boosting: false, shedding: false, energy: 1, rail: null, hop: null, railCool: 0, target: null, dashed: false,
     padTime: 0, invulnerable: 0, coyote: 0, buffer: 0, slideTime: 0, homingTime: 0,
-    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, held: NO_INPUT, stuck: 0,
+    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, held: NO_INPUT, stuck: 0, wait: 0,
   };
 }
 const toward = (a: number, b: number, by: number) => Math.abs(b - a) <= by ? b : a + Math.sign(b - a) * by;
@@ -73,7 +75,7 @@ export function restartAt(run: SpeedRun, checkpoint: number): void {
   const { s } = run.stage.checkpoints[checkpoint];
   Object.assign(run, {
     checkpoint, s, d: 0, y: run.stage.at(s).y, v: 0, side: 0, up: 0, mode: 'ground', sliding: false, stomping: false, boosting: false, shedding: false,
-    rail: null, hop: null, railCool: 0, target: null, dashed: false, padTime: 0, buffer: 0, coyote: 0, invulnerable: 1.2, energy: Math.max(run.energy, .6), stuck: 0,
+    rail: null, hop: null, railCool: 0, target: null, dashed: false, padTime: 0, buffer: 0, coyote: 0, invulnerable: 1.2, energy: Math.max(run.energy, .6), stuck: 0, wait: 0,
   } satisfies Partial<SpeedRun>);
   for (const i of run.downTargets) if (run.stage.targets[i].s > s) run.downTargets.delete(i);
   for (const i of run.takenCoins) if (run.stage.coins[i].s > s) run.takenCoins.delete(i);
@@ -115,7 +117,7 @@ function step(run: SpeedRun, raw: SpeedInput, dt: number, events: SpeedEvent[]):
     if (run.mode === 'ground') runOnRoad(run, input, dt, events);
     else if (run.mode === 'air') fly(run, input, dt, events);
   }
-  touch(run, events);
+  touch(run, events, dt);
   run.stuck = trapped(run) ? run.stuck + dt : 0;
   if (run.y < run.stage.at(run.s).y - FALL || run.stuck > TRAPPED) { run.falls++; events.push('fall'); restartAt(run, run.checkpoint); }
 }
@@ -290,7 +292,7 @@ function rideRail(run: SpeedRun, input: SpeedInput, before: SpeedInput, dt: numb
 }
 
 /** Everything on the route the knight can run into. */
-function touch(run: SpeedRun, events: SpeedEvent[]): void {
+function touch(run: SpeedRun, events: SpeedEvent[], dt: number): void {
   const height = run.y - run.stage.at(run.s).y, tall = run.sliding ? SPEED.slideHeight : SPEED.height, afoot = run.mode === 'ground' || run.mode === 'rail';
   run.stage.coins.forEach((coin, i) => {
     if (Math.abs(coin.s - run.s) > 1.6 || run.takenCoins.has(i) || Math.abs(coin.d - run.d) > 1.7 || Math.abs(coin.y - height - .9) > 1.8) return;
@@ -318,13 +320,20 @@ function touch(run: SpeedRun, events: SpeedEvent[]): void {
   }
   // A gate that is down is a wall: it stops the knight without hurting. A boost held against it stays on, rather than
   // ending and starting again every step.
+  let waiting = false;
   for (const g of run.stage.gates) {
     if (run.s < g.s - .6 || run.s > g.s + .4 || Math.abs(run.d) > g.half || height + tall <= gateFoot(g, run.clock, run.downTargets)) continue;
     // Coming back to it from beyond, it holds on that side.
     const back = run.v < 0;
     Object.assign(run, { s: back ? g.s + .4 : g.s - .6, v: back ? Math.max(run.v, 0) : Math.min(run.v, 0), padTime: 0 } satisfies Partial<SpeedRun>);
     if (run.mode === 'homing') Object.assign(run, { mode: 'air', target: null } satisfies Partial<SpeedRun>);
+    // Held at a bell gate long enough, its bells ring by themselves.
+    if (g.kind === 'bell' && !back) {
+      waiting = true; run.wait += dt;
+      if (run.wait >= BELL_WAIT) for (const i of g.guards) run.downTargets.add(i);
+    }
   }
+  if (!waiting) run.wait = 0;
   while (run.checkpoint + 1 < run.stage.checkpoints.length && run.s >= run.stage.checkpoints[run.checkpoint + 1].s) { run.checkpoint++; events.push('checkpoint'); }
   if (!run.finished && run.s >= run.stage.goal) { run.finished = true; run.boosting = false; run.padTime = 0; events.push('finish'); }
 }
