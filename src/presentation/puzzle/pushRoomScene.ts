@@ -178,7 +178,7 @@ export async function createPushRoomScene(engine: Engine, canvas: HTMLCanvasElem
     const reset = () => {
       const b = built[current];
       state = startState(b.room); slides.length = 0;
-      for (const [, fill] of b.fills) fill.dispose();
+      for (const [, fill] of b.fills) { fill.physicsBody?.dispose(); fill.dispose(); }
       b.fills.clear();
       b.blocks.forEach((mesh, i) => { mesh.setEnabled(true); mesh.position = centre(b, b.room.blocks[i], CELL * .48); });
     };

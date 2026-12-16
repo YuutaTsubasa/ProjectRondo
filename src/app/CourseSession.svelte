@@ -37,7 +37,7 @@
    * A dream's rooms, built once the road is up and kept for the whole run: at a door the screen goes through the veil
    * into the room, the road waits, and out of the room's exit it comes back to the road past the door.
    */
-  let rooms: Promise<PushRoomScene> | undefined, room: PushRoomScene | undefined;
+  let rooms: Promise<PushRoomScene> | undefined, roomsBuilt: PushRoomScene | undefined, room: PushRoomScene | undefined;
   /** Which room is on screen, or null on the road; and the veil, while the screen goes through it either way. */
   let inRoom = $state<number | null>(null), crossing = $state<'in' | 'out' | null>(null);
   const VEIL_SECONDS = 900;
@@ -141,13 +141,15 @@
       // Built behind the road's first stretch, so the first door opens on a room that is ready.
       if (stage.doors.length) {
         rooms = createPushRoomScene(engine, canvas);
-        rooms.catch(error => { if (live) onFailure(error); });
+        // Finished after the stage was left, the engine is gone; the rig's own listeners still have to come off.
+        rooms.then(built => { if (live) roomsBuilt = built; else try { built.dispose(); } catch { /* the scene went with the engine */ } }, error => { if (live) onFailure(error); });
       }
     });
     canvas.tabIndex = -1;
     return () => {
       live = false; course = undefined;
-      rooms?.then(r => r.dispose(), () => {}); rooms = undefined; room = undefined;
+      // Before the engine goes: the rooms' physics have to be released while their scene is still alive.
+      roomsBuilt?.dispose(); roomsBuilt = rooms = room = undefined;
       levels.unmount();
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', visibility);
