@@ -61,4 +61,11 @@ describe.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('dream stage %s', 
       expect(stage.roadAt(o.s), String(o.s)).toBeDefined();
     }
   });
+  it('explains each kind of gate before the first of it', () => {
+    for (const kind of ['lock', 'drop'] as const) {
+      const first = Math.min(...stage.gates.filter(g => g.kind === kind).map(g => g.s)), hint = stage.hints.find(h => h.move === kind);
+      expect(hint, kind).toBeDefined();
+      expect(hint!.s).toBeLessThan(first - 50);
+    }
+  });
 });

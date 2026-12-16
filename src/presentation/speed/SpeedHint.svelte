@@ -33,6 +33,8 @@
     smash: '守衛：衝刺或滑鏟撞開',
     homing: `跳起來，看到準星再按一次 ${key('SPACE')}，一顆接一顆`,
     rail: `滑軌：左右換軌，${key('SPACE')} 跳`,
+    lock: '紅徽章柵門：打倒它前面的守衛，門就會升起',
+    drop: `金徽章落閘：看準時機，按住 ${key('SLIDE')} 從底下滑過去`,
   } satisfies Record<Move, string>)[move]);
 </script>
 

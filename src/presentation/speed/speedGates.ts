@@ -46,8 +46,11 @@ export function createSpeedGates(kit: SpeedKit): { update(run: SpeedRun): void }
       const dt = Math.min(.1, scene.getEngine().getDeltaTime() / 1000);
       for (const g of gates) {
         const foot = gateFoot(g.gate, run.clock, run.downTargets);
-        // A lock gate winds up over half a second; it would read as a glitch if it snapped.
-        g.foot = g.gate.kind === 'lock' ? Math.min(foot, g.foot + 8 * dt) : foot;
+        // A lock gate winds up over half a second; it would read as a glitch if it snapped. But it is open the moment its
+        // last guard falls, so with the knight close it winds faster, to be up by the time the knight reaches it.
+        const ahead = g.gate.s - run.s, arrival = ahead > 0 ? ahead / Math.max(1, Math.abs(run.v)) : 0;
+        const rate = Math.max(8, (foot - g.foot) / Math.max(dt, arrival - .05));
+        g.foot = g.gate.kind === 'lock' ? Math.min(foot, g.foot + rate * dt) : foot;
         if (foot < g.foot) g.foot = foot;
         place(g.bars, g.gate.s, 0, g.foot);
       }

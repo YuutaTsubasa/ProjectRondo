@@ -39,7 +39,7 @@ export function gateFoot(gate: Gate, time: number, down: ReadonlySet<number>): n
 }
 export interface Coin { readonly s: number; readonly d: number; readonly y: number }
 export interface Checkpoint { readonly s: number; readonly label: string }
-export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'homing' | 'rail';
+export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'homing' | 'rail' | 'lock' | 'drop';
 /**
  * Where a stage is set: the white city's marble causeways, the meadow outside the south gate, the sea cliffs and beach,
  * or a dream of the white city (`dream`): its streets, harbour, cliffs and tower, laid out along the route.
@@ -152,6 +152,7 @@ export function createSpeedStage<T extends SpeedStageText>(text: T, layout: Spee
       { move: 'run' as const, s: 0 }, { move: 'boost' as const, s: 80 }, ...first('dodge', obstacles.filter(o => o.kind === 'pillar')),
       ...first('jump', [...obstacles.filter(o => o.kind === 'low'), ...gaps]), ...first('slide', obstacles.filter(o => o.kind === 'high')),
       ...first('smash', targets.filter(t => t.kind === 'guard')), ...first('homing', targets.filter(t => t.kind === 'crystal'), 74), ...first('rail', rails.map(r => ({ s: r.from })), 38),
+      ...first('lock', gates.filter(g => g.kind === 'lock'), 90), ...first('drop', gates.filter(g => g.kind === 'drop'), 70),
     ].sort((a, b) => a.s - b.s),
     at,
     position, roadAt, floor,
