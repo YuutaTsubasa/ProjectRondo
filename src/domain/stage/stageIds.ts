@@ -8,4 +8,7 @@ export type CityStageId=typeof CITY_STAGE_IDS[number];
 export type OutdoorStageId=typeof OUTDOOR_STAGE_IDS[number];
 export type ExtraStageId=Exclude<StageId,'course'|'palace'>;
 export function isStageId(id:string):id is StageId{return (STAGE_IDS as readonly string[]).includes(id);}
+/** Stages entered as a dream of the white city: the way in and out passes through its veil. */
+export const DREAM_STAGE_IDS:readonly StageId[]=['town-1'];
+export function isDreamStage(id:string):boolean{return (DREAM_STAGE_IDS as readonly string[]).includes(id);}
 export function stageKind(id:StageId):'course'|'palace'{return id.startsWith('palace')?'palace':'course';}

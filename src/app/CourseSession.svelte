@@ -9,6 +9,8 @@
   import { getSpeedStage } from '../domain/speed/speedStages';
   import { createSpeedRun, viewSpeedRun } from '../domain/speed/speedRun';
   import CourseHud from '../presentation/course/CourseHud.svelte';
+  import DreamVeil from '../presentation/speed/DreamVeil.svelte';
+  import { isDreamStage } from '../domain/stage/stageIds';
 
   let { stageId = 'course', onReady, onFailure, onExit, onComplete, exitLabel = '返回主選單' }: {
     onReady: () => void; onFailure: (error: unknown) => void; onExit?: () => void;
@@ -25,6 +27,9 @@
   let status = $state<'loading' | 'playing' | 'paused' | 'finished'>('loading');
   let course: SpeedScene | undefined;
   let discardNextFrame = false, outro = 0;
+  /** A dream's veil stays over the first moments of the run while it lifts. */
+  let veiled = $state(true);
+  $effect(() => { if (status === 'loading') return; const timer = setTimeout(() => veiled = false, 1700); return () => clearTimeout(timer); });
 
   function pause() {
     // The run is over once the goal is crossed: the results are on their way.
@@ -109,3 +114,9 @@
   <CourseHud {stage} {view} {status} onPause={pause} onResume={resume} onRestart={restart} onExit={leave} {exitLabel} />
 {/if}
 </UiViewport>
+{#if status === 'loading' && isDreamStage(stage.id)}
+  <DreamVeil message="望著海面，白城的幻影浮了上來…" />
+{:else if isDreamStage(stage.id) && veiled}
+  <!-- The dream opens out of the veil through its ring of light, where the run begins. -->
+  <DreamVeil direction="out" />
+{/if}

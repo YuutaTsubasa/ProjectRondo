@@ -1,4 +1,6 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
+import type { Scene } from '@babylonjs/core/scene';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -35,6 +37,8 @@ export function dressDream(kit: SpeedKit, models: SceneryModels): void {
   const houses: readonly TownModel[] = [models.townhouse, house, shop, models.villa, models.townhouse, shop];
   /** Far enough from every part of the route. */
   const clear = (x: number, z: number, room: number) => !centre.some(p => Math.hypot(p.x - x, p.z - z) < room);
+  /** Whatever the haze may hide once the camera is far enough away. */
+  const hazed: AbstractMesh[] = [];
   /** Every part, merged by material and by stretch of route, so far stretches can be left out of the shadows. */
   const parts = new Map<number, Mesh[]>(), add = (s: number, ...meshes: Mesh[]) => {
     const key = Math.floor(s / 80);
@@ -57,7 +61,7 @@ export function dressDream(kit: SpeedKit, models: SceneryModels): void {
         || centre.some(c => Math.abs(c.s - s) > SWING && stage.side(c.s) && Math.hypot(c.x - spot.x, c.z - spot.z) < SWING)) { s += wide + ALLEY; continue; }
       const base = !flat ? -.4 : side < 0 ? -height * .45 : -height - 3;
       const p = stage.position(s + wide / 2, d, at.y + base);
-      model.place(p.x, p.y, p.z, height, yaw);
+      hazed.push(model.place(p.x, p.y, p.z, height, yaw));
       // The block of the street it stands on, hanging in the air.
       const under = 6 + hash(seed + 2) * 10, block = box(deep + 1.2, under, wide + ALLEY, rock);
       add(s, place(block, s + wide / 2, side * (road.half + (deep + 1.2) / 2), base - under / 2));
@@ -75,7 +79,7 @@ export function dressDream(kit: SpeedKit, models: SceneryModels): void {
     add(s, place(box(22, 4, 16, quay), s, d, sea + 1), place(box(3, 1, 14, plank), s, d - side * 13, sea + 2.6));
     for (const k of [-1, 1]) if (hash(s + k) > .3) {
       const height = 8 + hash(s + k * 3) * 4, q = stage.position(s + k * 5, d + side * 2, at.y + sea + 3);
-      harbourHouse.place(q.x, q.y, q.z, height, at.heading - side * Math.PI / 2);
+      hazed.push(harbourHouse.place(q.x, q.y, q.z, height, at.heading - side * Math.PI / 2));
     }
   }
 
@@ -89,7 +93,7 @@ export function dressDream(kit: SpeedKit, models: SceneryModels): void {
     add(s, place(box(deep, top - sea, 16, rock), s, -(half + 1 + deep / 2), (top + sea) / 2));
     if (hash(s * 1.7) > .55) {
       const height = 9 + hash(s) * 5, p = stage.position(s, -(half + 1 + deep / 2), at.y + top);
-      models.villa.place(p.x, p.y, p.z, height, at.heading + Math.PI / 2);
+      hazed.push(models.villa.place(p.x, p.y, p.z, height, at.heading + Math.PI / 2));
     }
   }
 
@@ -111,7 +115,7 @@ export function dressDream(kit: SpeedKit, models: SceneryModels): void {
     lawn.material = quay; lawn.position.set(p.x, p.y, p.z); lawn.rotation.y = island.rotation.y;
     add(s, island, lawn);
     const model = i % 5 === 2 ? models.tower : houses[i % houses.length], height = model === models.tower ? radius * 2.2 : radius * .9;
-    model.place(p.x, p.y + .2, p.z, height, hash(i + .9) * 6);
+    hazed.push(model.place(p.x, p.y + .2, p.z, height, hash(i + .9) * 6));
   }
 
   // The way in: a ring of light the knight runs out of.
@@ -121,5 +125,29 @@ export function dressDream(kit: SpeedKit, models: SceneryModels): void {
 
   for (const [key, meshes] of parts) for (const mesh of merge(`dream-${key}`, meshes)) {
     mesh.freezeWorldMatrix(); kit.receivers.push(mesh); kit.casters.push({ s: key * 80 + 40, mesh });
+    hazed.push(mesh);
   }
+  // The course's own road, rails, launchers, gatehouses, balustrades and sea towers, built before the dream, fade into the same haze.
+  hazed.push(...scene.meshes.filter(mesh => /^speed-(road|rails|launcher|gate-|balusters|tower)/.test(mesh.name) && mesh.isWorldMatrixFrozen));
+  hideInHaze(scene, hazed);
+}
+
+/** Past this, the dream's haze has swallowed whatever stands there (under 3% of it shows through). */
+export const HAZE = 850;
+/** How far the camera moves before what the haze hides is looked at again. */
+const HAZE_STEP = 15;
+/**
+ * Leaves out of the frame whatever stands deep in the haze: several hundred houses and blocks line the route, and
+ * every one the scene still has to consider costs time each frame though nothing of it shows.
+ */
+function hideInHaze(scene: Scene, meshes: readonly AbstractMesh[]): void {
+  const spheres = meshes.map(mesh => { const { centerWorld, radiusWorld } = mesh.getBoundingInfo().boundingSphere; return { mesh, x: centerWorld.x, y: centerWorld.y, z: centerWorld.z, r: radiusWorld }; });
+  let x = Infinity, y = Infinity, z = Infinity;
+  const observer = scene.onBeforeRenderObservable.add(() => {
+    const eye = scene.activeCamera?.globalPosition;
+    if (!eye || Math.hypot(eye.x - x, eye.y - y, eye.z - z) < HAZE_STEP) return;
+    x = eye.x; y = eye.y; z = eye.z;
+    for (const s of spheres) s.mesh.setEnabled(Math.hypot(s.x - x, s.y - y, s.z - z) - s.r < HAZE + HAZE_STEP);
+  });
+  scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(observer));
 }
