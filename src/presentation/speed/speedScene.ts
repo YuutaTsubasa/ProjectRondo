@@ -25,13 +25,14 @@ import { createHubAudio } from '../audio/hubAudio';
 import { waitForAudioReadiness } from '../audio/audioReadiness';
 import { pilot } from '../../domain/speed/speedPilot';
 import type { SpeedStage } from '../../domain/speed/speedStage';
-import { SPEED, charging, createSpeedRun, homingTarget, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../domain/speed/speedRun';
+import { SPEED, charging, createSpeedRun, homingTarget, leaveRoom, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../domain/speed/speedRun';
 import { createSpeedAudio } from './speedAudio';
 import { createSpeedEffects } from './speedEffects';
 import { loadSpeedGuards } from './speedGuards';
 import { createSpeedInput } from './speedInput';
 import { createSpeedStance } from './speedStance';
 import { SPEED_SEA_Y, createSpeedWorld } from './speedWorld';
+import { dressDreamDay } from './dreamSky';
 
 /** Metres behind and above the feet. The height clears the top of a high beam, which the camera passes straight over. */
 const CAMERA = { distance: 6, height: 3.4, lookAhead: 10, lookHeight: .8 } as const;
@@ -58,22 +59,6 @@ function dressOutdoorDay(scene: Scene, camera: TargetCamera, theme: 'meadow' | '
   sun.diffuse = theme === 'meadow' ? new Color3(1, .96, .84) : new Color3(1, .97, .88);
 }
 
-/** Where a dream's sky meets its haze: a rosy lilac in place of the clear day's blue. */
-const DREAM_HORIZON = '#ead8ea';
-/** A dream of the city: a softer, warmer light, and a sky of rose and lilac whose haze swallows the distance. */
-function dressDreamDay(scene: Scene): void {
-  scene.fogColor = Color3.FromHexString(DREAM_HORIZON);
-  scene.fogDensity = .0022;
-  const sky = scene.getMaterialByName('skyMat') as StandardMaterial, gradient = new DynamicTexture('dreamSky', { width: 16, height: 512 }, scene, false), paint = gradient.getContext();
-  const fill = paint.createLinearGradient(0, 0, 0, 512);
-  for (const [at, color] of [[0, DREAM_HORIZON], [.5, DREAM_HORIZON], [.56, '#d9c6ee'], [.66, '#a9b4f0'], [.82, '#6f82dc'], [1, '#4a58b8']] as const) fill.addColorStop(at, color);
-  paint.fillStyle = fill; paint.fillRect(0, 0, 16, 512); gradient.update();
-  sky.emissiveTexture?.dispose(); sky.emissiveTexture = gradient; gradient.level = 1.1;
-  const ambient = scene.getLightByName('ambient') as HemisphericLight, sun = scene.getLightByName('sun') as DirectionalLight;
-  ambient.diffuse = new Color3(.98, .92, 1); ambient.groundColor = new Color3(.7, .6, .72);
-  sun.diffuse = new Color3(1, .9, .82);
-}
-
 /** A ring of constant size on screen. The game's own reticle has thin lines that vanish at the 20 m these dashes start from. */
 function createAim(scene: Scene) {
   const ring = CreateTorus('speed-aim', { diameter: 1, thickness: .13, tessellation: 32 }, scene), paint = new StandardMaterial('speed-aim', scene);
@@ -86,6 +71,8 @@ export interface SpeedScene {
   readonly scene: Scene;
   readonly run: SpeedRun;
   restart(): void;
+  /** Back on the road out of the room the run stopped for, after `seconds` in it. */
+  leaveRoom(seconds: number): void;
   /** Reads the player's input and advances the stage by `dt` seconds; call before rendering. */
   step(dt: number): SpeedEvent[];
   /** Input and sound start suspended; the mounted session resumes them. */
@@ -191,6 +178,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       scene,
       get run() { return run; },
       restart() { run = createSpeedRun(stage); sound.reset(); effects.clear(); pose(1); },
+      leaveRoom(seconds) { leaveRoom(run, seconds); effects.clear(); pose(1); },
       step(dt) {
         const down = new Set(run.downTargets), controls: SpeedInput = import.meta.env.DEV && auto ? pilot(run) : input.read(), events = stepSpeedRun(run, controls, effects.pace(dt));
         for (const i of run.downTargets) if (!down.has(i) && stage.targets[i].kind === 'crystal') world.strike(i);

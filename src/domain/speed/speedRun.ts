@@ -21,7 +21,7 @@ const STEP_UP = .5, HEAD = 2.6, CLIMB = 2.6, TRAPPED = .6;
 
 export interface SpeedInput { readonly x: number; readonly y: number; readonly jump: boolean; readonly attack: boolean; readonly slide: boolean; readonly boost: boolean }
 export const NO_INPUT: SpeedInput = { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false };
-export type SpeedEvent = 'jump' | 'land' | 'boost' | 'slide' | 'stomp' | 'homing' | 'hit' | 'spring' | 'pad' | 'rail' | 'hop' | 'coin' | 'hurt' | 'fall' | 'checkpoint' | 'finish';
+export type SpeedEvent = 'jump' | 'land' | 'boost' | 'slide' | 'stomp' | 'homing' | 'hit' | 'spring' | 'pad' | 'rail' | 'hop' | 'coin' | 'hurt' | 'fall' | 'checkpoint' | 'finish' | 'room';
 
 /** Mutable on purpose: it steps 120 times a second. `y` is the world height of the feet. */
 export interface SpeedRun {
@@ -39,6 +39,10 @@ export interface SpeedRun {
   /** Seconds since the stage opened, running before the first move too: what drop gates keep time by. */
   clock: number;
   held: SpeedInput;
+  /** The door (in `stage.doors`) the knight has stopped at to go into its room, or null on the road. */
+  room: number | null;
+  /** Doors whose rooms have been walked out of: the run goes on past them. */
+  readonly rooms: Set<number>;
 }
 export function createSpeedRun(stage: SpeedStage): SpeedRun {
   const { s } = stage.checkpoints[0];
@@ -46,7 +50,7 @@ export function createSpeedRun(stage: SpeedStage): SpeedRun {
     stage, s, d: 0, y: stage.at(s).y, v: 0, side: 0, up: 0, mode: 'ground',
     sliding: false, stomping: false, boosting: false, shedding: false, energy: 1, rail: null, hop: null, railCool: 0, target: null, dashed: false,
     padTime: 0, invulnerable: 0, coyote: 0, buffer: 0, slideTime: 0, homingTime: 0,
-    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, held: NO_INPUT, stuck: 0,
+    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, held: NO_INPUT, stuck: 0, room: null, rooms: new Set(),
   };
 }
 const toward = (a: number, b: number, by: number) => Math.abs(b - a) <= by ? b : a + Math.sign(b - a) * by;
@@ -55,12 +59,14 @@ const targetY = ({ stage }: SpeedRun, i: number) => stage.at(stage.targets[i].s)
 /** The boost, or the moment after a pad: what breaks guards on foot. */
 export const charging = (run: SpeedRun): boolean => run.boosting || run.padTime > 0;
 
-/** The nearest thing ahead that a homing dash would take, or null. */
+/** Which way along the route the knight faces: back once it is running back. */
+const facing = (run: SpeedRun) => run.v < -1 ? -1 : 1;
+/** The nearest thing in front of the knight, the way it faces, that a homing dash would take, or null. */
 export function homingTarget(run: SpeedRun): number | null {
   if (run.mode !== 'air' || run.stomping) return null;
   let best: number | null = null, range: number = SPEED.homingRange;
   run.stage.targets.forEach((t, i) => {
-    const ahead = t.s - run.s;
+    const ahead = (t.s - run.s) * facing(run);
     if (run.downTargets.has(i) || ahead < .5 || ahead > SPEED.homingRange || Math.abs(t.d - run.d) > 8) return;
     const distance = Math.hypot(ahead, t.d - run.d, targetY(run, i) - run.y - 1);
     if (distance < range) { best = i; range = distance; }
@@ -77,6 +83,16 @@ export function restartAt(run: SpeedRun, checkpoint: number): void {
   } satisfies Partial<SpeedRun>);
   for (const i of run.downTargets) if (run.stage.targets[i].s > s) run.downTargets.delete(i);
   for (const i of run.takenCoins) if (run.stage.coins[i].s > s) run.takenCoins.delete(i);
+  for (const i of run.rooms) if (run.stage.doors[i].s > s) run.rooms.delete(i);
+  run.room = null;
+}
+
+/** Back on the road out of a room, a step past its door and running on; the time spent in it counts. */
+export function leaveRoom(run: SpeedRun, seconds: number): void {
+  if (run.room === null) return;
+  const s = run.stage.doors[run.room].s + 1.5;
+  run.rooms.add(run.room);
+  Object.assign(run, { room: null, s, d: 0, y: run.stage.at(s).y, v: SPEED.run * .5, mode: 'ground', time: run.time + seconds } satisfies Partial<SpeedRun>);
 }
 
 /** Advances a frame in equal steps of at most 1/120 s, so movement stays smooth at any refresh rate. */
@@ -98,6 +114,8 @@ function step(run: SpeedRun, raw: SpeedInput, dt: number, events: SpeedEvent[]):
   const input = run.finished ? { ...NO_INPUT, y: -1 } : run.stage.side(run.s) ? sideOn(raw) : raw, before = run.held;
   const pressed = { jump: input.jump && !before.jump, attack: input.attack && !before.attack, slide: input.slide && !before.slide };
   run.held = input; run.clock += dt;
+  // At a room's door the road waits: the room is played in its own scene.
+  if (run.room !== null) return;
   // The clock starts with the first move.
   if (!run.finished && (run.time > 0 || run.v !== 0 || run.mode !== 'ground')) run.time += dt;
   for (const timer of ['padTime', 'invulnerable', 'coyote', 'buffer', 'railCool'] as const) run[timer] = Math.max(0, run[timer] - dt);
@@ -260,7 +278,7 @@ function home(run: SpeedRun, dt: number, events: SpeedEvent[]): void {
   run.s += ds / distance * move; run.d += dd / distance * move; run.y += dy / distance * move;
 }
 function bounce(run: SpeedRun, events: SpeedEvent[]): void {
-  Object.assign(run, { mode: 'air', target: null, up: SPEED.bounceUp, v: SPEED.bounceForward, side: 0, dashed: false, shedding: false, coyote: 0 } satisfies Partial<SpeedRun>);
+  Object.assign(run, { mode: 'air', target: null, up: SPEED.bounceUp, v: SPEED.bounceForward * facing(run), side: 0, dashed: false, shedding: false, coyote: 0 } satisfies Partial<SpeedRun>);
   events.push('hit');
 }
 
@@ -325,6 +343,14 @@ function touch(run: SpeedRun, events: SpeedEvent[]): void {
     Object.assign(run, { s: back ? g.s + .4 : g.s - .6, v: back ? Math.max(run.v, 0) : Math.min(run.v, 0), padTime: 0 } satisfies Partial<SpeedRun>);
     if (run.mode === 'homing') Object.assign(run, { mode: 'air', target: null } satisfies Partial<SpeedRun>);
   }
+  run.stage.doors.forEach((door, i) => {
+    if (run.room !== null || run.rooms.has(i) || run.s < door.s - .5 || run.s > door.s + 6) return;
+    Object.assign(run, {
+      room: i, s: door.s - .5, d: 0, y: run.stage.at(door.s - .5).y, v: 0, up: 0, side: 0, mode: 'ground',
+      boosting: false, sliding: false, stomping: false, padTime: 0, target: null, rail: null, hop: null,
+    } satisfies Partial<SpeedRun>);
+    events.push('room');
+  });
   while (run.checkpoint + 1 < run.stage.checkpoints.length && run.s >= run.stage.checkpoints[run.checkpoint + 1].s) { run.checkpoint++; events.push('checkpoint'); }
   if (!run.finished && run.s >= run.stage.goal) { run.finished = true; run.boosting = false; run.padTime = 0; events.push('finish'); }
 }

@@ -24,6 +24,12 @@ const LAP = [24, 24, 24, 42] as const;
 const lap = (runs: readonly [Partial<Piece>, Partial<Piece>, Partial<Piece>, Partial<Piece>]): Piece[] => runs.flatMap((run, i) => [
   round(LAP[i], { climb: 1, ...run }), round(9, { climb: 2.5, gap: [0, 9] }),
 ]);
+/**
+ * A door off the road into one of the dream's rooms (`DREAM_ROOMS`), walked round at the knight's own pace, with a
+ * checkpoint just past it so that a fall further on never sends the knight through the room again.
+ */
+const door = (room: number, label: string, more: Partial<Piece> = {}): Piece => ({ length: 40, room: [14, room], checkpoint: [15, label], coins: [[22, 3, 0]], ...more });
+
 /** The long run's guard, and its gate. */
 const held: Partial<Piece> = { guards: [[27, 0]], gate: [33, 'lock'] };
 
@@ -36,6 +42,7 @@ const streets: Piece[] = [
   { length: 160, turn: 40, climb: 4, gate: [50, 'drop', .5], low: [110], coins: [[70, 5, 0]] },
   { length: 84, pad: 12, gap: [50, 84] },
   { length: 150, turn: -30, checkpoint: [10, '市集廣場'], guards: [[70, -3], [70, 0], [70, 3]], high: [120], coins: [[20, 7, 0]] },
+  door(0, '水門'),
   { length: 60, halfAfter: 3, gap: [40, 60], coins: [[10, 4, 0]] },
   // Side-on over the market roofs: up two ledges, along past a guard and its gate, and up a spring.
   { length: 50, side: true, checkpoint: [4, '屋頂'], coins: [[20, 4, 0]] },
@@ -50,6 +57,7 @@ const harbour: Piece[] = [
   { length: 160, turn: 40, climb: -14, checkpoint: [10, '港灣'], coins: [[30, 6, 0], [100, 6, 0]] },
   { length: 76, gap: [0, 76], crystals: [[14, 0], [31, 1.5], [48, -1.5], [62, 0]] },
   { length: 150, half: 5, turn: -40, checkpoint: [10, '棧橋'], guards: [[60, -2], [60, 2]], gate: [100, 'lock'], coins: [[110, 6, 0]] },
+  door(1, '柱廳', { half: 5 }),
   { length: 170, turn: -50, climb: -8, rails: true, spikes: [[70, 0], [125, 4], [125, 0]], coins: [[15, 5, 0], [105, 5, -4]] },
   { length: 170, turn: 45, climb: -6, rails: true, spikes: [[30, -4], [30, 0], [90, 4], [90, -4]], coins: [[5, 5, 4], [70, 5, 0]] },
   { length: 180, half: 7, turn: 30, checkpoint: [14, '防波堤'], gate: [60, 'drop', 1], high: [110], coins: [[20, 6, 0], [125, 6, 0]] },
@@ -62,6 +70,7 @@ const cliffs: Piece[] = [
   { length: 50, side: true, checkpoint: [4, '崖下'], coins: [[16, 4, 0]] },
   sideSpring(), { length: 30, side: true, coins: [[6, 3, 0]] },
   ledge(), { length: 24, side: true }, ledge(), { length: 70, side: true, checkpoint: [4, '崖角'], guards: [[22, 0], [30, 0]], gate: [40, 'lock'], coins: [[50, 3, 0]] },
+  door(2, '側室', { side: true }),
   sideSpring(), { length: 30, side: true, coins: [[6, 3, 0]] }, ledge(), { length: 40, side: true, low: [22] },
 ];
 const tower: Piece[] = [
@@ -73,6 +82,7 @@ const tower: Piece[] = [
 /** Out from the top of the tower onto its crown terrace, and the goal. */
 const crown: Piece[] = [
   { length: 50, halfAfter: 7, gap: [30, 50] },
+  door(3, '斷廊'),
   { length: 200, turn: 20, checkpoint: [10, '塔頂'], coins: [[20, 12, 0]] },
 ];
 
@@ -84,8 +94,10 @@ const dream = createSpeedStage({
   id: 'town-1', number: 'A1', title: '白城縱走', subtitle, theme: 'dream', scenes,
   // The tower's laps, which the dressing raises the tower inside.
   circled: [scenes[3][0], scenes[4][0]],
-  description: '走進白城的幻境：穿過下城街巷與市集屋頂，越過港灣的棧橋與防波堤，攀上崖壁，最後繞著主塔一路爬上塔頂。',
-  objective: '登上主塔', tip: '紅色徽章的柵門要先打倒前面所有守衛才會升起；金色徽章的落閘會定時落下，看準時機滑過去。', times: [90, 110, 135, 180],
+  description: '走進白城的幻境：穿過下城街巷與市集屋頂，越過港灣的棧橋與防波堤，攀上崖壁，最後繞著主塔一路爬上塔頂。路上有四扇光門，門後是要慢慢走、推方塊開門的房間。',
+  objective: '登上主塔', tip: '紅色徽章的柵門要先打倒前面所有守衛才會升起；金色徽章的落閘會定時落下，看準時機滑過去。光門後的房間：朝方塊一直推就會推動，把方塊推上藍色踏板開門；推錯了就用劍打黃色拉桿重來。',
+  // Each room adds the time a knight who has worked it out takes there, and more for one seeing it the first time.
+  times: [160, 220, 300, 420],
 }, layOut(40, acts.flatMap(([, p]) => p)));
 
 export const TOWN_SPEED_STAGES: readonly (SpeedStage & { readonly id: StageId })[] = [dream];
