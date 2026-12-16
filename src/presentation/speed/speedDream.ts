@@ -1,0 +1,125 @@
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
+import { Color3 } from '@babylonjs/core/Maths/math.color';
+import type { DreamScene } from '../../domain/speed/speedStage';
+import type { TownModel } from '../city/townModels';
+import { createMasonry } from '../babylon/masonry';
+import { SPEED_SEA_Y, type SpeedKit } from './speedKit';
+import { merge } from './speedMerge';
+import { circledTower, type SceneryModels } from './speedScenery';
+
+/** The same scatter every time: a number in [0, 1) for each seed. */
+const hash = (seed: number) => { const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+/** How far apart the houses along a street stand, past their own width. */
+const ALLEY = 1.4;
+/** How far before and after a side-on stretch the camera is still swinging round to the right. */
+const SWING = 45;
+
+/**
+ * A dream of the white city, laid out along the route: houses lining its streets, quays and harbour houses on the sea
+ * beside it, a cliff behind its side-on climb, brackets holding the climb round the tower to the tower's wall, and
+ * pieces of the city floating in the haze all around. A ring of light at the start is the way in.
+ */
+export function dressDream(kit: SpeedKit, models: SceneryModels): void {
+  const { scene, stage, palace, place, box, centre } = kit, scenes = stage.scenes ?? [];
+  const sceneAt = (s: number): DreamScene => [...scenes].reverse().find(([from]) => s >= from)?.[1] ?? 'street';
+  const rock = createMasonry(scene, 'wall');
+  rock.albedoColor = Color3.FromHexString('#cfc3bd').toLinearSpace();
+  // Not the road's own paving, which keeps the UVs it is laid with: these take the stone's world-space mapping.
+  const quay = createMasonry(scene, 'paving');
+  quay.name = 'dream-quay';
+  quay.albedoColor = Color3.FromHexString('#d8cfc2').toLinearSpace();
+  const plank = kit.paint('dream-plank', '#9a7a56', 0), glow = kit.paint('dream-glow', '#ffd9f0', 1.4);
+  const [house, shop, harbourHouse] = models.street ?? [models.townhouse, models.villa, models.townhouse];
+  const houses: readonly TownModel[] = [models.townhouse, house, shop, models.villa, models.townhouse, shop];
+  /** Far enough from every part of the route. */
+  const clear = (x: number, z: number, room: number) => !centre.some(p => Math.hypot(p.x - x, p.z - z) < room);
+  /** Every part, merged by material and by stretch of route, so far stretches can be left out of the shadows. */
+  const parts = new Map<number, Mesh[]>(), add = (s: number, ...meshes: Mesh[]) => {
+    const key = Math.floor(s / 80);
+    (parts.get(key) ?? parts.set(key, []).get(key)!).push(...meshes);
+  };
+
+  // The streets: a row of houses on each side, standing on the paving's own level; side-on, the far row rises behind
+  // the knight and the near one sinks below the road, so the camera looks across rooftops.
+  for (const road of stage.roads) for (const side of [-1, 1]) {
+    for (let s = road.from + 3; s < road.to - 3;) {
+      if (sceneAt(s) !== 'street') { s += 10; continue; }
+      const seed = s * 7.1 + side, model = houses[Math.floor(hash(seed) * houses.length)], height = 9 + hash(seed + 1) * 6;
+      const wide = model.width * height, deep = model.depth * height, at = stage.at(s + wide / 2);
+      if (s + wide > road.to) break;
+      const flat = stage.side(s), d = side * (road.half + 1.2 + deep / 2), yaw = at.heading + side * Math.PI / 2;
+      // The camera swings out to the right as a side-on stretch begins or ends: a full-height house there would hold it.
+      // Nor may one stand between another part's side-on camera and the knight, as round the tower below the crown.
+      const spot = stage.position(s + wide / 2, d, 0);
+      if ((side > 0 && !flat && [-SWING, wide + SWING].some(k => stage.side(s + k)))
+        || centre.some(c => Math.abs(c.s - s) > SWING && stage.side(c.s) && Math.hypot(c.x - spot.x, c.z - spot.z) < SWING)) { s += wide + ALLEY; continue; }
+      const base = !flat ? -.4 : side < 0 ? -height * .45 : -height - 3;
+      const p = stage.position(s + wide / 2, d, at.y + base);
+      model.place(p.x, p.y, p.z, height, yaw);
+      // The block of the street it stands on, hanging in the air.
+      const under = 6 + hash(seed + 2) * 10, block = box(deep + 1.2, under, wide + ALLEY, rock);
+      add(s, place(block, s + wide / 2, side * (road.half + (deep + 1.2) / 2), base - under / 2));
+      if (!flat) add(s, place(box(1.2, .3, wide + ALLEY, quay), s + wide / 2, side * (road.half + .6), -.15));
+      s += wide + ALLEY;
+    }
+  }
+
+  // The harbour: quays on the sea off both sides, each with a harbour house or two and a short pier.
+  for (let s = 20, i = 0; s < stage.length; s += 45, i++) {
+    if (sceneAt(s) !== 'harbour') continue;
+    const side = i % 2 ? 1 : -1, at = stage.at(s), d = side * (30 + hash(s) * 30), p = stage.position(s, d, 0);
+    if (!clear(p.x, p.z, 24)) continue;
+    const sea = SPEED_SEA_Y - at.y;
+    add(s, place(box(22, 4, 16, quay), s, d, sea + 1), place(box(3, 1, 14, plank), s, d - side * 13, sea + 2.6));
+    for (const k of [-1, 1]) if (hash(s + k) > .3) {
+      const height = 8 + hash(s + k * 3) * 4, q = stage.position(s + k * 5, d + side * 2, at.y + sea + 3);
+      harbourHouse.place(q.x, q.y, q.z, height, at.heading - side * Math.PI / 2);
+    }
+  }
+
+  // The cliffs: a wall of rock behind the side-on climb, in steps of uneven height, low enough that the sky still shows
+  // over it, with a house on some of its tops. None stands where another part of the route, or its camera, passes.
+  for (let s = 0; s < stage.length; s += 14) {
+    if (sceneAt(s) !== 'cliff') continue;
+    const at = stage.at(s), half = stage.laneHalf(s), top = 2 + hash(s * .37) * 8, deep = 18 + hash(s * .91) * 14, sea = SPEED_SEA_Y - at.y;
+    const middle = stage.position(s, -(half + 1 + deep / 2), 0);
+    if (centre.some(p => Math.abs(p.s - s) > 40 && Math.hypot(p.x - middle.x, p.z - middle.z) < deep / 2 + 36)) continue;
+    add(s, place(box(deep, top - sea, 16, rock), s, -(half + 1 + deep / 2), (top + sea) / 2));
+    if (hash(s * 1.7) > .55) {
+      const height = 9 + hash(s) * 5, p = stage.position(s, -(half + 1 + deep / 2), at.y + top);
+      models.villa.place(p.x, p.y, p.z, height, at.heading + Math.PI / 2);
+    }
+  }
+
+  // Round the tower, a bracket every few metres carries the climb from the tower's wall.
+  const tower = circledTower(stage);
+  if (tower) for (let s = stage.circled![0]; s < stage.circled![1]; s += 4) {
+    if (!stage.roadAt(s)) continue;
+    const half = stage.laneHalf(s), reach = tower.radius - half - tower.half + .6;
+    add(s, place(box(reach, 1, .8, palace.light), s, -(half + reach / 2 - .3), -1.1), place(box(reach * .7, .5, .5, palace.gold), s, -(half + reach * .35 - .3), -1.9));
+  }
+
+  // Pieces of the city adrift in the haze: an island of rock with a house or a tower on it, well clear of the route.
+  for (let s = 30, i = 0; s < stage.length; s += 60, i++) {
+    const side = i % 2 ? 1 : -1, at = stage.at(s), d = side * (60 + hash(i) * 110), lift = (hash(i + .5) - .35) * 60, p = stage.position(s, d, at.y + lift);
+    if (!clear(p.x, p.z, 40)) continue;
+    const radius = 7 + hash(i + .2) * 9, island = CreateCylinder('dream-island', { diameterTop: radius * 2, diameterBottom: radius * .3, height: radius * 1.5, tessellation: 9 }, scene);
+    island.material = rock; island.position.set(p.x, p.y - radius * .75, p.z); island.rotation.y = hash(i + .7) * 6;
+    const lawn = CreateCylinder('dream-island-top', { diameter: radius * 2 - .2, height: .4, tessellation: 9 }, scene);
+    lawn.material = quay; lawn.position.set(p.x, p.y, p.z); lawn.rotation.y = island.rotation.y;
+    add(s, island, lawn);
+    const model = i % 5 === 2 ? models.tower : houses[i % houses.length], height = model === models.tower ? radius * 2.2 : radius * .9;
+    model.place(p.x, p.y + .2, p.z, height, hash(i + .9) * 6);
+  }
+
+  // The way in: a ring of light the knight runs out of.
+  const ring = CreateTorus('dream-portal', { diameter: 10, thickness: .45, tessellation: 48 }, scene);
+  ring.material = glow; ring.rotation.x = Math.PI / 2; ring.bakeCurrentTransformIntoVertices();
+  place(ring, 1, 0, 4.6);
+
+  for (const [key, meshes] of parts) for (const mesh of merge(`dream-${key}`, meshes)) {
+    mesh.freezeWorldMatrix(); kit.receivers.push(mesh); kit.casters.push({ s: key * 80 + 40, mesh });
+  }
+}

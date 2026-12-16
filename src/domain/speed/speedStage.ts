@@ -4,8 +4,11 @@ import type { StageId } from '../stage/stageIds';
  * A high-speed stage is one centreline, with everything placed by distance along it (`s`, metres), offset to the right of
  * it (`d`) and height above it. Sizes follow the movement in `speedRun.ts`: a running jump covers about 26 m.
  */
-/** `turn` is degrees to the right, `climb` metres; both ease in and out over the section. */
-export interface Section { readonly length: number; readonly turn?: number; readonly climb?: number }
+/**
+ * `turn` is degrees to the right, `climb` metres; both ease in and out over the section. A `steady` section turns at
+ * an even rate instead, so a run of them draws one true circle (as round a tower).
+ */
+export interface Section { readonly length: number; readonly turn?: number; readonly climb?: number; readonly steady?: true }
 export interface RoutePoint { readonly x: number; readonly y: number; readonly z: number; readonly heading: number; readonly slope: number }
 export interface Road { readonly from: number; readonly to: number; readonly half: number }
 export interface Rail { readonly from: number; readonly to: number; readonly d: number }
@@ -39,9 +42,11 @@ export interface Checkpoint { readonly s: number; readonly label: string }
 export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'homing' | 'rail';
 /**
  * Where a stage is set: the white city's marble causeways, the meadow outside the south gate, the sea cliffs and beach,
- * or the white city itself, whose streets and terraces the route runs over (`town`).
+ * or a dream of the white city (`dream`): its streets, harbour, cliffs and tower, laid out along the route.
  */
-export type SpeedTheme = 'city' | 'meadow' | 'coast' | 'town';
+export type SpeedTheme = 'city' | 'meadow' | 'coast' | 'dream';
+/** What a dream stage shows from a distance along its route on: streets lined with houses, a harbour, cliffs, a tower. */
+export type DreamScene = 'street' | 'harbour' | 'cliff' | 'tower';
 /** A stretch played side-on: the camera stands to the right of the route and the knight keeps to its centre line. */
 export interface Side { readonly from: number; readonly to: number }
 /** The courses outside the city, which the world map and the stage list do not place yet. */
@@ -65,6 +70,8 @@ export interface SpeedStageText {
   readonly circled?: readonly [from: number, to: number];
   /** Left out for the white city. */
   readonly theme?: SpeedTheme;
+  /** In a dream, where each of its scenes begins, in order along the route. */
+  readonly scenes?: readonly (readonly [from: number, scene: DreamScene])[];
 }
 export interface SpeedStage extends SpeedStageText, Omit<SpeedLayout, 'startY' | 'sections' | 'samples' | 'sides' | 'gates'> {
   readonly length: number; readonly goal: number; readonly guards: number; readonly theme: SpeedTheme;
@@ -109,11 +116,11 @@ export const obstacleOffset = (o: Obstacle, time: number): number => o.d + (o.sw
 function sampleRoute({ startY, sections }: SpeedLayout): RoutePoint[] {
   const samples: RoutePoint[] = [];
   let x = 0, z = 0, heading = 0, y = startY;
-  for (const { length, turn = 0, climb = 0 } of sections) {
+  for (const { length, turn = 0, climb = 0, steady } of sections) {
     const h0 = heading, y0 = y;
     for (let i = 0; i < length; i++) {
       const t = i / length, ease = t * t * (3 - 2 * t);
-      heading = h0 - turn * Math.PI / 180 * ease; y = y0 + climb * ease;
+      heading = h0 - turn * Math.PI / 180 * (steady ? t : ease); y = y0 + climb * ease;
       samples.push({ x, y, z, heading, slope: climb * 6 * t * (1 - t) / length });
       x += Math.sin(heading); z += Math.cos(heading);
     }

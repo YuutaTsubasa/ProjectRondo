@@ -35,7 +35,7 @@ const DESCRIPTIONS: Record<CityStageId, string> = {
   'course-4': '引水橋上，以連續盾衝串接水晶。',
   'course-5': '王宮正門前，挑戰窄橋、守衛與天廊交織的王冠巡禮。',
   'palace-1-5': '王宮北側的露臺，通往空中花園的長程巡檢路線。',
-  'town-1': '南碼頭與防波堤的交界，主關卡的起點：穿過下城與港灣、攀上崖壁，一路爬上主塔。',
+  'town-1': '南碼頭與防波堤的交界，主關卡的入口：走進白城的幻境，穿過街巷與港灣、攀上崖壁，一路爬上主塔。',
 };
 /**
  * Outside the gate, beside the trails but clear of them, of the viewpoints, the court and the jetty: three

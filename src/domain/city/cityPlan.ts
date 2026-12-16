@@ -183,15 +183,6 @@ export function cityTerrainHeight(x: number, z: number): number {
   const supports = CLEARANCE_OFFSETS.map(([dx, dz]) => highest([...terraceHeights(x + dx, z + dz), ...SOLID_DECKS.map(d => deckHeight(d, x + dx, z + dz))]));
   return Math.min(hillside(x, z), ...supports.filter(y => y !== null).map(y => y - .5));
 }
-/**
- * Whether the point is inside the city's solid mass: under the hillside or a terrace, inside a building or a tower.
- * For a camera to keep out of: decks, props and anything thinner are left out.
- */
-export function insideCity(x: number, y: number, z: number): boolean {
-  if (cityTerrainHeight(x, z) > y || CITY_TERRACES.some(t => t.y > y && insideOutline(x, z, t.outline))) return true;
-  if (CITY_LOTS.some(l => y > l.y && y < l.y + l.height && insideOutline(x, z, l.outline))) return true;
-  return CITY_TOWERS.some(t => y > t.base && y < t.top && Math.hypot(t.x - x, t.z - z) < t.half);
-}
 /** Whether solid ground, a terrace or a breakwater stands out of the sea here. Piers do not count. */
 export function isLand(x: number, z: number): boolean {
   if (CITY_TERRACES.some(t => insideOutline(x, z, t.outline)) || SOLID_DECKS.some(deck => deckHeight(deck, x, z) !== null)) return true;
