@@ -36,8 +36,6 @@ const streets: Piece[] = [
   { length: 160, turn: 40, climb: 4, gate: [50, 'drop', .5], low: [110], coins: [[70, 5, 0]] },
   { length: 84, pad: 12, gap: [50, 84] },
   { length: 150, turn: -30, checkpoint: [10, '市集廣場'], guards: [[70, -3], [70, 0], [70, 3]], high: [120], coins: [[20, 7, 0]] },
-  // The first puzzle: a row of gates that shut to the road and rise one after another. Set off as the first rises.
-  { length: 140, checkpoint: [8, '落閘街'], wave: [40, 4, 20, 0], coins: [[14, 3, 0], [116, 3, 0]] },
   { length: 60, halfAfter: 3, gap: [40, 60], coins: [[10, 4, 0]] },
   // Side-on over the market roofs: up two ledges, along past a guard and its gate, and up a spring.
   { length: 50, side: true, checkpoint: [4, '屋頂'], coins: [[20, 4, 0]] },
@@ -65,8 +63,6 @@ const cliffs: Piece[] = [
   sideSpring(), { length: 30, side: true, coins: [[6, 3, 0]] },
   ledge(), { length: 24, side: true }, ledge(), { length: 70, side: true, checkpoint: [4, '崖角'], guards: [[22, 0], [30, 0]], gate: [40, 'lock'], coins: [[50, 3, 0]] },
   sideSpring(), { length: 30, side: true, coins: [[6, 3, 0]] }, ledge(), { length: 40, side: true, low: [22] },
-  // The second puzzle: three bells, each higher than the last, rung in one chain of homing dashes, open the gate.
-  { length: 110, side: true, checkpoint: [4, '鐘廊'], bells: [[22, 0, 3.2], [36, 0, 4.6], [50, 0, 6]], gate: [88, 'bell'], coins: [[94, 3, 0]] },
 ];
 const tower: Piece[] = [
   round(30, { checkpoint: [4, '主塔'], coins: [[10, 3, 0]] }),
@@ -89,7 +85,7 @@ const dream = createSpeedStage({
   // The tower's laps, which the dressing raises the tower inside.
   circled: [scenes[3][0], scenes[4][0]],
   description: '走進白城的幻境：穿過下城街巷與市集屋頂，越過港灣的棧橋與防波堤，攀上崖壁，最後繞著主塔一路爬上塔頂。',
-  objective: '登上主塔', tip: '紅色徽章的柵門要先打倒前面所有守衛才會升起；金色徽章的落閘會定時落下，看準時機滑過去；青色徽章的閘門會依序升起，抓準第一道升起時出發；藍色徽章的鐘門要敲響所有的鐘。', times: [96, 116, 142, 185],
+  objective: '登上主塔', tip: '紅色徽章的柵門要先打倒前面所有守衛才會升起；金色徽章的落閘會定時落下，看準時機滑過去。', times: [90, 110, 135, 180],
 }, layOut(40, acts.flatMap(([, p]) => p)));
 
 export const TOWN_SPEED_STAGES: readonly (SpeedStage & { readonly id: StageId })[] = [dream];

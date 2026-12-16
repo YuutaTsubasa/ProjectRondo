@@ -10,19 +10,17 @@ import type { SpeedKit } from './speedKit';
 const HOUSE = GATE.top + .4;
 
 /**
- * Each gate is a marble gatehouse over the road with an iron portcullis in it, and a crest that says what opens it: red
- * for a lock gate's guards, blue for a bell gate's bells (those bars wind up once it is open), gold for a drop gate and
- * teal for a wave gate, whose bars follow their clock exactly, since the timing is the game.
+ * Each gate is a marble gatehouse over the road with an iron portcullis in it. A lock gate has a red crest, and its bars
+ * wind up once its guards are beaten. A drop gate's bars follow its clock exactly, since the timing is the game.
  */
 export function createSpeedGates(kit: SpeedKit): { update(run: SpeedRun): void } {
-  const { scene, stage, palace, place, box, casters } = kit, iron = kit.paint('gate-iron', '#30333b', .05);
-  const crests = { lock: kit.paint('gate-red', '#c8323c', .6), bell: kit.paint('gate-blue', '#2f72e6', .7), drop: palace.gold, wave: kit.paint('gate-teal', '#1fb8aa', .7) };
+  const { scene, stage, palace, place, box, casters } = kit, iron = kit.paint('gate-iron', '#30333b', .05), red = kit.paint('gate-red', '#c8323c', .6);
   const gates = stage.gates.map((gate, n) => {
     const width = gate.half * 2 + .3, frame: Mesh[] = [];
     // Side-on, the camera stands off to the right of the road: a post on that side would stand between it and the knight.
     for (const side of stage.side(gate.s) ? [-1] : [-1, 1]) frame.push(place(box(1, HOUSE + 3.6, 1.6, palace.light), gate.s, side * (gate.half + .7), (HOUSE + 3.6) / 2));
     frame.push(place(box(width + 2.4, 3.6, 2, palace.light), gate.s, 0, HOUSE + 1.8), place(box(width + 2.6, .3, 2.1, palace.gold), gate.s, 0, HOUSE + .15));
-    const crest = place(box(1.4, 1.4, 2.2, crests[gate.kind]), gate.s, 0, HOUSE + 1.9);
+    const crest = place(box(1.4, 1.4, 2.2, gate.kind === 'lock' ? red : palace.gold), gate.s, 0, HOUSE + 1.9);
     crest.rotation.z = Math.PI / 4;
     frame.push(crest);
     for (const mesh of merge(`speed-gatehouse-${n}`, frame)) { mesh.freezeWorldMatrix(); casters.push({ s: gate.s, mesh }); }
@@ -52,7 +50,7 @@ export function createSpeedGates(kit: SpeedKit): { update(run: SpeedRun): void }
         // last guard falls, so with the knight close it winds faster, to be up by the time the knight reaches it.
         const ahead = g.gate.s - run.s, arrival = ahead > 0 ? ahead / Math.max(1, Math.abs(run.v)) : 0;
         const rate = Math.max(8, (foot - g.foot) / Math.max(dt, arrival - .05));
-        g.foot = g.gate.kind === 'lock' || g.gate.kind === 'bell' ? Math.min(foot, g.foot + rate * dt) : foot;
+        g.foot = g.gate.kind === 'lock' ? Math.min(foot, g.foot + rate * dt) : foot;
         if (foot < g.foot) g.foot = foot;
         place(g.bars, g.gate.s, 0, g.foot);
       }
