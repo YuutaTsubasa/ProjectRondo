@@ -56,8 +56,9 @@ describe.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('dream stage %s', 
       expect(underfoot(c.s), `coin at ${c.s}`).toBeDefined();
     }
     // Crystals hang over gaps; spikes stand on rails; everything else stands on the road.
-    for (const o of [...stage.obstacles, ...stage.targets.filter(t => t.kind === 'guard'), ...stage.pads, ...stage.springs, ...stage.gates]) {
-      expect('kind' in o && o.kind === 'spike' ? underfoot(o.s) : stage.roadAt(o.s), String(o.s)).toBeDefined();
+    for (const o of stage.obstacles.filter(o => o.kind === 'spike')) expect(underfoot(o.s), String(o.s)).toBeDefined();
+    for (const o of [...stage.obstacles.filter(o => o.kind !== 'spike'), ...stage.targets.filter(t => t.kind === 'guard'), ...stage.pads, ...stage.springs, ...stage.gates]) {
+      expect(stage.roadAt(o.s), String(o.s)).toBeDefined();
     }
   });
 });
