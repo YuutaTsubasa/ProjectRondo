@@ -102,7 +102,7 @@ function walkIn(run: SpeedRun, i: number, by: RoomWay, events: SpeedEvent[]): vo
   const door = run.stage.doors[i];
   Object.assign(run, {
     room: i, walker: enterRoom(door.room, by, Math.abs(run.v) / ROOM_CELL), y: run.stage.at(door.s).y, v: 0, up: 0, side: 0, mode: 'ground', turned: false,
-    boosting: false, sliding: false, stomping: false, shedding: false, padTime: 0, target: null, rail: null, hop: null,
+    sliding: false, stomping: false, shedding: false, padTime: 0, target: null, rail: null, hop: null,
   } satisfies Partial<SpeedRun>);
   placeInRoom(run);
   events.push('room');
@@ -173,7 +173,14 @@ function step(run: SpeedRun, raw: SpeedInput, dt: number, events: SpeedEvent[]):
 
 /** In a room the knight walks wherever the stick points; out of its entrance or exit it is back on the road. */
 function walkRoom(run: SpeedRun, input: SpeedInput, strike: boolean, dt: number, events: SpeedEvent[]): void {
-  const i = run.room!, door = run.stage.doors[i], step = stepWalk(door.room, run.roomStates[i], run.walker!, input, strike, dt);
+  // The boost works in a room as on the road, on the same energy: a boost held into a room keeps going.
+  const was = run.boosting;
+  run.boosting = input.boost && run.energy > 0 && (was || run.energy > .08);
+  if (run.boosting) {
+    run.energy = Math.max(0, run.energy - dt / SPEED.boostSeconds);
+    if (!was) events.push('boost');
+  } else if (!input.boost) run.energy = Math.min(1, run.energy + dt * .06);
+  const i = run.room!, door = run.stage.doors[i], step = stepWalk(door.room, run.roomStates[i], run.walker!, { ...input, boost: run.boosting }, strike, dt);
   run.roomStates[i] = step.state;
   if (step.pushed) events.push('push');
   if (step.reset) events.push('reset');

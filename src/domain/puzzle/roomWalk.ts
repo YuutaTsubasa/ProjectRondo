@@ -10,10 +10,10 @@ import { HEADINGS, blockAt, push, startState, walkable, type Cell, type Heading,
 export const ROOM_CELL = 2.5;
 /**
  * Cells a second running and boosting (a room is run through, not crept round), how fast the knight gets up to speed
- * and stops, how near (in cells) its middle comes to a wall, and the time a block takes.
+ * on foot and on a boost and stops, how near (in cells) its middle comes to a wall, and the time a block takes.
  */
-export const ROOM_RUN = 5.6, ROOM_BOOST = 8.4;
-const SPEED_UP = 26, SLOW_DOWN = 40, RADIUS = .3, SLIDE = .18;
+export const ROOM_RUN = 5.6, ROOM_BOOST = 12;
+const SPEED_UP = 26, BOOST_UP = 70, SLOW_DOWN = 40, RADIUS = .3, SLIDE = .18;
 /** Seconds the knight leans on a block before it goes, and how near the lever the sword reaches. */
 const PUSH_HOLD = .25, LEVER_REACH = 1.45;
 
@@ -51,10 +51,11 @@ export function stepWalk(room: Room, state: RoomState, w: Walker, stick: { reado
   if (w.slide && (w.slide.t += dt / SLIDE) >= 1) w.slide = null;
 
   // The stick, turned the way the camera looks.
-  const length = Math.min(1, Math.hypot(stick.x, stick.y)), steering = length > .15;
-  const target = steering ? (stick.boost ? ROOM_BOOST : ROOM_RUN) * length : 0;
-  w.speed += Math.max(-SLOW_DOWN * dt, Math.min(SPEED_UP * dt, target - w.speed));
-  // Let go, the knight runs on the way it faces a moment before it stops.
+  const length = Math.min(1, Math.hypot(stick.x, stick.y)), steering = length > .15, boost = !!stick.boost;
+  // A boost runs on as it does on the road: flat out, the way the stick points or, let go, the way the knight faces.
+  const target = boost ? ROOM_BOOST : steering ? ROOM_RUN * length : 0;
+  w.speed += Math.max(-SLOW_DOWN * dt, Math.min((boost ? BOOST_UP : SPEED_UP) * dt, target - w.speed));
+  // Let go, the knight runs on the way it faces: a moment before it stops, or for as long as it boosts.
   const dx = steering ? stick.x * w.view : Math.sin(w.face), dz = steering ? -stick.y * w.view : -Math.cos(w.face);
   if (w.speed > 0) {
     const n = Math.hypot(dx, dz), x = w.x, z = w.z;

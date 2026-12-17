@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DREAM_ROOMS, parseRoom, startState, type RoomState } from '../../../src/domain/puzzle/pushRoom';
-import { enterRoom, knightCell, roomToRoute, stepWalk, type Walker } from '../../../src/domain/puzzle/roomWalk';
+import { ROOM_RUN, enterRoom, knightCell, roomToRoute, stepWalk, type Walker } from '../../../src/domain/puzzle/roomWalk';
 
 // 水門: the knight comes in at (2,5); the block stands at (3,3), the plate at (3,2), the lever at (5,4).
 const room = parseRoom(DREAM_ROOMS[0]);
@@ -35,6 +35,13 @@ describe('walking a push-block room', () => {
     const wall = walk(w, long.state, { x: -1, y: 0 }, 2);
     expect(w.x).toBeCloseTo(1.3, 2);
     expect(wall.pushes).toBe(0);
+  });
+
+  it('boosts on the way it faces with the stick let go, faster than it runs', () => {
+    const w = enterRoom(room, 'entrance');
+    for (let t = 0; t < .15; t += 1 / 120) stepWalk(room, startState(room), w, { x: 0, y: 0, boost: true }, false, 1 / 120);
+    expect(w.speed).toBeGreaterThan(ROOM_RUN);
+    expect(w.z).toBeLessThan(5);
   });
 
   it('puts the room back when the sword strikes the lever', () => {

@@ -104,6 +104,16 @@ describe.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('dream stage %s', 
     expect(run.room).toBe(0);
     expect(run.walker!.view).toBe(-1);
   });
+  it('boosts in a room on the same energy as on the road', () => {
+    const door = stage.doors[0], run = createSpeedRun(stage);
+    Object.assign(run, { s: door.s - 3, y: stage.at(door.s - 3).y, v: 20 });
+    for (let i = 0; i < 60 && run.room === null; i++) stepSpeedRun(run, { x: 0, y: 1, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
+    expect(run.room).toBe(0);
+    const events = stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: true }, 1 / 60);
+    expect(events).toContain('boost');
+    expect(run.boosting).toBe(true);
+    expect(run.energy).toBeLessThan(1);
+  });
   it('homes back the way the knight faces', () => {
     const run = createSpeedRun(stage), guard = stage.targets.findIndex(t => t.kind === 'guard'), t = stage.targets[guard];
     Object.assign(run, { s: t.s + 8, d: t.d, y: stage.at(t.s + 8).y + 2, mode: 'air', up: 0, v: -10, dir: -1 });
