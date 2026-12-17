@@ -67,7 +67,7 @@ const harbour: Piece[] = [
   { length: 170, turn: -50, climb: -8, rails: true, spikes: [[70, 0], [125, 4], [125, 0]], coins: [[15, 5, 0], [105, 5, -4]] },
   { length: 170, turn: 45, climb: -6, rails: true, spikes: [[30, -4], [30, 0], [90, 4], [90, -4]], coins: [[5, 5, 4], [70, 5, 0]] },
   { length: 180, half: 7, turn: 30, checkpoint: [14, '防波堤'], gate: [60, 'drop', 1], high: [110], coins: [[20, 6, 0], [125, 6, 0]] },
-  { length: 150, turn: -35, gate: [40, 'drop', 2.2], pillars: [[90, -4.6], [90, 0], [125, 4.6]], coins: [[60, 5, 0]] },
+  { length: 150, turn: -35, gate: [40, 'drop', 2.2], pillars: [[90, -4.6], [90, 0], [125, 4.6]], coins: [[60, 5, 0, 3.6], [100, 4, 3.6, 0]] },
   { length: 60, halfAfter: 3, gap: [40, 60], coins: [[10, 4, 0]] },
 ];
 

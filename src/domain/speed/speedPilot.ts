@@ -6,7 +6,8 @@ export function pilot(run: SpeedRun, useBoost = true): SpeedInput {
   const { obstacles, rails, roads, targets, laneHalf, roadAt } = run.stage;
   const reach = (seconds: number, least: number) => Math.max(least, run.v * seconds);
   const within = (s: number, behind: number, ahead: number) => s > run.s - behind && s < run.s + ahead;
-  const target = homingTarget(run), boost = useBoost && !run.stage.side(run.s) && target === null && run.energy > (run.boosting ? 0 : .45);
+  // It homes on guards and crystals, not on the springs and pads a homing dash can also take.
+  const near = homingTarget(run), target = near !== null && near < targets.length ? near : null, boost = useBoost && !run.stage.side(run.s) && target === null && run.energy > (run.boosting ? 0 : .45);
   const input = { x: 0, y: 1, jump: false, attack: false, slide: false, boost };
   // A room is walked by whoever plays; the tests and the preview's autopilot skip it (`skipRoom`).
   if (run.room !== null) return { ...input, y: 0, boost: false };

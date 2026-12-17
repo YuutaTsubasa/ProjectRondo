@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOWN_SPEED_STAGES } from '../../../src/domain/speed/townStages';
-import { SPEED, createSpeedRun, restartAt, skipRoom, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../../src/domain/speed/speedRun';
+import { SPEED, createSpeedRun, homingTarget, restartAt, skipRoom, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../../src/domain/speed/speedRun';
 import { pilot } from '../../../src/domain/speed/speedPilot';
 import { DREAM_ROOMS, startState } from '../../../src/domain/puzzle/pushRoom';
 import { walkThrough } from '../puzzle/walkRoom';
@@ -113,6 +113,32 @@ describe.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('dream stage %s', 
     expect(events).toContain('boost');
     expect(run.boosting).toBe(true);
     expect(run.energy).toBeLessThan(1);
+  });
+  it('rides a rail back when the knight comes down on it facing back', () => {
+    const rail = stage.rails[0], s = (rail.from + rail.to) / 2, run = createSpeedRun(stage);
+    Object.assign(run, { s, d: rail.d, y: stage.at(s).y + .02, mode: 'air', up: -5, v: -5, dir: -1, railCool: 0 });
+    stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
+    expect(run.mode).toBe('rail');
+    expect(run.v).toBeLessThanOrEqual(-SPEED.railMin);
+    for (let i = 0; i < 600 && run.mode === 'rail'; i++) stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
+    expect(run.mode).toBe('air');
+    expect(run.s).toBeLessThanOrEqual(rail.from + 1);
+  });
+  it('homes onto a spring, which throws the knight on', () => {
+    const spring = stage.springs[0], s = spring.s - 8, run = createSpeedRun(stage);
+    Object.assign(run, { s, d: 0, y: stage.at(spring.s).y + 4, mode: 'air', up: 0, v: 10, dir: 1 });
+    expect(homingTarget(run)).toBe(stage.targets.length);
+    const events: SpeedEvent[] = [];
+    events.push(...stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: true, slide: false, boost: false }, 1 / 60));
+    for (let i = 0; i < 120 && !events.includes('spring'); i++) events.push(...stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60));
+    expect(events).toContain('spring');
+    expect(run.up).toBeGreaterThan(0);
+  });
+  it('leads no line of coins into a pillar or spikes', () => {
+    for (const c of stage.coins) for (const o of stage.obstacles) {
+      const ahead = o.s - c.s;
+      if (o.kind === 'pillar' || o.kind === 'spike') expect(ahead > 0 && ahead < 12 && Math.abs(o.d - c.d) < o.half + .8, `coin at ${c.s}`).toBe(false);
+    }
   });
   it('homes back the way the knight faces', () => {
     const run = createSpeedRun(stage), guard = stage.targets.findIndex(t => t.kind === 'guard'), t = stage.targets[guard];

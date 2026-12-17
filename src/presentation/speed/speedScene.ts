@@ -25,7 +25,7 @@ import { createHubAudio } from '../audio/hubAudio';
 import { waitForAudioReadiness } from '../audio/audioReadiness';
 import { pilot } from '../../domain/speed/speedPilot';
 import type { SpeedStage } from '../../domain/speed/speedStage';
-import { SPEED, charging, createSpeedRun, homingTarget, skipRoom, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../domain/speed/speedRun';
+import { SPEED, charging, createSpeedRun, homingPoint, homingTarget, skipRoom, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../domain/speed/speedRun';
 import { createSpeedAudio } from './speedAudio';
 import { createSpeedEffects } from './speedEffects';
 import { loadSpeedGuards } from './speedGuards';
@@ -181,7 +181,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       const target = homingTarget(run);
       aim.setEnabled(target !== null);
       if (target !== null) {
-        const t = stage.targets[target], p = stage.position(t.s, t.d, stage.at(t.s).y + t.y);
+        const t = homingPoint(run, target), p = stage.position(t.s, t.d, t.launcher ? t.y - .5 : t.y);
         aim.position.set(p.x, p.y, p.z); aim.lookAt(camera.position, 0, Math.PI / 2); aim.scaling.setAll(Vector3.Distance(aim.position, camera.position) * .1);
       }
       world.update(run); guards.update(run, dt); castNear(run.s);

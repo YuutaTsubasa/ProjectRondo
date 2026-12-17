@@ -64,7 +64,17 @@ export function createSpeedRun(stage: SpeedStage): SpeedRun {
 }
 const toward = (a: number, b: number, by: number) => Math.abs(b - a) <= by ? b : a + Math.sign(b - a) * by;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-const targetY = ({ stage }: SpeedRun, i: number) => stage.at(stage.targets[i].s).y + stage.targets[i].y;
+/**
+ * What a homing dash can take: the stage's targets, then its springs and its pads (numbered on after the targets),
+ * which it lands the knight on so they throw it on. `y` is the world height the knight's middle goes to.
+ */
+export function homingPoint({ stage }: SpeedRun, i: number): { s: number; d: number; y: number; launcher: boolean } {
+  const t = stage.targets[i];
+  if (t) return { s: t.s, d: t.d, y: stage.at(t.s).y + t.y, launcher: false };
+  const k = i - stage.targets.length, l = k < stage.springs.length ? stage.springs[k] : stage.pads[k - stage.springs.length];
+  return { s: l.s, d: 0, y: stage.at(l.s).y + 1, launcher: true };
+}
+const homingCount = ({ stage }: SpeedRun) => stage.targets.length + stage.springs.length + stage.pads.length;
 /** The boost, or the moment after a pad: what breaks guards on foot. */
 export const charging = (run: SpeedRun): boolean => run.boosting || run.padTime > 0;
 
@@ -75,12 +85,14 @@ const setAhead = (run: SpeedRun, u: number) => { run.v = u * run.dir; };
 export function homingTarget(run: SpeedRun): number | null {
   if (run.mode !== 'air' || run.stomping) return null;
   let best: number | null = null, range: number = SPEED.homingRange;
-  run.stage.targets.forEach((t, i) => {
-    const front = (t.s - run.s) * run.dir;
-    if (run.downTargets.has(i) || front < .5 || front > SPEED.homingRange || Math.abs(t.d - run.d) > 8) return;
-    const distance = Math.hypot(front, t.d - run.d, targetY(run, i) - run.y - 1);
+  for (let i = 0; i < homingCount(run); i++) {
+    const t = homingPoint(run, i), front = (t.s - run.s) * run.dir;
+    if (run.downTargets.has(i) || front < .5 || front > SPEED.homingRange || Math.abs(t.d - run.d) > 8) continue;
+    // A spring or a pad is taken only from above: not one the knight would have to dash up to.
+    if (t.launcher && t.y - 1 > run.y) continue;
+    const distance = Math.hypot(front, t.d - run.d, t.y - run.y - 1);
     if (distance < range) { best = i; range = distance; }
-  });
+  }
   return best;
 }
 
@@ -317,7 +329,8 @@ function fly(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[])
   const rail = run.railCool > 0 || run.y > ground ? undefined : stage.rails.filter(r => run.s >= r.from && run.s <= r.to && Math.abs(r.d - run.d) <= SPEED.railCatch)
     .sort((a, b) => Math.abs(a.d - run.d) - Math.abs(b.d - run.d))[0];
   if (rail && was >= -1.2) {
-    Object.assign(run, { mode: 'rail', rail, hop: { from: run.d, t: 0 }, y: ground, up: 0, side: 0, dir: 1, stomping: false, dashed: false, v: Math.max(run.v, SPEED.railMin) } satisfies Partial<SpeedRun>);
+    // A rail is ridden the way the knight faces, back as well as on.
+    Object.assign(run, { mode: 'rail', rail, hop: { from: run.d, t: 0 }, y: ground, up: 0, side: 0, stomping: false, dashed: false, v: run.dir * Math.max(run.v * run.dir, SPEED.railMin) } satisfies Partial<SpeedRun>);
     events.push('rail');
     return;
   }
@@ -331,8 +344,14 @@ function fly(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[])
 }
 
 function home(run: SpeedRun, dt: number, events: SpeedEvent[]): void {
-  const i = run.target!, t = run.stage.targets[i], ds = t.s - run.s, dd = t.d - run.d, dy = targetY(run, i) - 1 - run.y, distance = Math.hypot(ds, dd, dy), move = Math.max(SPEED.homing, Math.abs(run.v)) * dt;
+  const i = run.target!, t = homingPoint(run, i), ds = t.s - run.s, dd = t.d - run.d, dy = t.y - 1 - run.y, distance = Math.hypot(ds, dd, dy), move = Math.max(SPEED.homing, Math.abs(run.v)) * dt;
   run.homingTime += dt;
+  // Onto a spring or a pad: the knight lands on it, and it throws the knight on as if run onto.
+  if (distance <= move + .6 && t.launcher) {
+    Object.assign(run, { mode: 'ground', target: null, s: t.s, d: t.d, y: run.stage.at(t.s).y, up: 0, v: run.dir * Math.max(Math.abs(run.v), SPEED.run), padTime: 0, dashed: false, coyote: 0 } satisfies Partial<SpeedRun>);
+    events.push('land');
+    return;
+  }
   if (distance <= move + .6) { run.downTargets.add(i); bounce(run, events); return; }
   run.s += ds / distance * move; run.d += dd / distance * move; run.y += dy / distance * move;
 }
@@ -344,12 +363,15 @@ function bounce(run: SpeedRun, events: SpeedEvent[]): void {
 function rideRail(run: SpeedRun, input: SpeedInput, before: SpeedInput, dt: number, events: SpeedEvent[]): void {
   if (run.buffer > 0) { jump(run, events); return; }
   if (!run.boosting) {
-    run.v = toward(run.v, SPEED.railCruise, (run.v < SPEED.railCruise ? 18 : 9) * dt) - run.stage.at(run.s).slope * 16 * dt;
-    run.v = Math.max(SPEED.railMin, run.v);
+    const u = ahead(run);
+    setAhead(run, toward(u, SPEED.railCruise, (u < SPEED.railCruise ? 18 : 9) * dt) - run.stage.at(run.s).slope * 16 * dt * run.dir);
+    setAhead(run, Math.max(SPEED.railMin, ahead(run)));
   }
   const rail = run.rail!;
-  if (Math.abs(input.x) > .5 && Math.abs(before.x) <= .5 && (!run.hop || run.hop.t > .7)) {
-    const next = run.stage.rails.filter(r => r.from === rail.from && (r.d - rail.d) * input.x > 0).sort((a, b) => Math.abs(a.d - rail.d) - Math.abs(b.d - rail.d))[0];
+  // A hop goes to the knight's own right, which is the route's left when it rides back.
+  const right = input.x * run.dir, wasRight = before.x * run.dir;
+  if (Math.abs(right) > .5 && Math.abs(wasRight) <= .5 && (!run.hop || run.hop.t > .7)) {
+    const next = run.stage.rails.filter(r => r.from === rail.from && (r.d - rail.d) * right > 0).sort((a, b) => Math.abs(a.d - rail.d) - Math.abs(b.d - rail.d))[0];
     if (next) { run.rail = next; run.hop = { from: run.d, t: 0 }; events.push('hop'); }
   }
   run.s += run.v * dt;
@@ -363,7 +385,7 @@ function rideRail(run: SpeedRun, input: SpeedInput, before: SpeedInput, dt: numb
   }
   const at = run.stage.at(run.s);
   run.y = at.y + lift;
-  if (run.s >= rail.to) Object.assign(run, { mode: 'air', rail: null, hop: null, up: at.slope * run.v + SPEED.railOff, railCool: .3, dashed: false } satisfies Partial<SpeedRun>);
+  if (run.dir > 0 ? run.s >= rail.to : run.s <= rail.from) Object.assign(run, { mode: 'air', rail: null, hop: null, up: at.slope * run.v + SPEED.railOff, railCool: .3, dashed: false } satisfies Partial<SpeedRun>);
 }
 
 /** Everything on the route the knight can run into. */
