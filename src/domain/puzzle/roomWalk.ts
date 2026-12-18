@@ -16,6 +16,8 @@ export const ROOM_RUN = 5.6, ROOM_BOOST = 12;
 const SPEED_UP = 26, BOOST_UP = 70, SLOW_DOWN = 40, RADIUS = .3, SLIDE = .18;
 /** Seconds the knight leans on a block before it goes, and how near the lever the sword reaches. */
 const PUSH_HOLD = .25, LEVER_REACH = 1.45;
+/** How far past a cell's edge, in cells, the knight's middle may be and still mean to push the block in front of it. */
+const PUSH_OFF = .15;
 
 export interface Walker {
   x: number; z: number;
@@ -67,7 +69,7 @@ export function stepWalk(room: Room, state: RoomState, w: Walker, stick: { reado
     if (dt > 0) w.speed = Math.min(w.speed, Math.hypot(w.x - x, w.z - z) / dt + .5);
 
     // Leaning on a block, square on, pushes it once the lean has lasted. Half a cell to one side of it, the knight
-    // steps across to line up behind it first.
+    // steps across to line up behind it first; only clipping its corner, the knight steps clear and runs on past it.
     const heading = squareOn(dx, dz, length), lean = heading && !w.slide ? leaningOn(room, state, w, heading, blocked) : null;
     if (heading && lean) {
       const { cell, next, block, lateral } = lean, middle = lateral === 'x' ? cell[0] + .5 : cell[1] + .5;
@@ -82,7 +84,10 @@ export function stepWalk(room: Room, state: RoomState, w: Walker, stick: { reado
         }
         w.hold = moved ? 0 : -Infinity;
       }
-    } else w.hold = 0;
+    } else {
+      w.hold = 0;
+      if (heading && !w.slide) roundCorner(w, heading, ROOM_RUN * dt, blocked);
+    }
   } else w.hold = 0;
 
   // The sword on the lever puts every block back. One standing where a block comes back to steps back to the door.
@@ -118,18 +123,30 @@ function slideAxis(at: number, by: number, other: number, blocked: (a: number, b
 }
 
 /**
- * The block the knight leans on going `heading`: the one in front of its own cell, or of the cell beside it that its
- * body reaches into, if it can step across into that one. With the cell it pushes from, and the axis it lines up on.
+ * The block the knight leans on going `heading`: the one in front of its own cell, or of the cell beside it when its
+ * middle is as good as between the two, if it can step across into that one. With the cell it pushes from, and the axis it lines up on.
  */
 function leaningOn(room: Room, state: RoomState, w: Walker, heading: Heading, blocked: (c: number, r: number) => boolean) {
   const [hx, hz] = HEADINGS[heading], lateral = hx === 0 ? 'x' as const : 'z' as const, at = w[lateral], own = Math.floor(at);
   for (const side of [own, at - own > .5 ? own + 1 : own - 1]) {
     const cell: Cell = lateral === 'x' ? [side, Math.floor(w.z)] : [Math.floor(w.x), side], next: Cell = [cell[0] + hx, cell[1] + hz];
-    if (Math.abs(at - side - .5) > .5 + RADIUS || (side !== own && blocked(cell[0], cell[1]))) continue;
+    if (Math.abs(at - side - .5) > .5 + PUSH_OFF || (side !== own && blocked(cell[0], cell[1]))) continue;
     const block = blockAt(state, next);
     if (block >= 0 && touching(w, next, heading)) return { cell, next, block, lateral };
   }
   return null;
+}
+
+/** Going `heading` with the way ahead of its own cell clear, steps the knight off a corner its body catches on. */
+function roundCorner(w: Walker, heading: Heading, by: number, blocked: (c: number, r: number) => boolean): void {
+  const [hx, hz] = HEADINGS[heading], lateral = hx === 0 ? 'x' as const : 'z' as const, own = Math.floor(w[lateral]), from = w[lateral] - own;
+  const side = from < RADIUS ? -1 : from > 1 - RADIUS ? 1 : 0;
+  if (!side) return;
+  const ahead = (lane: number): Cell => lateral === 'x' ? [lane, Math.floor(w.z) + hz] : [Math.floor(w.x) + hx, lane];
+  const front = ahead(own), beside = ahead(own + side);
+  if (blocked(front[0], front[1]) || !blocked(beside[0], beside[1]) || !touching(w, beside, heading)) return;
+  const clear = side < 0 ? RADIUS + 1e-4 : 1 - RADIUS - 1e-4;
+  w[lateral] = own + from + Math.max(-by, Math.min(by, clear - from));
 }
 
 /** The heading the stick points along, if it points nearly straight along one. */

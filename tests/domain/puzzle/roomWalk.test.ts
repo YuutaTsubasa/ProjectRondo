@@ -37,6 +37,16 @@ describe('walking a push-block room', () => {
     expect(wall.pushes).toBe(0);
   });
 
+  it('runs on past a block it only clips the corner of, and lines up behind one it stands nearly half behind', () => {
+    const w = enterRoom(room, 'entrance');
+    w.x = 1.5; w.z = 4.2;
+    const past = walk(w, startState(room), { x: 1, y: 0 }, 1);
+    expect(past.pushes).toBe(0);
+    expect(w.x).toBeGreaterThan(4);
+    w.x = 2.9; w.z = 4.5; w.hold = 0;
+    expect(walk(w, startState(room), { x: 0, y: 1 }, .6).pushes).toBeGreaterThan(0);
+  });
+
   it('boosts on the way it faces with the stick let go, faster than it runs', () => {
     const w = enterRoom(room, 'entrance');
     for (let t = 0; t < .15; t += 1 / 120) stepWalk(room, startState(room), w, { x: 0, y: 0, boost: true }, false, 1 / 120);
