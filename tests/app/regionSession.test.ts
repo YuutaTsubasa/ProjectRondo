@@ -262,3 +262,41 @@ it('returns the letters on Escape, paying nothing, and keeps them through a paus
  // Back at the gate the round is over.
  button('返回王城南門').click();await settle();expect(letters()).toEqual([]);expect(localStorage.getItem(POST_SAVE_KEY)).toBeNull();
 });
+
+const phase=()=>document.querySelector('[data-opening]')!.getAttribute('data-opening');
+const fresh=async()=>{app=mount(RegionSession,{target:document.body,props:{onReady:vi.fn(),onFailure:vi.fn(),freshStart:true}});await settle();};
+const moving=()=>vi.stubGlobal('matchMedia',()=>({matches:false,addEventListener:()=>{},removeEventListener:()=>{}}));
+it('plays a new journey from the boat to the free city, and remembers it is over',async()=>{
+ const {OPENING_SAVE_KEY}=await import('../../src/app/openingSave'),{LANDING}=await import('../../src/domain/story/opening');
+ moving();await fresh();expect(phase()).toBe('voyage');expect(document.querySelector('[aria-label="乘船前往白城"]')).not.toBeNull();
+ expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!)).toEqual({...LANDING});
+ key('m');await settle();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
+ button('fixture arrive').click();await vi.waitFor(()=>{flushSync();expect(phase()).toBe('ashore');},{timeout:2000});
+ expect(localStorage.getItem(OPENING_SAVE_KEY)).toBe('started');
+ vi.stubGlobal('matchMedia',()=>({matches:true,addEventListener:()=>{},removeEventListener:()=>{}}));
+ await move('guide');expect(button('交談 · 接應員')).toBeTruthy();key('e');await settle();expect(document.querySelector('.overlay')).not.toBeNull();expect(document.querySelector('[data-world-paused=true]')).not.toBeNull();
+ await skip();expect(phase()).toBe('lessons');expect(document.querySelector('[aria-label="開場教學"]')?.textContent).toContain('跳躍');
+ button('fixture practise').click();await settle();expect(phase()).toBe('report');
+ key('e');await settle();await skip();expect(phase()).toBe('');expect(localStorage.getItem(OPENING_SAVE_KEY)).toBe('done');
+ expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();expect(document.body.textContent).toContain('自由探索白色王城');
+});
+it('sails past on Escape, and skips the rest from the pause menu',async()=>{
+ const {OPENING_SAVE_KEY}=await import('../../src/app/openingSave');
+ moving();await fresh();key('Escape');await vi.waitFor(()=>{flushSync();expect(phase()).toBe('ashore');},{timeout:2000});
+ vi.stubGlobal('matchMedia',()=>({matches:true,addEventListener:()=>{},removeEventListener:()=>{}}));
+ key('Escape');await settle();expect(document.querySelector('.objective')?.textContent).toContain('前往接應員身邊');[...document.querySelectorAll('button')].find(b=>b.textContent?.includes('略過開場教學'))!.click();
+ await vi.waitFor(()=>{flushSync();expect(phase()).toBe('');});expect(localStorage.getItem(OPENING_SAVE_KEY)).toBe('done');
+});
+it('takes an unfinished opening up again on the quay, and leaves older saves alone',async()=>{
+ const {OPENING_SAVE_KEY}=await import('../../src/app/openingSave');
+ localStorage.setItem(OPENING_SAVE_KEY,'started');await start();expect(phase()).toBe('ashore');
+ await unmount(app!);app=undefined;document.body.innerHTML='';localStorage.clear();
+ await start();expect(phase()).toBe('');window.dispatchEvent(new Event('pagehide'));expect(localStorage.getItem(OPENING_SAVE_KEY)).toBeNull();
+});
+it('keeps the opening to the streets: a stage played before it is over has none of it',async()=>{
+ const {OPENING_SAVE_KEY}=await import('../../src/app/openingSave');localStorage.setItem(OPENING_SAVE_KEY,'started');
+ await start();expect(document.querySelector('[aria-label="開場教學"]')).not.toBeNull();
+ await move('course');key('e');await settle();button('開始遠征').click();await settle();
+ expect(document.querySelector('[data-expedition]')).not.toBeNull();expect(document.querySelector('[aria-label="開場教學"]')).toBeNull();
+ button('返回白塔廣場').click();await settle();expect(phase()).toBe('ashore');
+});
