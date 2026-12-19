@@ -10,7 +10,7 @@
  import RegionMinimap from './RegionMinimap.svelte';
  import RegionCompass from './RegionCompass.svelte';
  import type {HudGuide,MapPoint} from './hudGuide';
- let {subdued=false,position,heading=0,playerHeading=180,locationLabel,navigationId,guide=null,letters=[],prompt,notice,saveWarning,onInteract,onMap,onPause}:{subdued?:boolean;position:RegionPoint;heading?:number;playerHeading?:number;locationLabel:string;navigationId:string|null;guide?:HudGuide|null;letters?:readonly MapPoint[];prompt:string;notice:string;saveWarning:boolean;onInteract:()=>void;onMap:()=>void;onPause:()=>void}=$props();
+ let {subdued=false,position,heading=0,playerHeading=180,locationLabel,navigationId,guide=null,objective=null,letters=[],prompt,notice,saveWarning,onInteract,onMap,onPause}:{subdued?:boolean;position:RegionPoint;heading?:number;playerHeading?:number;locationLabel:string;navigationId:string|null;guide?:HudGuide|null;/** What to do now, when it is not somewhere to go. */objective?:{title:string;instruction:string}|null;letters?:readonly MapPoint[];prompt:string;notice:string;saveWarning:boolean;onInteract:()=>void;onMap:()=>void;onPause:()=>void}=$props();
  // Keep the final message readable until its outro finishes.
  let displayedNotice=$state('');
  $effect(()=>{if(notice)displayedNotice=notice;});
@@ -19,8 +19,8 @@
  }
  // A guide (the next letter) takes over from a tracked place while it lasts.
  const place=$derived(REGION_TARGETS.find(p=>p.id===navigationId));
- const target=$derived(guide??place);
- const copy=$derived(guide?{title:`前往${guide.name}`,instruction:guide.instruction}:place?{title:`前往${place.name}`,instruction:place.kind==='expedition'?'和接待員交談':place.kind==='parlor'?'推門進去坐坐':place.kind==='post'?'到櫃台領信':'探索這處風景'}:{title:explorationObjective.title,instruction:''});
+ const target=$derived(guide??(objective?undefined:place));
+ const copy=$derived(!guide&&objective?objective:guide?{title:`前往${guide.name}`,instruction:guide.instruction}:place?{title:`前往${place.name}`,instruction:place.kind==='expedition'?'和接待員交談':place.kind==='parlor'?'推門進去坐坐':place.kind==='post'?'到櫃台領信':'探索這處風景'}:{title:explorationObjective.title,instruction:''});
  const distance=$derived(target?Math.round(Math.hypot(target.x-position.x,target.z-position.z)):0);
  const location=$derived(locationLabel.split('·')[0].trim());
  const area=$derived(position.z>=REGION_TOWN_EDGE_Z?'白色王城':location);
@@ -42,7 +42,7 @@
   <div class="mission-copy"><h1>{copy.title}</h1>
    <div class="mission-rule" aria-hidden="true"></div><div class="mission-details">
    {#if target}<p class="destination">{copy.instruction}</p><p class="distance"><span aria-hidden="true">◆</span>{distance} <small>m</small></p>
-   {:else}<p class="destination">想去哪就去哪</p>{/if}
+   {:else}<p class="destination">{copy.instruction||'想去哪就去哪'}</p>{/if}
   </div></div>
  </section>
  {#key location}<div class="area-arrival" aria-hidden="true"><span></span><small>白潮原野</small><strong>{location}</strong><span></span></div>{/key}
