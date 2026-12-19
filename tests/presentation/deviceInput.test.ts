@@ -53,6 +53,12 @@ it('labels interaction X or Square, while menu confirm and cancel retain their o
  expect(inputHint('Esc',{device:'gamepad',family:'xbox'})).toBe('B');
 });
 
+it('dashes in the overworld on the right trigger, as a stage boosts, and zooms there on the d-pad',()=>{
+ const h=createDeviceHub(),rig=h.registerGameplay(true,true,false,false,false,false,true);rig.setEnabled(true);
+ h.poll(pad(),0);h.poll(pad([7]),10);expect(h.held().has('boost')).toBe(true);expect(h.cameraZoom(.05)).toBe(0);
+ h.poll(pad([1]),20);expect(h.held().has('boost')).toBe(false);
+ h.poll(pad([13]),30);expect(h.cameraZoom(.05)).toBeGreaterThan(0);h.poll(pad([12]),40);expect(h.cameraZoom(.05)).toBeLessThan(0);rig.dispose();
+});
 it('uses held triggers for camera zoom but preserves trigger actions in menus',()=>{
  const h=createDeviceHub(),rig=h.registerGameplay(true),ui:string[]=[];h.onUi(a=>ui.push(a));rig.setEnabled(true);
  h.poll(pad(),0);h.poll(pad([6]),10);expect(h.cameraZoom(.05)).toBeGreaterThan(0);

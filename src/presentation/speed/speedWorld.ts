@@ -16,11 +16,14 @@ import { createMasonry } from '../babylon/masonry';
 import { createCrystals } from '../babylon/crystals';
 import { createArch, createArchSpandrel, createDome } from '../palace/palaceArchitecture';
 import { createSpeedCoins } from './speedCoins';
+import { createSpeedGates } from './speedGates';
+import { createSpeedRooms } from './speedRooms';
 import { SPEED_SEA_Y, createSpeedKit, type SpeedKit } from './speedKit';
 import { dressOutdoors } from './speedOutdoors';
 import { merge } from './speedMerge';
 import { createSkyline, createTowers, type SceneryModels } from './speedScenery';
 import { createBoats, createGulls, type Boat, type Flock } from '../city/seaLife';
+import { dressDream } from './speedDream';
 
 const THICKNESS = 1.6, CHUNK = 80, BAY = 40, FOOTING = -20;
 export { SPEED_SEA_Y };
@@ -41,7 +44,8 @@ export interface SpeedWorld {
 /** The course as a race: red is hit, blue is slid under, bright gold launches. Each theme dresses it its own way. */
 export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: SceneryModels): SpeedWorld {
   const kit = createSpeedKit(scene, stage), { palace, receivers, casters, footings, place, box } = kit, bright = kit.paint('bright', '#ffb81c', .8);
-  const obstacles = stage.theme === 'city' ? dressCity(kit, models, bright) : dressOutdoors(kit, models, bright);
+  const obstacles = stage.theme === 'city' || stage.theme === 'dream' ? dressCity(kit, models, bright) : dressOutdoors(kit, models, bright);
+  if (stage.theme === 'dream') dressDream(kit, models);
   for (const p of stage.pads) launcher(p.s, p.half, 5, .1);
   for (const p of stage.springs) launcher(p.s, p.half, 2.4, .5);
   function launcher(s: number, half: number, depth: number, height: number): void {
@@ -60,7 +64,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: Scener
   const hung = stage.targets.flatMap((t, i) => t.kind === 'crystal' ? [i] : []);
   const crystals = createCrystals(scene, hung.map(i => { const t = stage.targets[i]; return stage.position(t.s, t.d, stage.at(t.s).y + t.y); }));
   const jewels = hung.map((target, i) => ({ target, meshes: [`crystal_${i}`, `crystalCore_${i}`].map(name => scene.getMeshByName(name)!) }));
-  const coins = createSpeedCoins(scene, stage);
+  const coins = createSpeedCoins(scene, stage), gates = createSpeedGates(kit), doors = createSpeedRooms(kit);
 
   // Straight below the knight, whatever the sun does: where a jump will land.
   const spot = CreateCylinder('speed-spot', { height: .02, diameter: 1.5, tessellation: 24 }, scene), shade = new StandardMaterial('speed-shade', scene);
@@ -73,7 +77,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: Scener
       shade.alpha = run.mode === 'ground' ? .12 : .42; spot.setEnabled(run.mode !== 'rail' && !!stage.roadAt(run.s)); place(spot, run.s, run.d, .05); spot.rotation.x = -Math.atan(stage.at(run.s).slope);
       stage.obstacles.forEach((o, i) => { if (o.sweep) place(obstacles[i], o.s, obstacleOffset(o, run.time), 0); });
       for (const { target, meshes } of jewels) for (const mesh of meshes) mesh.setEnabled(!run.downTargets.has(target));
-      coins.update(run);
+      coins.update(run); gates.update(run); doors.update(run);
     },
   };
 }
@@ -95,6 +99,8 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
   const foot = (s: number, width: number, depth: number) => { const { x, z, heading } = stage.at(s); footings.push({ x, z, width, depth, turn: heading }); };
   /** Nothing else of the route passes below this part of it. */
   const clearBelow = (s: number, y: number) => { const at = stage.at(s); return !centre.some(p => Math.abs(p.s - s) > 60 && p.y < y && Math.hypot(p.x - at.x, p.z - at.z) < 18); };
+  /** Side-on, a balustrade or a lamp post would stand between the camera and the knight. */
+  const railed = (s: number) => !stage.side(s);
 
   stage.roads.forEach((road, index) => {
     const { half } = road;
@@ -106,6 +112,7 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
         for (const side of [-1, 1]) {
           t.add(a, b, [side * half, .42], [side * (half - .45), .42], 0, 1);
           t.add(a, b, [side * (half - .45), 0], [side * (half - .45), .42], -side, 0);
+          if (!railed(a)) continue;
           // The balustrade's rail, on the balusters.
           const inner = side * (half - RAIL.inset - .16), outer = side * (half - RAIL.inset + .16), low = RAIL.top - .1;
           t.add(a, b, [inner, RAIL.top], [outer, RAIL.top], 0, 1);
@@ -125,11 +132,10 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
       parts.push(strip(palace.gold, t => steps.forEach(([a, b]) => { for (const side of [-1, 1]) t.add(a, b, [side * (half + .02), -.25], [side * (half + .02), -.4], side, 0); })));
       for (const edge of [road.from, road.to]) if (edge >= from && edge <= end) {
         parts.push(place(box(half * 2, THICKNESS - .02, .3, palace.light), edge === road.from ? edge + .14 : edge - .14, 0, -THICKNESS / 2 - .02));
-        if (edge > 0 && edge < stage.length) parts.push(place(box(half * 2 - 1, .05, .7, bright), edge === road.from ? edge + .5 : edge - .5, 0, .01));
       }
       const gates = [...stage.checkpoints.slice(1).map(c => c.s), stage.goal], balusters = baluster(`speed-balusters-${index}-${from}`);
       for (let s = from + RAIL.spacing / 2; s < end; s += RAIL.spacing) {
-        if (s < road.from + .4 || s > road.to - .4 || gates.some(g => Math.abs(g - s) < 1.4) || (s + 10) % 20 < .7 || (s + 10) % 20 > 19.3) continue;
+        if (!railed(s) || s < road.from + .4 || s > road.to - .4 || gates.some(g => Math.abs(g - s) < 1.4) || (s + 10) % 20 < .7 || (s + 10) % 20 > 19.3) continue;
         const at = stage.at(s);
         for (const side of [-1, 1]) {
           const p = stage.position(s, side * (half - RAIL.inset), at.y + RAIL.from);
@@ -138,7 +144,7 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
       }
       balusters.thinInstanceBufferUpdated('matrix'); balusters.thinInstanceRefreshBoundingInfo(); balusters.freezeWorldMatrix();
       receivers.push(balusters); casters.push({ s: (from + end) / 2, mesh: balusters });
-      for (let s = Math.ceil((from - 10) / 20) * 20 + 10; s < end; s += 20) if (s > road.from + 4 && s < road.to - 4) for (const side of [-1, 1]) {
+      for (let s = Math.ceil((from - 10) / 20) * 20 + 10; s < end; s += 20) if (s > road.from + 4 && s < road.to - 4 && railed(s)) for (const side of [-1, 1]) {
         const d = side * (half + .5);
         parts.push(place(column(5, .3, palace.light), s, d, -.1));
         // A lantern hangs over the road from every post; every other post flies a banner as well.
@@ -206,7 +212,8 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
 
   for (const s of [...stage.checkpoints.slice(1).map(c => c.s), stage.goal]) {
     const half = stage.laneHalf(s) + .6, goal = s === stage.goal, parts: Mesh[] = [], height = goal ? 8 : 6;
-    for (const side of [-1, 1]) parts.push(place(column(height, .55, palace.light), s, side * half, 0));
+    // Side-on, the camera stands on the right: a post there would stand between it and the knight.
+    for (const side of stage.side(s) ? [-1] : [-1, 1]) parts.push(place(column(height, .55, palace.light), s, side * half, 0));
     const arch = createArch('speed-gate', { width: half * 2 - .6, rise: 3.4, thickness: .7, depth: 1.2, segments: 24 }, scene); arch.material = goal ? bright : palace.light;
     parts.push(place(arch, s, 0, height), place(box(1, 1.4, 1.5, goal ? bright : palace.gold), s, 0, height + 3.7));
     for (const mesh of merge(`speed-gate-${s}`, parts)) { mesh.freezeWorldMatrix(); casters.push({ s, mesh }); }

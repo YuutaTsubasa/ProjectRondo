@@ -21,6 +21,7 @@ export const ACTIVITY_HOSTS:readonly ActivityHost[]=[
  {stageId:'palace-2-3',name:'琪雅',role:'林間巡守',greeting:'這條路要一口氣跑完，荊棘和守衛都不少。',uniform:'teal'},
  {stageId:'palace-2-4',name:'布蘭',role:'樹冠升降員',greeting:'升降台會帶你到樹冠上，抓好時機。',uniform:'blue'},
  {stageId:'palace-2-5',name:'伊菲',role:'聖林試煉官',greeting:'聖林試煉會用上你學過的全部，準備好了嗎？',uniform:'teal'},
+ {stageId:'town-1',name:'港務官',role:'南碼頭接待員',greeting:'看著海面發呆，白城的幻影就會浮上來。要不要跑進去，一路登上幻境裡的主塔？',uniform:'blue'},
  {stageId:'palace-1-5',name:'芙蘭',role:'花園側迴廊接待員',greeting:'在北側露臺歇歇腳吧。花園側迴廊通往雲端，想挑戰這條長路嗎？',uniform:'teal'},
 ];
 export const getActivityHost=(stageId:string):ActivityHost|undefined=>ACTIVITY_HOSTS.find(host=>host.stageId===stageId);

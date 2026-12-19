@@ -16,6 +16,8 @@ export interface SceneryModels {
   readonly townhouse: TownModel;
   readonly villa: TownModel;
   readonly wing: TownModel;
+  /** A dream's own: the houses, shops and harbour houses it lines its streets and quays with. */
+  readonly street?: readonly TownModel[];
 }
 type RoutePoint = { readonly x: number; readonly z: number; readonly heading: number };
 type Add = (mesh: Mesh, x: number, y: number, z: number, material: PBRMaterial, yaw?: number) => void;
@@ -26,6 +28,8 @@ const KINDS: readonly TowerKind[] = ['square', 'round', 'bastion'];
 /** How far a shaft reaches down, and how tall the modelled crown stands on one ten metres wide. */
 const SHAFT = 110, CROWN = 27;
 /** Each kind's width at the sea, and how large the modelled crown is on it. */
+/** How far to lift the goal's tower so that its door sits on the road's end. */
+const END_RISE = -1.6;
 const TOWER: Record<TowerKind, { readonly width: number; readonly crown: number }> = { square: { width: 10, crown: 1 }, round: { width: 10.4, crown: 0 }, bastion: { width: 15, crown: .84 } };
 
 /** Builds parts around an origin and merges them, one mesh per material. */
@@ -89,18 +93,52 @@ export function createTowers(scene: Scene, stage: SpeedStage, palace: PalaceMate
       mesh.position.set(x, shaft, z); mesh.rotation.y = turn; mesh.scaling.setAll(scale); mesh.isPickable = false; mesh.freezeWorldMatrix();
     }
   };
+  // Side-on, the camera stands 16 m out from the route: a tower must stand clear of it as well.
+  const room = stage.sides.length ? 40 : 26;
   const clear = (x: number, z: number, room: number) => !centre.some(p => Math.hypot(p.x - x, p.z - z) < room);
   for (let s = 40, i = 0; s < stage.length; s += 55, i++) {
     const at = stage.at(s), d = (i % 2 ? 1 : -1) * (34 + i * 29 % 60), { x, z } = stage.position(s, d, 0);
-    if (clear(x, z, 26)) raise(KINDS[(i * 7 + Math.floor(i / 3)) % 3], x, at.y + 2 + i * 17 % 30, z, at.heading, .85 + i * 5 % 7 * .06);
+    if (clear(x, z, room)) raise(KINDS[(i * 7 + Math.floor(i / 3)) % 3], x, at.y + 2 + i * 17 % 30, z, at.heading, .85 + i * 5 % 7 * .06);
   }
   const end = stage.at(stage.length);
-  raise('square', end.x + Math.sin(end.heading) * 60, end.y + 45, end.z + Math.cos(end.heading) * 60, end.heading, 2.6);
-  if (stage.circled) {
-    const [from, to] = stage.circled, ring = centre.slice(Math.ceil(from / 10), Math.floor(to / 10)), mean = (axis: 'x' | 'z') => ring.reduce((sum, p) => sum + p[axis], 0) / ring.length;
-    raise('square', mean('x'), stage.at(from).y + 34, mean('z'), 0, 4);
+  // In the dream, the goal's tower stands at the very end of the road, which runs up to its door.
+  const reach = stage.theme === 'dream' ? TOWER.square.width * 2.6 / 2 + 1 : 60;
+  raise('square', end.x + Math.sin(end.heading) * reach, end.y + 45 + (stage.theme === 'dream' ? END_RISE : 0), end.z + Math.cos(end.heading) * reach, end.heading, 2.6);
+  const circled = circledTower(stage);
+  if (circled) {
+    const { x, z, radius } = circled, [from, to] = stage.circled!;
+    // A wide circuit goes round a great square tower; a tight climb close round a round one, as tall as the climb.
+    if (radius > 60) raise('square', x, stage.at(from).y + 34, z, 0, 4);
+    else { const scale = circled.half * 2 / TOWER.round.width; raise('round', x, Math.max(stage.at(from).y, stage.at(to).y) + (CROWN - 10) * scale, z, 0, scale); }
   }
   return footings;
+}
+
+/** Room left between a tight climb round a tower and the tower's wall. */
+const CIRCLED_ROOM = 3;
+/**
+ * The tower a stage circles: its centre, the circuit's radius, and the tower's half-width. The centre is the circle
+ * fitted to the circuit, which an average of its points is not unless it goes round a whole number of times.
+ */
+export function circledTower(stage: SpeedStage): { x: number; z: number; radius: number; half: number } | null {
+  if (!stage.circled) return null;
+  const [from, to] = stage.circled, ring = Array.from({ length: Math.floor((to - from) / 5) }, (_, i) => stage.at(from + i * 5));
+  const { x, z } = fitCircle(ring);
+  const radius = Math.min(...ring.map(p => Math.hypot(p.x - x, p.z - z)));
+  return { x, z, radius, half: radius - stage.laneHalf(from) - CIRCLED_ROOM };
+}
+/** The centre of the circle that best fits the points (least squares on x² + z² + ax + bz + c = 0), about their mean. */
+export function fitCircle(points: readonly { readonly x: number; readonly z: number }[]): { x: number; z: number } {
+  const mx = points.reduce((sum, p) => sum + p.x, 0) / points.length, mz = points.reduce((sum, p) => sum + p.z, 0) / points.length;
+  let xx = 0, xz = 0, zz = 0, xr = 0, zr = 0;
+  for (const p of points) {
+    const u = p.x - mx, v = p.z - mz, r = u * u + v * v;
+    xx += u * u; xz += u * v; zz += v * v; xr += u * r; zr += v * r;
+  }
+  // The centre (u, v) solves [xx xz; xz zz] (u, v) = (xr, zr) / 2.
+  const det = xx * zz - xz * xz;
+  if (Math.abs(det) < 1e-9) return { x: mx, z: mz };
+  return { x: mx + (zz * xr - xz * zr) / (2 * det), z: mz + (xx * zr - xz * xr) / (2 * det) };
 }
 
 /** How far off the route the city stands, and how far away it may still be seen. */
