@@ -9,7 +9,7 @@ it('moves the single objective beam and exclamation to the live interaction anch
   const marker=createRegionObjectiveMarker(scene);
   const root=scene.getTransformNodeByName('region-objective')!;
   expect(root.isEnabled()).toBe(false);
-  for(const id of ['signal','course','palace'] as const){
+  for(const id of ['signal','town-1','cove'] as const){
    marker.setTarget(id);const p=REGION_INTERACTION_PLACES.find(p=>p.id===id)!;
    expect(root.isEnabled()).toBe(true);
    expect(root.position.asArray()).toEqual([p.x,regionHeight(p.x,p.z),p.z]);

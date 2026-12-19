@@ -3,7 +3,7 @@
  import {isStageId} from '../../domain/stage/stageIds';
  import InputHint from '../input/InputHint.svelte';
  import {REGION_MAP_PLACES,REGION_PLACES,type RegionPlaceId,type RegionPlace} from '../../domain/region/regionLayout';
- import {REGION_VISTAS,type RegionProgress} from '../../domain/region/regionProgress';
+ import {REGION_VISTAS,regionExpeditionDone,type RegionProgress} from '../../domain/region/regionProgress';
  import {getActivityHost} from '../../content/activityHosts';
  import {explorationObjective,type RegionPoint} from '../../domain/region/regionObjectives';
  import {regionModal} from './regionModal';
@@ -17,9 +17,9 @@
  const exit=createExitMotion(320),titleId=$props.id();
  const selected=$derived(REGION_MAP_PLACES.find(p=>p.id===(selectedId??initialPlace??'homecoming'))!);
  const distance=$derived(Math.round(Math.hypot(selected.x-position.x,selected.z-position.z)));
- const order:RegionPlaceId[]=['homecoming','parlor','post','palace','signal','course',...REGION_PLACES.filter(p=>p.id.startsWith('course-')||p.id.startsWith('palace-')).map(p=>p.id),'ridge','cove','watch'];
- const names:Partial<Record<RegionPlaceId,string>>={homecoming:'WHITE TOWER SQUARE',parlor:'MAHJONG PARLOR',post:'WHITE STONE POST',palace:'PALACE AQUEDUCT',signal:'WHITE STONE RING',course:'PALACE SKYWAY',ridge:'WESTWIND RIDGE',cove:'TIDAL COVE',watch:'SOUTHERN WATCH'};
- const done=(id:string)=>progress.discoveries.includes(id)||(isStageId(id)&&readStageBest(id)!==null)||((id==='course'||id==='palace')&&progress.completedExpeditions.includes(id));
+ const order:RegionPlaceId[]=['homecoming','parlor','post','town-1','signal','ridge','cove','watch'];
+ const names:Partial<Record<RegionPlaceId,string>>={homecoming:'WHITE TOWER SQUARE',parlor:'MAHJONG PARLOR',post:'WHITE STONE POST','town-1':'WHITE CITY TRAVERSE',signal:'WHITE STONE RING',ridge:'WESTWIND RIDGE',cove:'TIDAL COVE',watch:'SOUTHERN WATCH'};
+ const done=(id:string)=>progress.discoveries.includes(id)||(isStageId(id)&&readStageBest(id)!==null)||regionExpeditionDone(progress,id);
  const recordTotal=REGION_PLACES.length;
  const expeditionTotal=REGION_PLACES.filter(p=>p.kind==='expedition').length;
  const expeditionsDone=$derived(REGION_PLACES.filter(p=>p.kind==='expedition'&&done(p.id)).length);

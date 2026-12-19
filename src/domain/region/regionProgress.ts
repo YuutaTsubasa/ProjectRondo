@@ -1,11 +1,26 @@
 /** What the player has found and finished. Nothing here gates anything; it outlives disposable scenes. */
-export type RegionExpeditionId = 'course' | 'palace';
+/** The stages finished from the overworld: only the main stage is entered there now. */
+export const REGION_EXPEDITIONS = ['town-1'] as const;
+/** The skyway and the aqueduct were entered from the city before the main stage replaced them. Saves keep them as they were. */
+const LEGACY_EXPEDITIONS = ['course', 'palace'] as const;
+export type RegionExpeditionId = typeof REGION_EXPEDITIONS[number];
+type SavedExpeditionId = RegionExpeditionId | typeof LEGACY_EXPEDITIONS[number];
+export function isRegionExpedition(id: string): id is RegionExpeditionId {
+  return (REGION_EXPEDITIONS as readonly string[]).includes(id);
+}
+export function regionExpeditionDone(progress: RegionProgress, id: string): boolean {
+  return (progress.completedExpeditions as readonly string[]).includes(id);
+}
+/** How many of the overworld's current stages are finished; a legacy record counts for none of them. */
+export function completedRegionExpeditions(progress: RegionProgress): number {
+  return REGION_EXPEDITIONS.filter(id => progress.completedExpeditions.includes(id)).length;
+}
 export const REGION_VISTAS = ['homecoming', 'signal', 'ridge', 'cove', 'watch'] as const;
 
 export interface RegionProgress {
   readonly version: 1;
   readonly discoveries: readonly string[];
-  readonly completedExpeditions: readonly RegionExpeditionId[];
+  readonly completedExpeditions: readonly SavedExpeditionId[];
 }
 
 export function createRegionProgress(): RegionProgress {
@@ -33,9 +48,9 @@ export function validateRegionProgress(value: unknown): RegionProgress | null {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
   const candidate = value as Record<string, unknown>;
   if (candidate.version !== 1 || !uniqueAllowedList(candidate.discoveries, REGION_VISTAS) ||
-    !uniqueAllowedList(candidate.completedExpeditions, ['course', 'palace'])) return null;
+    !uniqueAllowedList(candidate.completedExpeditions, [...REGION_EXPEDITIONS, ...LEGACY_EXPEDITIONS])) return null;
   return {
     version: 1, discoveries: [...candidate.discoveries],
-    completedExpeditions: [...candidate.completedExpeditions] as RegionExpeditionId[],
+    completedExpeditions: [...candidate.completedExpeditions] as SavedExpeditionId[],
   };
 }

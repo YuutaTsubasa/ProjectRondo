@@ -20,14 +20,16 @@ afterEach(async()=>{if(app)await unmount(app);app=undefined;document.body.innerH
 it('starts directly in exploration with no mandatory story or tracked quest',async()=>{
  await start();expect(document.querySelector('.overlay')).toBeNull();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();expect(document.body.textContent).toContain('自由探索白色王城');
 });
-it.each(['course','palace','course-2','course-3','course-4','course-5','palace-1-2','palace-1-3','palace-1-4','palace-1-5'])('talks to the %s host and returns without automatic dialogue',async(id)=>{
- await start();await move(id);key('e');await settle();expect(document.querySelector('[aria-label="關卡介紹"]')).not.toBeNull();expect(document.querySelector('[aria-label="接待員問候"]')).not.toBeNull();
- button('開始遠征').click();await settle();expect(document.querySelector('[data-expedition]')?.getAttribute('data-expedition')).toBe(id);const returnPosition=JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position;
- button('fixture clear').click();await settle();button(id==='course'?'返回白塔廣場':'返回白色王城').click();await settle();
+it('offers no stage but the main one: the old stages are played from EXTRA',async()=>{
+ await start();expect([...document.querySelectorAll('button')].map(b=>b.textContent?.trim()).filter(t=>t?.startsWith('fixture ')&&/course|palace/.test(t))).toEqual([]);
+});
+it('talks to the 港務官 by the south quay, dreams town-1 and wakes where the player stood, with the stage completed',async()=>{
+ await start();await move('town-1');expect(button('交談 · 港務官 · 白城縱走')).toBeTruthy();key('e');await settle();expect(document.querySelector('[aria-label="關卡介紹"]')).not.toBeNull();expect(document.querySelector('[aria-label="接待員問候"]')).not.toBeNull();
+ button('開始遠征').click();await settle();expect(document.querySelector('[data-expedition]')?.getAttribute('data-expedition')).toBe('town-1');const returnPosition=JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position;
+ button('fixture clear').click();await settle();button('返回白色王城').click();await settle();
  expect(document.querySelector('.overlay')).toBeNull();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
  const saved=JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!);expect(JSON.parse(document.querySelector('[data-spawn]')!.getAttribute('data-spawn')!)).toEqual(returnPosition);
- if(id==='course'||id==='palace')expect(saved.progress.completedExpeditions).toContain(id);
- if(id==='course')expect(saved.position).toEqual({x:-20.5,y:7.3,z:57});
+ expect(saved.position).toEqual(returnPosition);expect(saved.progress.completedExpeditions).toEqual(['town-1']);
 });
 it('loads a save from the removed story into free exploration and keeps its records',async()=>{
  localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,progress:{version:1,chapter:'relay-report',discoveries:['ridge'],completedExpeditions:['course']},position:{x:0,y:1.3,z:-35}}));await start();expect(document.querySelector('.overlay')).toBeNull();
@@ -37,10 +39,10 @@ it.each([['homecoming','白塔廣場'],['signal','白石環']])('records %s as a
  await start();await move(id);expect(document.body.textContent).toContain('發現 '+name+' · 1/5 處風景');key('e');await settle();expect(document.querySelector('.overlay')).toBeNull();
 });
 it('does not complete an abandoned expedition',async()=>{
- await start();await move('palace');key('e');await settle();button('開始遠征').click();await settle();button('返回白色王城').click();await settle();expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).progress.completedExpeditions).toEqual([]);
+ await start();await move('town-1');key('e');await settle();button('開始遠征').click();await settle();button('返回白色王城').click();await settle();expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).progress.completedExpeditions).toEqual([]);
 });
 it('returns from a mission map to the same introduction and keeps the world paused',async()=>{
- await start();await move('course');key('e');await settle();button('查看關卡地圖').click();await settle();button('關閉區域地圖').click();await settle();expect(document.querySelector('[aria-label="關卡介紹"]')).not.toBeNull();expect(document.querySelector('[data-world-paused=true]')).not.toBeNull();button('稍後再來').click();await settle();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
+ await start();await move('town-1');key('e');await settle();button('查看關卡地圖').click();await settle();button('關閉區域地圖').click();await settle();expect(document.querySelector('[aria-label="關卡介紹"]')).not.toBeNull();expect(document.querySelector('[data-world-paused=true]')).not.toBeNull();button('稍後再來').click();await settle();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
 });
 it('saves the last safe ground position when leaving in midair',async()=>{
  await start();await move('signal');button('fixture airborne').click();await settle();window.dispatchEvent(new Event('pagehide'));await settle();expect(JSON.parse(localStorage.getItem(REGION_SAVE_KEY)!).position.z).toBe(-118);
@@ -51,7 +53,7 @@ it('fresh start opens no dialogue and forgets the loaded records',async()=>{
 });
 
 it('recovers an expedition loading failure back to the region',async()=>{
- await start();await move('course');key('e');await settle();button('開始遠征').click();await settle();button('fixture expedition fail').click();await settle();
+ await start();await move('town-1');key('e');await settle();button('開始遠征').click();await settle();button('fixture expedition fail').click();await settle();
  expect(document.body.textContent).toContain('暫時無法抵達');button('返回王城').click();await settle();expect(document.querySelector('[data-world-paused=false]')).not.toBeNull();
 });
 
@@ -66,21 +68,20 @@ it('keeps world input suspended throughout the AVG outro and reuses its HUD',asy
  expect(document.querySelector('.hud')).toBe(hud);expect(hud?.classList.contains('subdued')).toBe(false);vi.useRealTimers();
 });
 
-it('uses the designed loading page after results until the returning world is ready',async()=>{
- await start();await move('course');key('e');await settle();button('開始遠征').click();await settle();button('fixture clear').click();await settle();
+it('wakes from the dream through its veil after results until the returning world is ready',async()=>{
+ await start();await move('town-1');key('e');await settle();button('開始遠征').click();await settle();button('fixture clear').click();await settle();
  document.documentElement.setAttribute('data-defer-region-ready','');
- button('返回白塔廣場').click();await settle();
- expect(document.querySelector('[aria-label="載入畫面"] .artwork.loading')).not.toBeNull();
- expect(document.querySelector('.loading-composition [role="progressbar"]')).not.toBeNull();
- expect(document.querySelector('.loading-composition [role="status"]')?.textContent).toContain('返回白色王城');
+ button('返回白色王城').click();await settle();
+ expect(document.querySelector('.dream-veil[aria-label="從幻境裡醒來…"]')).not.toBeNull();
+ expect(document.querySelector('[aria-label="載入畫面"]')).toBeNull();
  expect(document.querySelector('[data-world-paused=true]')).not.toBeNull();
- key('e');key('Escape');await settle();expect(document.querySelector('[aria-label="載入畫面"]')).not.toBeNull();
+ key('e');key('Escape');await settle();expect(document.querySelector('.dream-veil[aria-label="從幻境裡醒來…"]')).not.toBeNull();
  button('fixture world ready').click();await settle();
- expect(document.querySelector('[aria-label="載入畫面"]')).toBeNull();expect(document.querySelector('.overlay')).toBeNull();
+ expect(document.querySelector('.dream-veil[aria-label="從幻境裡醒來…"]')).toBeNull();expect(document.querySelector('.overlay')).toBeNull();
 });
 
 it('keeps the region paused through the mission introduction exit animation',async()=>{
- await start();await move('course');key('e');await settle();
+ await start();await move('town-1');key('e');await settle();
  expect(document.querySelector('[aria-label="關卡介紹"]')).not.toBeNull();
  expect(document.body.textContent).toContain('騎士守衛');
  vi.stubGlobal('matchMedia',()=>({matches:false,addEventListener:()=>{},removeEventListener:()=>{}}));vi.useFakeTimers();
