@@ -117,7 +117,8 @@ export const CITY_TOWERS = [
 
 const markers = (kind: CityMarker['kind'], rows: readonly (readonly [CityMarker['id'], string, number, number, number])[]): CityMarker[] => rows.map(([id, name, x, z, y]) => ({ id, kind, name, x, z, y }));
 export const CITY_MARKERS: readonly CityMarker[] = [
-  ...markers('stage', [['palace', '白宮引水道', -45, 8, 2], ['course', '白宮天廊', -23, 60, 6], ['palace-1-2', '蒼藍中庭', -15, 79, 6], ['course-2', '白柱迴廊', -58.5, 180, 2], ['course-3', '晨光階庭', 58, 50, 15], ['palace-1-3', '天空露台', 19, 77, 21], ['palace-1-4', '拱橋', 137, 190, 30], ['course-4', '水晶星廊', 40, 307, 41.4], ['course-5', '王冠巡禮', 82, 166, 36], ['palace-1-5', '空中花園', 82, 221, 36]]),
+  // Only the main stage is entered from the city; the others are played from EXTRA.
+  ...markers('stage', [['town-1', '白城縱走', -52, -8, 2]]),
   ...markers('parlor', [['parlor', '白石台麻館', -13.75, 2.44, 2]]),
 ];
 

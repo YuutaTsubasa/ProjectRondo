@@ -1,6 +1,7 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -38,11 +39,13 @@ export async function createStageHosts(scene: Scene): Promise<{ meshes: Abstract
     for (const material of container.materials) if (material instanceof PBRMaterial) warmUp(material);
     return container;
   };
-  const [blueHost, tealHost] = await Promise.all([load('blue'), load('teal')]), containers = { blue: blueHost, teal: tealHost };
+  // Only the uniforms some host wears are loaded.
+  const uniforms = [...new Set(ACTIVITY_HOSTS.map(host => host.uniform))];
+  const containers = Object.fromEntries(await Promise.all(uniforms.map(async uniform => [uniform, await load(uniform)] as const))) as Partial<Record<ActivityHost['uniform'], AssetContainer>>;
   const meshes: AbstractMesh[] = [];
   const hosts = ACTIVITY_HOSTS.map(({ stageId, uniform }, i) => {
     const place = REGION_INTERACTION_PLACES.find(p => p.id === stageId);
-    const { rootNodes, animationGroups: [idle] } = containers[uniform].instantiateModelsToScene(name => `${name}-${stageId}`);
+    const { rootNodes, animationGroups: [idle] } = containers[uniform]!.instantiateModelsToScene(name => `${name}-${stageId}`);
     if (!place || !idle) throw new Error(`No place or idle for stage host ${stageId}`);
     const root = new TransformNode('region-stage-host-' + stageId, scene);
     for (const node of rootNodes) node.parent = root;

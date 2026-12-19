@@ -5,7 +5,7 @@ export type GameAction='jump'|'attack';
 export type HeldAction=GameAction|'slide'|'boost';
 export type UiAction='confirm'|'back'|'up'|'down'|'left'|'right'|'next'|'previous'|'pause'|'interact'|'map'|'zoomIn'|'zoomOut'|'center'|'markers'|'panUp'|'panDown'|'panLeft'|'panRight';
 export interface PadSample {id:string;index:number;mapping:string;buttons:readonly {pressed:boolean;value:number}[];axes:readonly number[];}
-export interface DeviceStatus {device:Device;family:'xbox'|'playstation';playing:boolean;camera:boolean;interact:boolean;speed:boolean;/** Only the camera moves: the player looks through something. */view:boolean;/** A beach volleyball match: jump and hit, nothing else. */volley:boolean;/** Fishing: one button, pressed and held. */fish:boolean;/** The overworld: a held dash (F or L, pad B or RB, the touch 衝刺 button). */dash:boolean;connected:boolean;}
+export interface DeviceStatus {device:Device;family:'xbox'|'playstation';playing:boolean;camera:boolean;interact:boolean;speed:boolean;/** Only the camera moves: the player looks through something. */view:boolean;/** A beach volleyball match: jump and hit, nothing else. */volley:boolean;/** Fishing: one button, pressed and held. */fish:boolean;/** The overworld: a held dash (F or L, pad RT or RB, the touch 衝刺 button), as the boost in a stage. */dash:boolean;connected:boolean;}
 const zero=()=>({x:0,y:0});
 const TRIGGER_DEADZONE=.12;
 export function deadzone(x:number,y:number,threshold=.2){
@@ -43,7 +43,9 @@ export function createDeviceHub(){
   move=state.playing?{x:left.x,y:-left.y}:zero();lookAxis=state.playing&&state.camera?right:zero();walk=state.playing&&!!held[4];
   // Triggers can rest slightly above zero (worn pads, Android's remapped trigger axes): ignore that drift.
   const trigger=(i:number)=>{const b=pad.buttons[i];const v=b?.pressed?1:Math.max(0,Math.min(1,Number.isFinite(b?.value)?b.value:0));return v<=TRIGGER_DEADZONE?0:(v-TRIGGER_DEADZONE)/(1-TRIGGER_DEADZONE);};
-  zoomAxis=state.playing&&state.camera?trigger(6)-trigger(7):0;
+  // In the overworld the right trigger dashes, as it boosts in a stage, so the d-pad zooms there instead.
+  const dashing=state.dash&&!state.view&&!state.speed;
+  zoomAxis=state.playing&&state.camera?(dashing?Number(!!held[13])-Number(!!held[12]):trigger(6)-trigger(7)):0;
   // The d-pad steers too at speed, and the right trigger, not the camera, gets the boost.
   if(state.playing&&state.speed){
    move={x:Math.max(-1,Math.min(1,move.x+Number(!!held[15])-Number(!!held[14]))),y:Math.max(-1,Math.min(1,move.y+Number(!!held[12])-Number(!!held[13])))};
@@ -58,8 +60,8 @@ export function createDeviceHub(){
    return;
   }
   if(state.playing){
-   // The overworld dash is held: B or RB on the pad. B leaves a telescope view instead, below.
-   if(!state.speed)padHeld=new Set(state.dash&&!state.view&&(held[1]||held[5])?['boost'] as const:[]);
+   // The overworld dash is held: RT, as the boost in a stage, or RB.
+   if(!state.speed)padHeld=new Set(dashing&&(trigger(7)>.25||held[5])?['boost'] as const:[]);
    // With nobody to steer, the back button leaves the view as Escape does.
    if(edges[9]||state.view&&edges[1]){emitUi('pause');return;}
    if(edges[3]||edges[8]){emitUi('map');return;}

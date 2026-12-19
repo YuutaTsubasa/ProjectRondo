@@ -1,6 +1,7 @@
 <script lang="ts">
  import {getActivityHost} from '../content/activityHosts';
- import {isStageId,stageKind,type StageId} from '../domain/stage/stageIds';
+ import {isDreamStage,isStageId,stageKind,type StageId} from '../domain/stage/stageIds';
+ import DreamVeil from '../presentation/speed/DreamVeil.svelte';
  import {getStageInfo} from '../content/stageCatalog';
  import {readStageBest} from './stageRecords';
  import UiViewport from '../presentation/layout/UiViewport.svelte';
@@ -42,8 +43,8 @@
  import MahjongTable from '../presentation/parlor/MahjongTable.svelte';
  import DialogueOverlay from '../presentation/dialogue/DialogueOverlay.svelte';
  import {createDialogueSession,type DialogueSession} from '../presentation/dialogue/dialogueSession.svelte';
- import {REGION_VISTAS,completeRegionExpedition,discoverRegionSite} from '../domain/region/regionProgress';
- import {REGION_MAP_PLACES,REGION_INTERACTION_PLACES,REGION_SPAWN,COURSE_RETURN,regionHeight,type RegionPlaceId} from '../domain/region/regionLayout';
+ import {REGION_VISTAS,completeRegionExpedition,discoverRegionSite,isRegionExpedition,regionExpeditionDone} from '../domain/region/regionProgress';
+ import {REGION_MAP_PLACES,REGION_INTERACTION_PLACES,REGION_SPAWN,regionHeight,isOverworldStage,type OverworldStageId,type RegionPlaceId} from '../domain/region/regionLayout';
  import {explorationObjective,nearbyRegionPlace,type RegionPoint} from '../domain/region/regionObjectives';
  import {nearbyTelescope} from '../domain/city/telescopes';
  import {readRegionSave,writeRegionSave,regionStorage} from './regionSave';
@@ -67,9 +68,9 @@
  let voyageSeconds=$state(0),lessons=$state.raw(startLessons()),openingLine=$state<OpeningTalkId|null>(null);
  let progress=$state(saved.progress),position=$state<RegionPoint>(saved.position),spawn=$state<RegionPoint>(saved.position);
  let safePosition:RegionPoint={...saved.position};
- let mode=$state<'world'|StageId>('world'),loading=$state(true),epoch=$state(0),readySent=$state(false);
+ let mode=$state<'world'|StageId>('world'),loading=$state(true),waking=$state(false),wakeTimer:ReturnType<typeof setTimeout>|undefined,epoch=$state(0),readySent=$state(false);
  let mapFromIntroduction=$state(false);
- let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|'post'|'post-plan'|'post-result'|'parcel-result'|null>(null),pendingExpedition=$state<StageId>('course');
+ let modal=$state<'map'|'paused'|'expedition'|'parlor'|'mahjong'|'post'|'post-plan'|'post-result'|'parcel-result'|null>(null),pendingExpedition=$state<OverworldStageId>('town-1');
  /** The telescope being looked through. Not a modal: the world it shows goes on. */
  let telescope=$state<number|null>(null);
  /** A beach volleyball match in progress, and its score. Like the telescope, not a modal. */
@@ -131,7 +132,7 @@
   void tick().then(()=>{if(!cancelled)document.querySelector<HTMLButtonElement>('button[aria-label="advance dialogue"]')?.focus();});
   return()=>{cancelled=true;};
  });
- function worldReady(){if(!live)return;loading=false;if(document.hidden&&!dialogue)modal='paused';if(!readySent){readySent=true;onReady();}}
+ function worldReady(){if(!live)return;loading=false;if(waking){clearTimeout(wakeTimer);wakeTimer=setTimeout(()=>waking=false,1600);}if(document.hidden&&!dialogue)modal='paused';if(!readySent){readySent=true;onReady();}}
  function stageReady(){if(live)loading=false;}
  function fail(cause:unknown){if(!live)return;stopClock();round=null;stopParcelClock();parcel=null;telescope=null;volleyball=false;volleyState=null;fishing=false;fishView=null;closeTownGame();console.error('First region loading failed:',cause);loading=false;error='地圖、角色或音樂未能載入。你的進度已保留，可以重試或返回王城。';if(!readySent){readySent=true;onReady();}}
  function updatePosition(next:RegionPoint,label:string){
@@ -181,7 +182,7 @@
   if(nearDoor){enterParlor();return;}
   if(nearTelescope!==undefined){telescope=nearTelescope;return;}
   if(mode!=='world'||!nearby)return;
-  if(isStageId(nearby.id)){pendingExpedition=nearby.id;modal='expedition';return;}
+  if(isOverworldStage(nearby.id)){pendingExpedition=nearby.id;modal='expedition';return;}
   inform(nearby.description);
  }
  /** Each landed fish goes in the log the moment it is shown. */
@@ -269,9 +270,9 @@
  }
  function enterParlor(){safePosition={...PARLOR_RETURN};persist();passDoor(PARLOR_ARRIVAL,PARLOR_ARRIVAL_FACING);}
  function leaveParlor(){safePosition={...PARLOR_RETURN};persist();passDoor(PARLOR_RETURN,PARLOR_RETURN_FACING);}
- function startExpedition(){returnParcel();if(pendingExpedition==='course')safePosition={...COURSE_RETURN};persist();spawn={...safePosition};modal=null;loading=true;epoch++;mode=pendingExpedition;}
- function stageComplete(id:StageId){if(mode!==id)return;if(id==='course'||id==='palace')progress=completeRegionExpedition(progress,id);persist();}
- function returnToWorld(){if(mode==='course'){position={...COURSE_RETURN};safePosition={...COURSE_RETURN};spawn={...COURSE_RETURN};persist();}loading=true;error='';modal=null;epoch++;mode='world';}
+ function startExpedition(){returnParcel();persist();spawn={...safePosition};modal=null;loading=true;epoch++;mode=pendingExpedition;}
+ function stageComplete(id:StageId){if(mode!==id)return;if(isRegionExpedition(id))progress=completeRegionExpedition(progress,id);persist();}
+ function returnToWorld(){waking=isDreamStage(mode);loading=true;error='';modal=null;epoch++;mode='world';}
  function retry(){error='';loading=true;epoch++;}
  function resume(){if(!document.hidden){modal=null;}}
  // A round survives a pause (the tab hidden, say): its clock reads play time, which stops with the world.
@@ -298,13 +299,13 @@
   else if(event.key.toLowerCase()==='e'&&!modal&&prompt){event.preventDefault();interact();}
  }
  onMount(()=>{const save=()=>persist();window.addEventListener('pagehide',save);return()=>window.removeEventListener('pagehide',save);});
- onDestroy(()=>{live=false;stopClock();stopParcelClock();if(noticeTimer)clearTimeout(noticeTimer);if(fadeTimer)clearTimeout(fadeTimer);});
+ onDestroy(()=>{live=false;stopClock();stopParcelClock();if(noticeTimer)clearTimeout(noticeTimer);if(fadeTimer)clearTimeout(fadeTimer);clearTimeout(wakeTimer);});
 </script>
 <svelte:window onkeydown={keydown}/>
 {#if !error}
  {#key epoch}
   {#if mode==='world'}<RegionWorld bind:this={world} {paused} {opening} onVoyage={underWay} onKnight={practise} dash={!round&&!townGame} townGame={townGame?.id??null} onTownHud={hud=>townHud=hud} onTownResult={finishTownGame} {telescope} {volleyball} onVolley={state=>volleyState=state} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
-  {:else if stageKind(mode)==='course'}<CourseSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel={mode==='course'?'返回白塔廣場':'返回白色王城'}/>
+  {:else if stageKind(mode)==='course'}<CourseSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>
   {:else}<PalaceSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>{/if}
  {/key}
 {/if}
@@ -325,14 +326,19 @@
 {#if dialogue&&dialogueId}
  {#key dialogueId}<DialogueOverlay chapter={parlorStoryChapter(dialogueId)} session={dialogue} showPortrait={dialogue.speaker==='悠太翼'} playCue={cue=>world?.playCue(cue)} onFinished={finishTalk}/>{/key}
 {/if}
-{#if loading&&readySent}<LoadingPage message={mode==='world'?'正在返回白色王城…':'正在前往'+getStageInfo(mode).title+'…'}/>{/if}
+{#if loading&&readySent}
+ <!-- A dream is entered and left through its veil rather than the loading page. -->
+ {#if isDreamStage(mode)}<DreamVeil message="望著海面，白城的幻影浮了上來…"/>
+ {:else if mode==='world'&&waking}<DreamVeil message="從幻境裡醒來…"/>
+ {:else}<LoadingPage message={mode==='world'?'正在返回白色王城…':'正在前往'+getStageInfo(mode).title+'…'}/>{/if}
+{:else if waking&&mode==='world'&&!error}<DreamVeil direction="out"/>{/if}
 {#if modal==='map'}<RegionMap {progress} position={mapPosition} initialPlace={mapFromIntroduction?pendingExpedition:null} onClose={closeMap} onTrack={track}/>{/if}
 {#if modal==='paused'&&!error}
  <PauseScreen onResume={resume} resumeLabel="繼續旅途" chapterTitle="白色王城" subtitle={objective.title} location={locationLabel} objective={objective.title} detail={objective.detail} tip="按 M 開啟地圖，選取地點後可追蹤目的地。旅途進度會自動記錄。"
   actions={[...(opening?[{label:'略過開場教學',english:'SKIP OPENING',run:()=>{resume();if(opening==='voyage')passDoor(LANDING,LANDING_FACING,endOpening);else endOpening();}}]:[]),{label:'地圖與旅途紀錄',english:'WORLD MAP',run:openMap},{label:'返回王城南門',english:'RETURN TO GATE',run:reset},{label:'返回主選單',english:'MAIN MENU',run:leave}]}/>
 {/if}
 {#if modal==='expedition'&&!error}
- <ExpeditionIntro host={getActivityHost(pendingExpedition)} expedition={pendingExpedition} completed={readStageBest(pendingExpedition)!==null||((pendingExpedition==='course'||pendingExpedition==='palace')&&progress.completedExpeditions.includes(pendingExpedition))} onStart={startExpedition} onClose={resume} onMap={()=>{tracked=pendingExpedition;mapFromIntroduction=true;modal='map';}}/>
+ <ExpeditionIntro host={getActivityHost(pendingExpedition)} expedition={pendingExpedition} completed={readStageBest(pendingExpedition)!==null||regionExpeditionDone(progress,pendingExpedition)} onStart={startExpedition} onClose={resume} onMap={()=>{tracked=pendingExpedition;mapFromIntroduction=true;modal='map';}}/>
 {/if}
 {#if modal==='parlor'&&!error}
  <InformationDialog title="一目元" ariaLabel="白石台麻館" body="要坐下來打一圈，還是聊聊天？" onClose={resume} actions={[

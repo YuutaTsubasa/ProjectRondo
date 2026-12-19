@@ -3,6 +3,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -24,21 +25,31 @@ import { createHubAudio } from '../audio/hubAudio';
 import { waitForAudioReadiness } from '../audio/audioReadiness';
 import { pilot } from '../../domain/speed/speedPilot';
 import type { SpeedStage } from '../../domain/speed/speedStage';
-import { SPEED, charging, createSpeedRun, homingTarget, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../domain/speed/speedRun';
+import { SPEED, charging, createSpeedRun, homingPoint, homingTarget, skipRoom, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../domain/speed/speedRun';
 import { createSpeedAudio } from './speedAudio';
 import { createSpeedEffects } from './speedEffects';
 import { loadSpeedGuards } from './speedGuards';
 import { createSpeedInput } from './speedInput';
 import { createSpeedStance } from './speedStance';
 import { SPEED_SEA_Y, createSpeedWorld } from './speedWorld';
+import { dressDreamDay } from './dreamSky';
+import { ROOM_CELL } from '../../domain/puzzle/roomWalk';
 
 /** Metres behind and above the feet. The height clears the top of a high beam, which the camera passes straight over. */
-const CAMERA = { distance: 3.8, height: 3.2, lookAhead: 8, lookHeight: .7 } as const;
+const CAMERA = { distance: 6, height: 3.4, lookAhead: 10, lookHeight: .8 } as const;
 /** An ordinary jump lifts the camera half as far, which keeps the landing spot in view; a spring takes it along. */
 const rise = (height: number) => height < 3 ? height * .5 : height - 1.5;
 /** Only what stands near the knight casts: casters all along the route would stretch the shadow map until nothing shows. */
 const CAST = { behind: 60, ahead: 130, every: 20 } as const;
 const LEAN = { slide: 1, boost: -.32, run: -.12 } as const;
+/** Side-on: how far to the right of the route the camera stands, how much higher, and how far ahead it looks. */
+const SIDE = { distance: 16, height: 3, lead: 5 } as const;
+/** In a push-block room: further back and high over the walls, looking down at the knight the way it came in. */
+const ROOM = { distance: 9, height: 8.5, lookAhead: 2, lookHeight: 0 } as const;
+/** How fast the knight turns to face its way, and the camera swings round behind it. */
+const TURN = { knight: 14, camera: 4.5 } as const;
+/** The shorter way round from one angle to another. */
+const turnToward = (from: number, to: number, by: number) => { const d = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return from + d * by; };
 
 /**
  * Out of the city the air is clearer, to see the hills or the sea a long way off, and shade takes the colour
@@ -85,7 +96,9 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     const camera = new TargetCamera('speed-camera', Vector3.Zero(), scene);
     camera.minZ = .1; camera.maxZ = 1600;
     const [tower, townhouse, villa, wing] = await Promise.all((['tower', 'townhouse', 'villa', 'palace-wing'] as const).map(kind => loadTownModel(scene, kind)));
-    const shadows = createShadows(sun, camera, { maxZ: 90, cascades: 2 }), world = createSpeedWorld(scene, stage, { tower, townhouse, villa, wing });
+    // A dream lines its streets and harbour with the rest of the city's houses.
+    const street = stage.theme === 'dream' ? await Promise.all((['house', 'shop', 'harbour-house'] as const).map(kind => loadTownModel(scene, kind))) : [];
+    const shadows = createShadows(sun, camera, { maxZ: 90, cascades: 2 }), world = createSpeedWorld(scene, stage, { tower, townhouse, villa, wing, street });
     const sound = createSpeedAudio(), music = sound.prepare();
     // A failed download is reported at the readiness wait below.
     owned.push(sound); music.catch(() => {});
@@ -95,7 +108,8 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     const middle = stage.at(stage.length / 2), sea = createTownSea(scene, world.footings.length ? createFootingMap(world.footings) : undefined);
     sea.position.set(middle.x, SPEED_SEA_Y, middle.z); sea.scaling.set(3, 1, 3);
     createClouds(scene); createAtmosphere(scene, camera); applyClearDay(scene, sun); scene.fogDensity = .0014;
-    if (stage.theme !== 'city') dressOutdoorDay(scene, camera, stage.theme);
+    if (stage.theme === 'meadow' || stage.theme === 'coast') dressOutdoorDay(scene, camera, stage.theme);
+    if (stage.theme === 'dream') dressDreamDay(scene);
 
     let run = createSpeedRun(stage);
     const root = new TransformNode('player', scene), aim = createAim(scene);
@@ -104,10 +118,10 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     const knight = await loadKnight(scene, root, shadows, () => root.position.y - CAPSULE_HALF);
     owned.push({ dispose: () => knight.release() });
     const motion = () => ({
-      planarSpeed: run.mode === 'rail' || run.sliding ? 0 : Math.abs(run.v), verticalSpeed: run.up,
+      planarSpeed: run.walker ? run.walker.speed * ROOM_CELL : run.mode === 'rail' || run.sliding ? 0 : Math.abs(run.v), verticalSpeed: run.up,
       airborne: run.mode === 'air' || run.mode === 'homing', homing: run.mode === 'homing', homingEntrySeconds: .2, bounced: false,
     });
-    const stopAnimation = driveKnightAnimation(scene, knight, motion, () => ({ walk: 3, run: Math.max(8, Math.min(20, Math.abs(run.v) * .45)), airtime: 2 * SPEED.jump / SPEED.gravity }));
+    const stopAnimation = driveKnightAnimation(scene, knight, motion, () => ({ walk: 3, run: run.walker ? 9 : Math.max(8, Math.min(20, Math.abs(run.v) * .45)), airtime: 2 * SPEED.jump / SPEED.gravity }));
     owned.push({ dispose: stopAnimation }, createHubAudio(scene, motion, knight, { music: false }));
     const stance = createSpeedStance(scene, root, () => run.mode === 'rail' ? 'rail' : run.sliding ? 'slide' : null), effects = createSpeedEffects(scene, camera);
     owned.push(stance);
@@ -124,13 +138,16 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       cast = near;
     };
 
-    let lean = 0, roll = 0, cameraD = 0, cameraHeight = 0, cameraBack = 0, fov = 1, trail = false;
+    let side = 0, lean = 0, roll = 0, cameraD = 0, cameraHeight = 0, cameraBack = 0, fov = 1, trail = false, face = 0, look = 0, inRoom = 0;
     const pose = (dt: number) => {
       const ease = (rate: number) => 1 - Math.exp(-rate * dt), at = stage.at(run.s), feet = stage.position(run.s, run.d, run.y), afoot = run.mode === 'ground' || run.mode === 'rail';
-      lean += ((run.sliding ? LEAN.slide : charging(run) ? LEAN.boost : Math.abs(run.v) > 20 ? LEAN.run : 0) + (afoot ? Math.atan(at.slope) : 0) - lean) * ease(16);
+      lean += ((run.sliding ? LEAN.slide : charging(run) ? LEAN.boost : Math.abs(run.v) > 20 ? LEAN.run : 0) + (afoot ? Math.atan(at.slope) * run.dir : 0) - lean) * ease(16);
       roll += (run.side * .025 - roll) * ease(12);
+      // Which way the knight faces, from along the route toward its right: back along it, or in a room wherever it walks.
+      const walker = run.walker, faceTo = walker ? walker.face : run.dir < 0 ? Math.PI : 0;
+      face = dt >= 1 ? faceTo : turnToward(face, faceTo, ease(TURN.knight));
       // The knight faces -Z in its own frame, like every level's player root.
-      root.rotation.set(lean, at.heading + Math.PI + (run.v < -1 ? Math.PI : 0) - run.side * .02, roll);
+      root.rotation.set(walker ? 0 : lean, at.heading - face + Math.PI - run.side * .02 * run.dir, walker ? 0 : roll);
       const up = Vector3.TransformNormal(Vector3.Up(), root.computeWorldMatrix(true));
       root.position.set(feet.x, feet.y, feet.z).addInPlace(up.scaleInPlace(CAPSULE_HALF - stance.drop()));
       const flicker = run.invulnerable > 0 && Math.floor(run.invulnerable * 14) % 2 === 0 ? .4 : 1;
@@ -141,18 +158,30 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       cameraD += (run.d * .85 - cameraD) * ease(9); cameraHeight += (rise(Math.max(-6, run.y - at.y)) - cameraHeight) * ease(10);
       // A knight lying in a slide would drop out of the bottom of the picture.
       cameraBack += ((run.sliding ? 1.5 : 0) - cameraBack) * ease(8);
-      const speed = Math.abs(run.v), back = CAMERA.distance + cameraBack + Math.min(speed, 70) * .006, behind = stage.at(run.s - back);
-      const eye = stage.position(run.s - back, cameraD, Math.max(behind.y, at.y - back * .5) + cameraHeight + CAMERA.height), ahead = stage.at(run.s + CAMERA.lookAhead);
-      const look = stage.position(run.s + CAMERA.lookAhead, cameraD, (ahead.y + at.y) / 2 + cameraHeight + CAMERA.lookHeight);
+      // Behind the knight the way it faces, swinging round when it turns; in a room, high over it the way it came in.
+      const lookTo = walker ? (walker.view < 0 ? Math.PI : 0) : run.dir < 0 ? Math.PI : 0;
+      look = dt >= 1 ? lookTo : turnToward(look, lookTo, ease(TURN.camera));
+      inRoom += ((walker ? 1 : 0) - inRoom) * (dt >= 1 ? 1 : ease(3));
+      const mix = (road: number, room: number) => road + (room - road) * inRoom, along = Math.cos(look), across = Math.sin(look);
+      const speed = Math.abs(run.v), back = mix(CAMERA.distance + cameraBack + Math.min(speed, 70) * .006, ROOM.distance), behind = stage.at(run.s - back * along);
+      const lead = mix(CAMERA.lookAhead, ROOM.lookAhead), ahead = stage.at(run.s + lead * along);
+      const eye = stage.position(run.s - back * along, cameraD - back * across, Math.max(behind.y, at.y - back * .5) + cameraHeight + mix(CAMERA.height, ROOM.height));
+      const look3 = stage.position(run.s + lead * along, cameraD + lead * across, (ahead.y + at.y) / 2 + cameraHeight + mix(CAMERA.lookHeight, ROOM.lookHeight));
       fov += ((52 + Math.min(speed, 72) * .14 + (charging(run) ? 4 : 0)) * Math.PI / 180 - fov) * ease(5);
-      camera.fov = fov; camera.position.set(eye.x, eye.y, eye.z); camera.setTarget(new Vector3(look.x, look.y, look.z));
+      // Side-on, the camera stands off to the right of the route, level with the knight, and looks across at it.
+      side += ((stage.side(run.s) ? 1 : 0) - side) * ease(2.5);
+      if (side > .001) {
+        const beside = stage.position(run.s + SIDE.lead * along, SIDE.distance, at.y + cameraHeight + SIDE.height), onto = stage.position(run.s + SIDE.lead * along, 0, at.y + cameraHeight + 1);
+        for (const axis of ['x', 'y', 'z'] as const) { eye[axis] += (beside[axis] - eye[axis]) * side; look3[axis] += (onto[axis] - look3[axis]) * side; }
+      }
+      camera.fov = fov; camera.position.set(eye.x, eye.y, eye.z); camera.setTarget(new Vector3(look3.x, look3.y, look3.z));
 
       effects.update(run, dt);
 
       const target = homingTarget(run);
       aim.setEnabled(target !== null);
       if (target !== null) {
-        const t = stage.targets[target], p = stage.position(t.s, t.d, stage.at(t.s).y + t.y);
+        const t = homingPoint(run, target), p = stage.position(t.s, t.d, t.launcher ? t.y - .5 : t.y);
         aim.position.set(p.x, p.y, p.z); aim.lookAt(camera.position, 0, Math.PI / 2); aim.scaling.setAll(Vector3.Distance(aim.position, camera.position) * .1);
       }
       world.update(run); guards.update(run, dt); castNear(run.s);
@@ -164,6 +193,8 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
       get run() { return run; },
       restart() { run = createSpeedRun(stage); sound.reset(); effects.clear(); pose(1); },
       step(dt) {
+        // The preview's autopilot does not walk rooms: it is put out past them.
+        if (import.meta.env.DEV && auto && run.room !== null) skipRoom(run, 15);
         const down = new Set(run.downTargets), controls: SpeedInput = import.meta.env.DEV && auto ? pilot(run) : input.read(), events = stepSpeedRun(run, controls, effects.pace(dt));
         for (const i of run.downTargets) if (!down.has(i) && stage.targets[i].kind === 'crystal') world.strike(i);
         sound.hear(events); effects.hear(run, events);

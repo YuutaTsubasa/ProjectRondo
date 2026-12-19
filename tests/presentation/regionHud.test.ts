@@ -76,4 +76,4 @@ it.each([
  }finally{await unmount(app);document.body.innerHTML='';}
 });
 
-it('directs a tracked stage to its host',async()=>{const app=mount(RegionHud,{target:document.body,props:{position:{x:0,y:1.3,z:0},locationLabel:'白色王城',navigationId:'course',prompt:'交談 · 嵐恩 · 白宮天廊',notice:'',saveWarning:false,onMap:()=>{},onPause:()=>{},onInteract:()=>{}}});try{flushSync();expect(document.querySelector('[aria-label="目前任務"]')?.textContent).toContain('和接待員交談');}finally{await unmount(app);document.body.innerHTML='';}});
+it('directs a tracked stage to its host',async()=>{const app=mount(RegionHud,{target:document.body,props:{position:{x:0,y:1.3,z:0},locationLabel:'白色王城',navigationId:'town-1',prompt:'交談 · 港務官 · 白城縱走',notice:'',saveWarning:false,onMap:()=>{},onPause:()=>{},onInteract:()=>{}}});try{flushSync();expect(document.querySelector('[aria-label="目前任務"]')?.textContent).toContain('和接待員交談');}finally{await unmount(app);document.body.innerHTML='';}});
