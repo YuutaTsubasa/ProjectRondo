@@ -1,13 +1,11 @@
 import type { Scene } from '@babylonjs/core/scene';
 import { releaseVertexCaches } from '../babylon/vertexCaches';
-import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -17,8 +15,10 @@ import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugi
 import { CITY_BOUNDS, SEA_Y } from '../../domain/city/cityPlan';
 import { MEADOW_BOUNDS } from '../../domain/region/meadow';
 import { onDesertCourse } from '../../domain/minigames/desertBike';
+import { createGroundTile } from './groundMesh';
+import { coreDistance } from './groundPaint';
 import {
-  CONTINENT_BOUNDS, TOWNS, VOLCANO, continentHeight, landWeights, nearestRoad, type LandId,
+  CONTINENT_BOUNDS, TOWNS, VOLCANO, continentHeight, landWeights, nearestRoad,
 } from '../../domain/continent/continent';
 
 /** A piece of the continent's ground, built, drawn and made solid only near the player. */
@@ -55,58 +55,9 @@ export function continentChunks(): Chunk[] {
   return chunks.filter(c => !openSea(c));
 }
 
-const PALETTE: Record<LandId, { low: Color3; high: Color3 }> = {
-  forest: { low: new Color3(.2, .42, .22), high: new Color3(.34, .56, .26) },
-  desert: { low: new Color3(.9, .74, .5), high: new Color3(.98, .88, .64) },
-  volcano: { low: new Color3(.3, .26, .24), high: new Color3(.44, .38, .35) },
-  ice: { low: new Color3(.5, .6, .73), high: new Color3(.74, .8, .87) },
-};
-const ROCK = new Color3(.55, .54, .52), SNOW = new Color3(.96, .97, 1), ROAD = new Color3(.7, .58, .42), PAVING = new Color3(.8, .77, .7);
-const SAND = new Color3(.86, .8, .62), SHINGLE = new Color3(.74, .77, .8), MEADOW_GRASS = new Color3(.42, .69, .28), EMBER = new Color3(.62, .22, .12), ASH = new Color3(.24, .21, .2);
-const ramp = (value: number) => Math.max(0, Math.min(1, value));
-
-function groundColor(x: number, z: number, y: number): Color3 {
-  const weights = landWeights(x, z), stripe = .5 + (Math.sin(x * .031 + Math.sin(z * .019) * 1.7) + Math.sin(z * .027 - x * .013 + 1.3) * .8) / 3.6;
-  let color = new Color3(0, 0, 0);
-  for (const id of Object.keys(weights) as LandId[]) color = color.add(Color3.Lerp(PALETTE[id].low, PALETTE[id].high, stripe).scale(weights[id]));
-  // Bare rock high up, snow on the tops except the volcano's warm ash cone; the crater glows.
-  color = Color3.Lerp(color, ROCK, ramp((y - 45) / 30) * (1 - weights.ice * .7) * (1 - weights.volcano));
-  color = Color3.Lerp(color, ASH, ramp((y - 45) / 40) * weights.volcano);
-  color = Color3.Lerp(color, SNOW, ramp((y - 95) / 25) * (1 - weights.volcano));
-  const crater = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
-  color = Color3.Lerp(color, EMBER, ramp((VOLCANO.crater * 1.3 - crater) / 12));
-  // Grass where the land meets the meadow and the city's hills.
-  const core = Math.hypot(x - Math.min(x, CITY_BOUNDS.maxX), z - Math.max(MEADOW_BOUNDS.minZ, Math.min(CITY_BOUNDS.maxZ, z)));
-  color = Color3.Lerp(color, MEADOW_GRASS, 1 - ramp(core / 90));
-  // A beach wherever the land runs down to the sea, as on the meadow's: black sand under the volcano, pale
-  // shingle in the ice.
-  const beach = Color3.Lerp(Color3.Lerp(SAND, ASH, weights.volcano), SHINGLE, weights.ice);
-  color = Color3.Lerp(color, beach, ramp((2.5 - y) / 2));
-  const road = nearestRoad(x, z).distance;
-  color = Color3.Lerp(color, ROAD, ramp((3.6 - road) / .8));
-  for (const t of TOWNS) color = Color3.Lerp(color, PAVING, ramp((t.radius * .92 - Math.hypot(x - t.x, z - t.z)) / 4));
-  return color;
-}
-
 function buildGround(scene: Scene, chunk: Chunk, material: StandardMaterial): Mesh {
-  const width = chunk.maxX - chunk.minX, depth = chunk.maxZ - chunk.minZ;
-  const ground = CreateGround(`continent-ground-${chunk.minX.toFixed(0)}-${chunk.minZ.toFixed(0)}`, {
-    width, height: depth, subdivisionsX: Math.ceil(width / SPACING), subdivisionsY: Math.ceil(depth / SPACING), updatable: false,
-  }, scene);
-  const positions = ground.getVerticesData(VertexBuffer.PositionKind)!, colors: number[] = [];
-  const cx = (chunk.minX + chunk.maxX) / 2, cz = (chunk.minZ + chunk.maxZ) / 2;
-  for (let i = 0; i < positions.length; i += 3) {
-    const x = positions[i] += cx, z = positions[i + 2] += cz, y = positions[i + 1] = continentHeight(x, z);
-    const color = groundColor(x, z, y); colors.push(color.r, color.g, color.b, 1);
-  }
-  ground.setVerticesData(VertexBuffer.PositionKind, positions, false);
-  const normals: number[] = [];
-  VertexData.ComputeNormals(positions, ground.getIndices()!, normals);
-  if (normals.filter((_, i) => i % 3 === 1).reduce((sum, n) => sum + n, 0) < 0) for (let i = 0; i < normals.length; i++) normals[i] *= -1;
-  ground.setVerticesData(VertexBuffer.NormalKind, normals, false);
-  ground.setVerticesData(VertexBuffer.ColorKind, colors, false);
-  ground.useVertexColors = true; ground.material = material; ground.isPickable = false;
-  ground.refreshBoundingInfo(); ground.freezeWorldMatrix();
+  const ground = createGroundTile(scene, `continent-ground-${chunk.minX.toFixed(0)}-${chunk.minZ.toFixed(0)}`, chunk, SPACING, material);
+  ground.freezeWorldMatrix();
   return ground;
 }
 
@@ -117,15 +68,31 @@ function createProps(scene: Scene) {
     m.diffuseColor = c; m.ambientColor = c; m.specularColor = Color3.Black(); m.emissiveColor = c.scale(glow); return m;
   };
   const shape = (name: string, parts: Mesh[]) => { const mesh = Mesh.MergeMeshes(parts, true, true, undefined, false, true)!; mesh.name = `continent-${name}`; mesh.isVisible = false; mesh.isPickable = false; return mesh; };
-  const pine = () => {
-    const trunk = CreateCylinder('t', { height: 3, diameterTop: .35, diameterBottom: .5, tessellation: 6 }, scene); trunk.position.y = 1.5; trunk.material = paint('bark', '#6b4a2f');
-    const crown = CreateCylinder('c', { height: 7, diameterTop: 0, diameterBottom: 4.2, tessellation: 7 }, scene); crown.position.y = 6; crown.material = paint('needles', '#2e6a35');
-    return shape('pine', [trunk, crown]);
+  // Trees carry their own colours, dark below and sunlit above, so a whole forest is one material.
+  const leafy = new StandardMaterial('continent-trees', scene); leafy.specularColor = Color3.Black(); leafy.ambientColor = Color3.White(); leafy.emissiveColor.setAll(.1);
+  const shade = (mesh: Mesh, from: string, to: string, low: number, high: number) => {
+    const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, a = Color3.FromHexString(from), b = Color3.FromHexString(to), colors: number[] = [];
+    for (let i = 0; i < positions.length; i += 3) { const c = Color3.Lerp(a, b, Math.max(0, Math.min(1, (positions[i + 1] - low) / (high - low)))); colors.push(c.r, c.g, c.b, 1); }
+    mesh.setVerticesData(VertexBuffer.ColorKind, colors); mesh.material = leafy; return mesh;
   };
+  const trunk = (height: number, top: number, bottom: number) => {
+    const mesh = CreateCylinder('t', { height, diameterTop: top, diameterBottom: bottom, tessellation: 6 }, scene); mesh.position.y = height / 2;
+    return shade(mesh, '#5a3f2a', '#8a6644', -height / 2, height / 2);
+  };
+  const tree = (name: string, parts: Mesh[]) => { const mesh = shape(name, parts); mesh.useVertexColors = true; return mesh; };
+  const pine = () => tree('pine', [trunk(3, .35, .5), ...[[2.1, 4.4, 3.4], [4.1, 3.4, 3.1], [5.9, 2.3, 3.1]].map(([y, wide, high]) => {
+    const skirt = CreateCylinder('c', { height: high, diameterTop: 0, diameterBottom: wide, tessellation: 8 }, scene); skirt.position.y = y + high / 2; skirt.rotation.y = y;
+    return shade(skirt, '#1f5230', '#4f8f45', -high / 2, high / 2);
+  })]);
   const broadleaf = () => {
-    const trunk = CreateCylinder('t', { height: 3.4, diameterTop: .4, diameterBottom: .6, tessellation: 6 }, scene); trunk.position.y = 1.7; trunk.material = paint('bark2', '#7a5634');
-    const crown = CreateSphere('c', { diameter: 5, segments: 5 }, scene); crown.position.y = 5; crown.scaling.y = .85; crown.material = paint('leaves', '#4f8f3a');
-    return shape('broadleaf', [trunk, crown]);
+    const crown = CreateSphere('c', { diameter: 5, segments: 5 }, scene), positions = crown.getVerticesData(VertexBuffer.PositionKind)!;
+    // Swells push the ball out into boughs, and its underside is flatter.
+    for (let i = 0; i < positions.length; i += 3) {
+      const [x, y, z] = [positions[i], positions[i + 1], positions[i + 2]], f = 1 + .13 * Math.sin(x * 1.7 + y * 1.1) + .12 * Math.sin(z * 1.9 - y * 1.4 + 1);
+      positions[i] = x * f; positions[i + 1] = y * f * (y < 0 ? .62 : .9); positions[i + 2] = z * f;
+    }
+    crown.setVerticesData(VertexBuffer.PositionKind, positions); crown.position.y = 4.9;
+    return tree('broadleaf', [trunk(3.4, .4, .6), shade(crown, '#2f6a30', '#86bd4c', -1.5, 2.4)]);
   };
   const cactus = () => {
     const stem = CreateCylinder('s', { height: 3.6, diameter: .7, tessellation: 7 }, scene); stem.position.y = 1.8;
@@ -161,6 +128,8 @@ function dress(chunk: Chunk, props: Props): Mesh[] {
     if (nearestRoad(x, z).distance < 6 || TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < t.radius + 6) || onDesertCourse(x, z, 1)) continue;
     const y = continentHeight(x, z), w = landWeights(x, z), roll = random(), size = .75 + random() * .6;
     if (y < 2.5) continue; // the sea and its sand
+    // By the meadow and the city the ground is still their grass: their trees, not the desert's or the ice's.
+    if (w.forest <= .55 && random() > coreDistance(x, z) / 120) { if (roll < .1) put(props.broadleaf, x, y, z, size); else if (roll < .12) put(props.stone, x, y, z, size); continue; }
     if (y > 75 && w.volcano < .5) { if (roll < .025) put(props.snowrock, x, y, z, size * 1.5); continue; }
     if (w.forest > .55) { if (roll < .7) put(roll < .3 ? props.pine : props.broadleaf, x, y, z, size); else if (roll < .73) put(props.stone, x, y, z, size); }
     else if (w.desert > .55) { if (roll < .025) put(props.cactus, x, y, z, size); else if (roll < .04) put(props.stone, x, y, z, size * 1.4); }
@@ -201,7 +170,7 @@ export function createContinentTerrain(scene: Scene, start: { x: number; z: numb
   const material = new StandardMaterial('continent-ground', scene);
   material.diffuseColor = new Color3(.7, .7, .7); material.ambientColor = material.diffuseColor; material.specularColor = Color3.Black();
   const detail = new Texture('/textures/meadow-detail.png', scene);
-  detail.gammaSpace = false; detail.uScale = 20; detail.vScale = 20;
+  detail.gammaSpace = false;
   material.detailMap.texture = detail; material.detailMap.isEnabled = true; material.detailMap.diffuseBlendLevel = 1.1; material.detailMap.bumpLevel = 0;
   const props = createProps(scene), chunks = continentChunks();
   createLakes(scene);

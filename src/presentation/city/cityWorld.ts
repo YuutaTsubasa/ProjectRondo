@@ -11,6 +11,7 @@ import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugi
 import { MASONRY_METRES, createMasonry } from '../babylon/masonry';
 import { buildCityBuildings, createFinish, linear, type CityFinish } from './cityBuildings';
 import { buildCliffs, noise } from './cityCliffs';
+import { cityGrass } from '../region/groundPaint';
 import { COLORS, PAVING, PIER, PLANKS, buildCityGeometry, shade, triangles, type Rgb, type Triangles } from './cityGeometry';
 
 function toMesh(scene: Scene, name: string, source: Triangles): Mesh {
@@ -93,7 +94,7 @@ function soften(scene: Scene, ground: Mesh, { positions, normals }: Triangles): 
   ground.setVerticesData('color', positions.flatMap((x, i) => {
     if (i % 3) return [];
     const y = positions[i + 1], z = positions[i + 2], sum = sums.get(key(i))!, steep = 1 - sum[1] / Math.hypot(...sum), patch = noise(x * .07, 0, z * .07) * .6 + noise(x * .23, 5, z * .23) * .4, away = Math.max(0, Math.min(1, (z + 60) / 20));
-    const grass = mix(COLORS.grass, [.44, .5, .27], (patch - .4) * 1.6 * away);
+    const grass = cityGrass(x, z, y);
     return [...mix(mix(grass, COLORS.steep, (steep - .2 + (patch - .5) * .16) * 7 * away), COLORS.sand, (-.3 - y) * 1.2), 1];
   }));
   ground.setVerticesData('uv', positions.flatMap((x, i) => i % 3 ? [] : [x / 8, positions[i + 2] / 8]));

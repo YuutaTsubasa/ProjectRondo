@@ -14,6 +14,7 @@ import { regionHeight } from '../../domain/region/regionLayout';
 import type { TownBounds } from '../town/townAssets';
 import { applyWind } from '../babylon/wind';
 import { rng } from '../../domain/math/rng';
+import { FIELD, FIELD_DEPTH, FIELD_WIDTH, plantTiles, thinning, type Sprout } from './fieldTiles';
 
 /** Whether a point is open meadow, `road` metres from any path. */
 export type Clear = (x: number, z: number, road?: number) => boolean;
@@ -135,21 +136,21 @@ export function createMeadowDressing(scene: Scene, clear: Clear, groves: readonl
   const flowerMaterial = flat(scene, 'meadow-flower', .16);
   flowerMaterial.backFaceCulling = false;
   applyWind(flowerMaterial, .5, .05);
-  const drifts: [number, number, number, number, number][][] = petals.map(() => []);
-  for (let i = 0; i < 60000; i++) {
-    const x = 118 - random() * 196, z = -66 - random() * 214;
+  const drifts: Sprout[][] = petals.map(() => []);
+  for (let i = 0; i < 112000; i++) {
+    const x = FIELD.maxX - random() * FIELD_WIDTH, z = FIELD.maxZ - random() * FIELD_DEPTH;
     const field = Math.sin(x * .07 + Math.sin(z * .05) * 1.7) * Math.cos(z * .06 + x * .02);
-    if (field < .3 || !clear(x, z, 2.6)) continue;
+    if (field < .3 || !clear(x, z, 2.6) || random() > thinning(x, z)) continue;
     const kind = Math.floor((Math.sin(x * .021 - z * .017) * .5 + .5) * 3.999 + (random() < .15 ? 1 : 0)) % 4;
-    drifts[kind].push([x, z, random() * Math.PI * 2, 1.5 + random() * .9, 0]);
+    drifts[kind].push({ x, z, yaw: random() * Math.PI * 2, scale: 1.5 + random() * .9 });
   }
   petals.forEach((petal, k) => {
     const mesh = flowerSprig(scene, petal, 300 + k); mesh.material = flowerMaterial; mesh.useVertexColors = true;
-    scatter(mesh, drifts[k]); out.receivers.push(mesh);
+    out.receivers.push(...plantTiles(scene, mesh, drifts[k], 170));
   });
 
   // Stones: a handful of outcrops, each one large stone and a few smaller ones of other shapes, half sunk.
-  const stoneMaterial = flat(scene, 'meadow-stone', 0);
+  const stoneMaterial = flat(scene, 'meadow-stone', .16);
   const shapes = [stone(scene, 11, .85), stone(scene, 23, 1), stone(scene, 37, .72), stone(scene, 51, 1.15), stone(scene, 64, .8)];
   const placed = shapes.map(() => [] as [number, number, number, number, number][]);
   const solid = (x: number, z: number, size: number, yaw: number, shape: number) => {
@@ -158,8 +159,8 @@ export function createMeadowDressing(scene: Scene, clear: Clear, groves: readonl
     placed[shape].push([x, z, yaw, size, .02]);
   };
   let outcrops = 0;
-  for (let attempt = 0; attempt < 400 && outcrops < 13; attempt++) {
-    const x = 114 - random() * 186, z = -78 - random() * 196;
+  for (let attempt = 0; attempt < 500 && outcrops < 19; attempt++) {
+    const x = 192 - random() * 264, z = -78 - random() * 204;
     if (!clear(x, z, 6)) continue;
     const big = 1.8 + random() * 1.6, first = Math.floor(random() * shapes.length);
     solid(x, z, big, random() * Math.PI * 2, first);
@@ -171,8 +172,8 @@ export function createMeadowDressing(scene: Scene, clear: Clear, groves: readonl
     outcrops++;
   }
   // Pebbles in the grass, too small to stop anyone.
-  for (let i = 0; i < 70; i++) {
-    const x = 116 - random() * 192, z = -70 - random() * 206;
+  for (let i = 0; i < 100; i++) {
+    const x = 194 - random() * 270, z = -70 - random() * 214;
     if (clear(x, z, 2.5)) placed[i % shapes.length].push([x, z, random() * Math.PI * 2, .25 + random() * .35, .15]);
   }
   shapes.forEach((mesh, k) => {
@@ -194,8 +195,8 @@ export function createMeadowDressing(scene: Scene, clear: Clear, groves: readonl
     const a = random() * Math.PI * 2, d = 7 + random() * 8, x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
     if (clear(x, z, 3)) bushes[k % 2].push([x, z, random() * Math.PI * 2, .8 + random() * .9, .1]);
   }
-  for (let i = 0; i < 60; i++) {
-    const x = 116 - random() * 192, z = -70 - random() * 206;
+  for (let i = 0; i < 110; i++) {
+    const x = 194 - random() * 270, z = -70 - random() * 214;
     if (clear(x, z, 3.2) && !clear(x, z, 6)) bushes[i % 2].push([x, z, random() * Math.PI * 2, .7 + random() * .6, .1]);
   }
   kinds.forEach((mesh, k) => { mesh.material = bushMaterial; mesh.useVertexColors = true; scatter(mesh, bushes[k]); out.casters.push(mesh); out.receivers.push(mesh); });
