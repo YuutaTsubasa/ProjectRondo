@@ -30,5 +30,5 @@ export const LESSON_COPY: Readonly<Record<LessonId, { readonly title: string; re
   jump: { title: '跳躍', key: 'SPACE', say: '跳兩下' },
   'air-jump': { title: '空中跳躍', key: 'SPACE', say: '跳起來，在空中再跳一次' },
   sword: { title: '揮劍', key: 'J', say: '揮兩下劍' },
-  dash: { title: '衝刺', key: 'RUN', say: '邊走邊按住，衝一段' },
+  dash: { title: '衝刺', key: 'BOOST', say: '邊走邊按住，衝一段' },
 };

@@ -81,7 +81,8 @@ export async function createHarbourArrival(scene: Scene, voyage: boolean, knight
       place(camera) {
         const i = Math.max(0, SHOTS.findLastIndex(shot => seconds >= shot.from)), shot = SHOTS[i], until = SHOTS[i + 1]?.from ?? VOYAGE_SECONDS;
         const t = Math.min(1, (seconds - shot.from) / (until - shot.from)), eye = shot.eye.map((v, k) => v + (shot.to[k] - v) * t) as unknown as Local;
-        camera.fov = shot.fov; camera.minZ = .3;
+        // The shots are framed for a wide screen; an upright one sees at least a square of each.
+        camera.fov = 2 * Math.atan(Math.tan(shot.fov / 2) * Math.max(1, 1 / scene.getEngine().getAspectRatio(camera))); camera.minZ = .3;
         camera.position.copyFrom(place(eye)); camera.setTarget(place(shot.at));
       },
     },

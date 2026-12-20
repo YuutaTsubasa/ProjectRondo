@@ -3,6 +3,7 @@ import { CITY_DECKS, SEA_Y, deckHeight, isLand } from '../../../src/domain/city/
 import { isRegionPositionSafe, regionHeight } from '../../../src/domain/region/regionLayout';
 import { GUIDE_SPOT, LANDING, LESSONS, VOYAGE_LINES_AT, VOYAGE_SECONDS, lessonsOver, nearGuide, startLessons, stepLessons, voyageAt, voyageLine, type LessonSample, type LessonState } from '../../../src/domain/story/opening';
 import { LESSON_COPY, VOYAGE_LINES, openingChapter, openingTalk } from '../../../src/content/openingStory';
+import { inputHint } from '../../../src/presentation/input/hints';
 import { cityObstacles } from '../../../src/presentation/city/cityDressing';
 
 const still: LessonSample = { planarSpeed: 0, verticalSpeed: 0, airborne: false, airJumped: false, swordSeconds: null, dashing: false };
@@ -60,6 +61,10 @@ describe('the lessons', () => {
     expect(run(s, up)).toBe(s);
   });
   it('has words for every lesson', () => { for (const { id } of LESSONS) expect(LESSON_COPY[id].say).not.toBe(''); });
+  it('names the button that really dashes on the overworld', () => {
+    const names = (device: 'keyboard' | 'gamepad' | 'touch', family: 'xbox' | 'playstation' = 'xbox') => inputHint(LESSON_COPY.dash.key, { device, family });
+    expect([names('keyboard'), names('gamepad'), names('gamepad', 'playstation'), names('touch')]).toEqual(['F', 'RT', 'R2', '衝刺']);
+  });
 });
 
 it.each(['greeting', 'farewell'] as const)('%s reads with either knight’s name', id => {

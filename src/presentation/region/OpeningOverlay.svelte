@@ -8,8 +8,6 @@
  let {phase,seconds,lessons,onSkip}:{phase:OpeningPhase;seconds:number;lessons:LessonState;onSkip:()=>void}=$props();
  const line=$derived(voyageLine(seconds));
  const lesson=$derived(phase==='lessons'&&!lessonsOver(lessons)?LESSONS[lessons.index]:null);
- // The overworld's dash has its own pad button, not the stages' boost.
- const keyName=(key:string)=>key==='RUN'?($inputStatus.device==='gamepad'?($inputStatus.family==='playstation'?'○':'B'):inputHint('BOOST',$inputStatus)):inputHint(key,$inputStatus);
  const look=$derived($inputStatus.device==='gamepad'?'右搖桿':$inputStatus.device==='touch'?'滑動畫面':'滑鼠');
  let skip=$state<HTMLButtonElement>();
  $effect(()=>{skip?.focus({preventScroll:true});});
@@ -19,7 +17,7 @@
   <span class="bar top" aria-hidden="true"></span><span class="bar" aria-hidden="true"></span>
   {#if line>=0}{#key line}<p class="line" aria-live="polite">{VOYAGE_LINES[line]}</p>{/key}{/if}
   <small class="draft">暫定文字</small>
-  <button bind:this={skip} class="skip gh-action" onclick={onSkip}><span>略過 {inputHint('Esc',$inputStatus)}</span></button>
+  <button bind:this={skip} class="skip gh-action" class:touch={$inputStatus.device==='touch'} onclick={onSkip}><span>略過{$inputStatus.device==='touch'?'':` ${inputHint('Esc',$inputStatus)}`}</span></button>
  </div>
 {:else}
  <div class="gh-root lesson-root">
@@ -27,7 +25,7 @@
    {#if lesson}
     {@const copy=LESSON_COPY[lesson.id]}
     <ol class="steps" aria-label={`第 ${lessons.index+1} 項，共 ${LESSONS.length} 項`}>{#each LESSONS as step,i (step.id)}<li class:done={i<lessons.index} class:now={i===lessons.index}></li>{/each}</ol>
-    <p><kbd>{keyName(copy.key)}</kbd><b>{copy.title}</b><span>{copy.say}</span></p>
+    <p><kbd>{inputHint(copy.key,$inputStatus)}</kbd><b>{copy.title}</b><span>{copy.say}</span></p>
     <div class="meter" aria-hidden="true"><i style:width={`${Math.min(1,lessons.done/lesson.goal)*100}%`}></i></div>
    {:else if phase==='report'}<p><b>做得好！</b><span>回去找{GUIDE_NAME}</span><kbd>{inputHint('E',$inputStatus)}</kbd><span>交談</span></p>
    {:else}<p><kbd>{inputHint('W A S D',$inputStatus)}</kbd><span>移動</span><kbd>{look}</kbd><span>轉視角</span></p><p><span>沿著棧橋走，找{GUIDE_NAME}</span><kbd>{inputHint('E',$inputStatus)}</kbd><span>交談</span></p>{/if}
@@ -37,11 +35,16 @@
 <style>
  .voyage{position:fixed;inset:0;color:white;font-family:var(--font-body)}
  .bar{position:absolute;left:0;right:0;bottom:0;height:11%;background:#071226}.bar.top{bottom:auto;top:0}
- .line{position:absolute;left:6%;right:6%;bottom:14%;margin:0;text-align:center;font-size:clamp(18px,2.2cqw,30px);letter-spacing:.14em;line-height:1.7;text-shadow:0 1px 3px #061630,0 0 16px #061630;animation:line-in 1.1s ease-out both}
- .draft{position:absolute;left:max(28px,3cqw);bottom:3.5%;font-size:12px;letter-spacing:.2em;color:#b9cbe6}
- .skip{position:absolute;right:max(28px,3cqw);bottom:2%;min-width:120px}
- .lesson-root{pointer-events:none}
- .lesson{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);transform-origin:center bottom;box-sizing:border-box;width:max-content;max-width:calc(92vw / var(--gh-scale,1));padding:14px 26px;display:grid;gap:8px;justify-items:center;font:500 16px var(--font-body)}
+ .line{position:absolute;left:6%;right:6%;bottom:14%;margin:0;text-align:center;font-size:max(30px,calc(14px / var(--ui-scale,1)));letter-spacing:.14em;line-height:1.7;text-shadow:0 1px 3px #061630,0 0 16px #061630;animation:line-in 1.1s ease-out both}
+ .draft{position:absolute;left:max(28px,3cqw);bottom:3.5%;font-size:max(12px,calc(9px / var(--ui-scale,1)));letter-spacing:.2em;color:#b9cbe6}
+ .skip{position:absolute;right:max(28px,3cqw);bottom:2%;min-width:120px;transform-origin:right bottom}
+ /* A finger needs about 44 real pixels, however small the canvas is drawn. */
+ .skip.touch{scale:max(1,calc(.9 / var(--ui-scale,1)))}
+ /* On a phone the canvas is drawn at a fifth to a third, so the panel grows to keep its words readable. */
+ .lesson-root{pointer-events:none;--gh-scale:max(1.4,calc(.8 / var(--ui-scale,1)))}
+ .lesson{position:absolute;left:50%;bottom:118px;translate:-50% 0;transform-origin:center bottom;box-sizing:border-box;width:max-content;max-width:calc(92cqw / var(--gh-scale,1));padding:14px 26px;display:grid;gap:8px;justify-items:center;font:500 16px var(--font-body)}
+ /* Held upright, the foot of the screen is all thumbs: the panel goes under the map instead. */
+ @container game-ui (max-aspect-ratio:1/1){.lesson{bottom:auto;top:calc(150px / var(--ui-scale,1));transform-origin:center top}}
  .lesson p{margin:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px}
  .lesson b{font-weight:700;letter-spacing:.1em}
  kbd{font:700 14px var(--font-body);padding:3px 9px;border-radius:3px;background:#1b2f56;color:#f4f8ff}
