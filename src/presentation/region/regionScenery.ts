@@ -1,7 +1,6 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
@@ -9,10 +8,10 @@ import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Vector3, Matrix, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
-import { REGION_INTERACTION_PLACES, REGION_PLACES, regionHeight, regionPathDistance } from '../../domain/region/regionLayout';
+import { REGION_INTERACTION_PLACES, REGION_PLACES, regionHeight } from '../../domain/region/regionLayout';
 import type { TownBounds } from '../town/townAssets';
 import { createNaturalFoliage } from '../babylon/naturalFoliage';
 import { grassMesh, grassMaterial } from '../babylon/scatter';
@@ -21,6 +20,10 @@ import { createStoneTextures, applyStoneUV } from '../palace/palaceStoneSurface'
 import { applyWind } from '../babylon/wind';
 import { rng } from '../../domain/math/rng';
 import { createMeadowDressing } from './meadowDressing';
+import { FIELD, FIELD_DEPTH, FIELD_WIDTH, plantTiles, thinning, type Sprout } from './fieldTiles';
+import { groundColor, roadDistance } from './groundPaint';
+import { landHeight } from '../../domain/continent/continent';
+import { SIGNPOSTS } from '../../domain/continent/signposts';
 import { onBeachCourt } from '../../domain/volleyball/beachCourt';
 
 export function createRegionScenery(scene: Scene) {
@@ -32,6 +35,8 @@ export function createRegionScenery(scene: Scene) {
   const stone = material('weathered-stone', '#777e6d'), ivory = material('pale-stone', '#b7b5a1'), wood = material('timber', '#67563f');
   const surface = createStoneTextures(scene);
   for(const mat of [stone,ivory]){mat.diffuseTexture=surface.albedo;mat.bumpTexture=surface.normal;mat.diffuseColor.scaleInPlace(.7);}
+  // The stone ring and the watch post are pale stone: their shaded faces must not go black against the grass.
+  ivory.diffuseColor.set(1.05,1.02,.94);ivory.emissiveColor.set(.3,.31,.34);stone.emissiveColor.set(.12,.13,.14);
   const metal = material('signal-bronze', '#857050'), light = material('signal-light', '#91d6d7');
   light.emissiveColor = new Color3(.19, .53, .55);
   const register = (mesh: Mesh, mat: Material, solid = false) => {
@@ -94,8 +99,8 @@ export function createRegionScenery(scene: Scene) {
 
 function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: AbstractMesh[], cameraSolids: TownBounds[], wood: StandardMaterial): void {
   const random = rng(81723);
-  const clear = (x: number, z: number, road = 4) => z < -64.5 && x > -70 && x < 119 && z > -275 && !onBeachCourt(x, z, 4)
-    && regionPathDistance(x, z) > road && REGION_PLACES.every(p => Math.hypot(x - p.x, z - p.z) > 11);
+  const clear = (x: number, z: number, road = 4) => z < FIELD.maxZ && x > -70 && x < FIELD.maxX && z > FIELD.minZ && !onBeachCourt(x, z, 4)
+    && roadDistance(x, z) > road && SIGNPOSTS.every(p => Math.hypot(x - p.x, z - p.z) > Math.min(road, 4)) && REGION_PLACES.every(p => Math.hypot(x - p.x, z - p.z) > 11);
   const canopy = createNaturalFoliage(scene, 'region-tree-template', [
     { center: [0, 4.5, 0], radius: [2.1, 2.2, 2], sprays: 180 },
     { center: [1.2, 3.9, .5], radius: [1.4, 1.45, 1.4], sprays: 110 },
@@ -103,23 +108,23 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
   ], 923);
   // Bright, sunlit crowns, as in a picture book.
   (canopy.material as StandardMaterial).diffuseColor.set(1.6, 1.75, 1.1);
-  (canopy.material as StandardMaterial).emissiveColor.set(.3, .46, .1);
+  (canopy.material as StandardMaterial).emissiveColor.set(.5, .72, .2);
   applyWind(canopy.material!, 7, .13); canopy.setEnabled(false);
   const trunk = CreateCylinder('region-trunk-template', { diameterBottom: .65, diameterTop: .17, height: 4.8, tessellation: 9 }, scene);
   const barkMaterial = new StandardMaterial('region-bark', scene); barkMaterial.diffuseColor = Color3.FromHexString('#a07a52'); barkMaterial.emissiveColor.set(.12, .08, .05); barkMaterial.specularColor = Color3.Black();
   trunk.material = barkMaterial; trunk.setEnabled(false); void wood;
   // Trees stand together in groves, with a few alone, rather than evenly sprinkled.
   const groves: [number, number][] = [];
-  for (let attempt = 0; attempt < 200 && groves.length < 8; attempt++) {
-    const x = 112 - random() * 170, z = -80 - random() * 190;
+  for (let attempt = 0; attempt < 260 && groves.length < 11; attempt++) {
+    const x = 188 - random() * 246, z = -80 - random() * 194;
     if (clear(x, z, 10) && groves.every(([gx, gz]) => Math.hypot(x - gx, z - gz) > 34)) groves.push([x, z]);
   }
   const spots: [number, number][] = [];
   for (const [gx, gz] of groves) for (let k = 0; k < 6; k++) { const a = random() * Math.PI * 2, d = Math.sqrt(random()) * 9; spots.push([gx + Math.cos(a) * d, gz + Math.sin(a) * d]); }
-  for (let k = 0; k < 14; k++) spots.push([116 - random() * 173, -76 - random() * 196]);
+  for (let k = 0; k < 18; k++) spots.push([192 - random() * 249, -76 - random() * 204]);
   let planted = 0;
   for (const [x, z] of spots) {
-    if (!clear(x, z, 6) || planted >= 52) continue;
+    if (!clear(x, z, 6) || planted >= 68) continue;
     const y = regionHeight(x, z), scale = .7 + random() * .6;
     const crown = canopy.clone('region-tree-' + planted)!; crown.position.set(x, y, z); crown.scaling.setAll(scale); crown.setEnabled(true);
     const bark = trunk.clone('region-trunk-' + planted)!; bark.position.set(x, y + 2.4 * scale, z); bark.scaling.setAll(scale); bark.setEnabled(true);
@@ -130,22 +135,19 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
   }
   createMeadowDressing(scene, clear, groves, { casters, receivers, cameraSolids });
   // Reuse the meadow's slim, curved blades, rather than broad triangular cards.
-  const mat=grassMaterial(scene);mat.diffuseColor.set(1.12,1.2,.86);mat.emissiveColor.set(.12,.16,.05);
-  const grass=grassMesh(scene,mat);grass.name='region-grass';applyWind(mat,.43,.065);
-  // Load-path loop: write into one preallocated buffer through scratch values instead of allocating per blade.
-  const ATTEMPTS = 46000, matrices = new Float32Array(ATTEMPTS * 16);
-  const size = new Vector3(), place = new Vector3(), turn = new Quaternion(), blade = new Matrix();
-  let count = 0;
-  for (let i = 0; i < ATTEMPTS; i++) {
-    const x = 118 - random() * 190, z = -64.5 - random() * 216.5;
+  const mat=grassMaterial(scene);mat.diffuseColor.set(1.12,1.2,.86);mat.emissiveColor.set(.46,.5,.34);
+  // Three tufts to a clump, so the turf looks thick underfoot and not like single blades stuck in a lawn.
+  const tufts=[[0,0,1],[.42,.2,.8],[-.14,.46,.7]].map(([x,z,size],i)=>{const tuft=grassMesh(scene,mat);tuft.position.set(x,0,z);tuft.rotation.y=i*1.9;tuft.scaling.setAll(size);return tuft;});
+  const grass=Mesh.MergeMeshes(tufts,true)!;grass.name='region-grass';applyWind(mat,.43,.065);
+  // Each tuft is tinted from the ground it stands on, so at its root it is the turf and only its tips catch the light.
+  const sprouts: Sprout[] = [];
+  for (let i = 0; i < 120000; i++) {
+    const x = FIELD.maxX - random() * FIELD_WIDTH, z = FIELD.maxZ - random() * FIELD_DEPTH;
     if (!clear(x, z, 3.3)) continue;
     const patch=(Math.sin(-x*.10+Math.cos(z*.04)*2)*Math.cos(z*.065)+1)/2;
-    if(random()>.28+patch*.72)continue;
-    const scale = .85 + random() * 1.1;
-    size.setAll(scale); place.set(x, regionHeight(x, z), z);
-    Quaternion.RotationYawPitchRollToRef(random() * Math.PI * 2, 0, 0, turn);
-    Matrix.ComposeToRef(size, turn, place, blade);
-    blade.copyToArray(matrices, count++ * 16);
+    if(random()>(.28+patch*.72)*thinning(x,z))continue;
+    const [r, g, b] = groundColor(x, z, landHeight(x, z)), light = .92 + random() * .22;
+    sprouts.push({ x, z, yaw: random() * Math.PI * 2, scale: .85 + random() * 1.1, tint: [r * 2.03 * light, g * 1.42 * light, b * 2.6 * light] });
   }
-  grass.thinInstanceSetBuffer('matrix', matrices.slice(0, count * 16), 16); receivers.push(grass);
+  receivers.push(...plantTiles(scene, grass, sprouts, 95));
 }

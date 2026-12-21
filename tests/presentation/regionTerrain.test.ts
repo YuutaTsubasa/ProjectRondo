@@ -6,7 +6,7 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { createRegionTerrain } from '../../src/presentation/region/regionTerrain';
 import { FOUNDATION_Y } from '../../src/domain/city/cityPlan';
 import { REGION_PLACES, regionHeight } from '../../src/domain/region/regionLayout';
-import { meadowHeight } from '../../src/domain/region/meadow';
+import { MEADOW_BOUNDS, meadowHeight } from '../../src/domain/region/meadow';
 import { onJetty } from '../../src/domain/fishing/jetty';
 const aggregates = vi.hoisted(() => [] as { mesh: { name: string } }[]);
 vi.mock('@babylonjs/core/Physics/v2/physicsAggregate', () => ({ PhysicsAggregate: class { constructor(mesh: { name: string }) { aggregates.push({ mesh }); } } }));
@@ -16,7 +16,10 @@ it('uses the same displaced mesh for visible ground and static support without c
     const { ground } = createRegionTerrain(scene);
     const positions = ground.getVerticesData(VertexBuffer.PositionKind)!;
     let seam = 0;
-    for (let i = 0; i < positions.length; i += 3) {
+    // The grid itself; the skirts that hang from its edges follow it.
+    const { minX, maxX, minZ, maxZ } = MEADOW_BOUNDS, grid = (Math.ceil((maxX - minX) / 1.5) + 1) * (Math.ceil((maxZ - minZ) / 1.5) + 1);
+    expect(positions.length / 3).toBeGreaterThan(grid);
+    for (let i = 0; i < grid * 3; i += 3) {
       const [x, y, z] = positions.slice(i, i + 3);
       expect(z).toBeLessThanOrEqual(-63);
       // The ground under the cove's jetty: the deck stands on it, it is not part of it.
