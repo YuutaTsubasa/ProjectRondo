@@ -11,7 +11,6 @@
  const help=$derived<Control[]>($inputStatus.device==='gamepad'?[{keys:['左搖桿'],does:'移動'},{keys:[pad.jump],does:'跳'},{keys:pad.hit,does:'擊球'},{keys:[pad.leave],does:'離開'}]
   :$inputStatus.device==='touch'?[{keys:['擊球'],does:'空中＝扣殺，移動中＝飛撲'},{keys:['搖桿'],does:'扣殺方向'}]
   :[{keys:['WASD'],does:'移動'},{keys:['Space'],does:'跳'},{keys:['J'],does:'擊球'},{keys:['Esc'],does:'離開'}]);
- const note=$derived($inputStatus.device==='touch'?'':'空中擊球＝扣殺　跑動中擊球＝飛撲');
 </script>
 <div class="volley gh-root" role="region" aria-label="沙灘排球">
  {#if state}
@@ -23,7 +22,7 @@
   {#if message}{#key message}<p class="call gh-call" class:over={state.phase==='over'}>{message}</p>{/key}{/if}
   {#if state.phase==='over'}<div class="end gh-actions"><button class="gh-action primary" onclick={onRestart}><span>{#if $inputStatus.device==='gamepad'}<kbd class="gh-key round">{pad.jump}</kbd>{/if}再來一場</span></button><button class="gh-action" onclick={onClose}><span>離開球場</span></button></div>{/if}
  {/if}
- <p class="gh-help" class:touch={$inputStatus.device==='touch'}><Controls controls={help}/>{#if note}<small class="gh-note">{note}</small>{/if}</p>
+ <p class="gh-help" class:touch={$inputStatus.device==='touch'}><Controls controls={help}/></p>
 </div>
 <style>
  .board{position:absolute;top:24px;left:50%;translate:-50% 0;display:flex;align-items:center;gap:14px;padding:0 24px 0 0;min-height:52px;white-space:nowrap}
