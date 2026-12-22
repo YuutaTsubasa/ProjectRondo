@@ -68,6 +68,28 @@ function beachBall(scene: Scene): Mesh {
  * to eleven against the computer, played from behind the near baseline: the world goes on around it. Once
  * `setHero` has a knight, the knight plays your side and the near townsperson steps away.
  */
+/** World direction (unit x/z) of a player's dive, or null when not diving. */
+export function diveHeading(p: Pick<VolleyPlayer, 'state' | 'diveA' | 'diveL'>): { x: number; z: number } | null {
+  if (p.state !== 'dive') return null;
+  const from = courtToWorld(0, 0, 0), to = courtToWorld(p.diveA, p.diveL, 0), x = to.x - from.x, z = to.z - from.z, n = Math.hypot(x, z);
+  return n > 1e-6 ? { x: x / n, z: z / n } : null;
+}
+
+/** A townsfolk player's yaw (`FolkFigure.place`, which faces sin/cos of it): the net, or the way a dive goes. */
+export function figureYaw(p: Pick<VolleyPlayer, 'side' | 'state' | 'diveA' | 'diveL'>): number {
+  const dive = diveHeading(p);
+  return dive ? Math.atan2(dive.x, dive.z) : p.side === 0 ? 0 : Math.PI;
+}
+
+/**
+ * The knight's rotation. Its model faces local -z, so a yaw of π faces the net (north); in a dive it
+ * turns the way the dive goes and pitches forward along it.
+ */
+export function heroRotation(p: Pick<VolleyPlayer, 'state' | 'diveA' | 'diveL'>): { x: number; y: number; z: number } {
+  const dive = diveHeading(p);
+  return dive ? { x: -1.1, y: Math.atan2(-dive.x, -dive.z), z: 0 } : { x: 0, y: Math.PI, z: 0 };
+}
+
 export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[], onCue: (cue: VolleyCue) => void) {
   const casters: AbstractMesh[] = [], receivers: AbstractMesh[] = [];
   const bed = sandBed(scene); bed.material = flat(scene, 'beach-court-sand', '#ffffff', .12); (bed.material as StandardMaterial).diffuseColor = Color3.White(); bed.useVertexColors = true;
@@ -146,8 +168,9 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
 
   /** Poses a player for what they are doing this frame. */
   const pose = (f: FolkFigure, p: VolleyPlayer, k: number, dt: number) => {
-    const at = courtToWorld(p.a, p.l, COURT.ground - p.y), yaw = p.side === 0 ? 0 : Math.PI;
-    f.place(at.x, at.y, at.z, yaw);
+    const at = courtToWorld(p.a, p.l, COURT.ground - p.y);
+    // Facing the net, or in a dive the way it goes.
+    f.place(at.x, at.y, at.z, figureYaw(p));
     f.root.rotation.z = 0;
     const moving = Math.hypot(p.va, p.vl) > .5;
     if (p.state === 'dive') {
@@ -175,8 +198,10 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
   const poseHero = (node: TransformNode, p: VolleyPlayer) => {
     const at = courtToWorld(p.a, p.l, COURT.ground - p.y);
     node.position.set(at.x, at.y + CAPSULE_HALF, at.z);
-    // Facing the net (north), the way the region turns the knight to face north.
-    node.rotation.set(0, Math.PI, p.state === 'dive' ? -1.1 : 0);
+    // Facing the net (north), the way the region turns the knight to face north; in a dive, turned
+    // the way it goes and pitched forward along it.
+    const r = heroRotation(p);
+    node.rotation.set(r.x, r.y, r.z);
     if (p.state === 'dive') node.position.y += .2;
     const toMetres = 60 / PX_PER_METRE;
     // A dive is the flying kick; so is a strike in the air.

@@ -11,7 +11,7 @@
  const help=$derived<Control[]>($inputStatus.device==='gamepad'?[{keys:['左搖桿'],does:'移動'},{keys:[pad.jump],does:'跳'},{keys:pad.hit,does:'擊球'},{keys:[pad.leave],does:'離開'}]
   :$inputStatus.device==='touch'?[{keys:['擊球'],does:'空中＝扣殺，移動中＝飛撲'},{keys:['搖桿'],does:'扣殺方向'}]
   :[{keys:['WASD'],does:'移動'},{keys:['Space'],does:'跳'},{keys:['J'],does:'擊球'},{keys:['Esc'],does:'離開'}]);
- const note=$derived($inputStatus.device==='touch'?'':$inputStatus.device==='gamepad'?'空中擊球＝扣殺，移動中＝飛撲；扣殺時推前重扣、拉後高吊、左右斜線':'空中擊球＝扣殺，移動中＝飛撲；扣殺時 W 重扣、S 高吊、A／D 斜線');
+ const note=$derived($inputStatus.device==='touch'?'':'空中擊球＝扣殺　跑動中擊球＝飛撲');
 </script>
 <div class="volley gh-root" role="region" aria-label="沙灘排球">
  {#if state}
