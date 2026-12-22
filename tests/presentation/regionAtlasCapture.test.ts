@@ -43,3 +43,20 @@ it('ships the continent map that lies under the city map, covering both',async()
  expect(png.readUInt32BE(16)).toBe(receipt.size);expect(receipt.bounds).toEqual(b);expect(receipt.image).toBe('/maps/continent-atlas.png');
  expect(createHash('sha256').update(png).digest('hex')).toBe(receipt.sha256);
 });
+it('leaves the city map empty where the city has no ground, so the continent shows there',async()=>{
+ const {readFileSync}=await import('node:fs');const {inflateSync}=await import('node:zlib');
+ const png=readFileSync('public/maps/white-tide-atlas.png'),b=atlasCaptureBounds();
+ expect([png[24],png[25],png[28]]).toEqual([8,6,0]); // 8-bit RGBA, not interlaced
+ const idat:Buffer[]=[];
+ for(let at=8;at<png.length;at+=png.readUInt32BE(at)+12)if(png.toString('latin1',at+4,at+8)==='IDAT')idat.push(png.subarray(at+8,at+8+png.readUInt32BE(at)));
+ const raw=inflateSync(Buffer.concat(idat)),size=1024,row=size*4,out=Buffer.alloc(row*size);
+ for(let y=0;y<size;y++)for(let i=0;i<row;i++){
+  const filter=raw[y*(row+1)]!,left=i<4?0:out[y*row+i-4]!,up=y?out[(y-1)*row+i]!:0,corner=y&&i>=4?out[(y-1)*row+i-4]!:0,p=left+up-corner;
+  const pa=Math.abs(p-left),pb=Math.abs(p-up),pc=Math.abs(p-corner);
+  out[y*row+i]=raw[y*(row+1)+1+i]!+[0,left,up,(left+up)>>1,pa<=pb&&pa<=pc?left:pb<=pc?up:corner][filter]!;
+ }
+ const alpha=(x:number,z:number)=>out[Math.floor((b.maxZ-z)/(b.maxZ-b.minZ)*size)*row+Math.floor((b.maxX-x)/(b.maxX-b.minX)*size)*4+3];
+ expect(alpha(0,60)).toBe(255);                      // the city
+ expect(alpha(b.maxX-40,250)).toBe(0);               // west of the hills
+ expect(alpha(-90,b.maxZ-2)).toBe(0);expect(alpha(-90,b.minZ+2)).toBe(0); // the margins, over the coast
+});
