@@ -6,7 +6,7 @@
  import './gameHud.css';
  let {view,log,news,onClose}:{view:FishingView|null;log:FishingLog;news:string;onClose:()=>void}=$props();
  const button=$derived($inputStatus.device==='gamepad'?($inputStatus.family==='playstation'?'✕':'A'):$inputStatus.device==='touch'?'釣竿鈕':'空白鍵');
- const leave=$derived($inputStatus.device==='gamepad'?($inputStatus.family==='playstation'?'OPTIONS':'START'):$inputStatus.device==='touch'?'✕ 收竿':'Esc');
+ const leave=$derived($inputStatus.device==='gamepad'?($inputStatus.family==='playstation'?'OPTIONS':'START'):'Esc');
  const hint=$derived(!view?'':view.phase==='ready'?`按住 ${button} 蓄力，放開拋竿`:view.phase==='charging'?'放開拋竿！':view.phase==='casting'?'':view.phase==='waiting'?'等浮標沉下去……':view.phase==='bite'?`上鉤了！按 ${button}`:view.phase==='reeling'?(view.running?'魚在掙扎！先放開，別讓線斷了':`按住 ${button} 收線，線太緊就放開`):'');
  const call=$derived(!view?'':view.phase==='bite'?'！':view.phase==='escaped'?'魚跑掉了……':view.phase==='snapped'?'線斷了！':'');
  // The button in a hint is drawn as a key, not spelled out in the sentence.
@@ -14,7 +14,7 @@
  const caught=$derived(Object.keys(log.records).length);
  const stars=(n:number)=>'★'.repeat(n)+'☆'.repeat(3-n);
 </script>
-<div class="fishing gh-root" role="region" aria-label="釣魚">
+<div class="fishing gh-root" class:touch={$inputStatus.device==='touch'} role="region" aria-label="釣魚">
  <div class="dex gh-plate" aria-label="魚圖鑑"><span class="gh-tag"><small>FISH LOG</small><span>魚圖鑑</span></span><b class="gh-number">{caught}</b><span class="gh-label">／ {FISH.length}</span></div>
  {#if view}
   {#if view.phase==='charging'}<div class="power gh-plate" aria-label="拋竿力道"><i style:height={`${view.power*100}%`}></i><span class="gh-label">力道</span></div>{/if}
@@ -37,8 +37,8 @@
   {/if}
   {#if hint}<p class="hint">{#each hintParts as part,i}{#if i}<kbd class="gh-key" class:round={button.length===1} class:word={button.length>3}>{button}</kbd>{/if}{part}{/each}</p>{/if}
  {/if}
- <p class="help gh-help"><Controls controls={[{keys:[button],does:'拋竿／收線'},{keys:[leave],does:'收竿離開'}]}/></p>
- {#if $inputStatus.device!=='touch'}<button class="leave gh-action" onclick={onClose}><span>收竿</span></button>{/if}
+ {#if $inputStatus.device!=='touch'}<p class="help gh-help"><Controls controls={[{keys:[button],does:'拋竿／收線'},{keys:[leave],does:'收竿離開'}]}/></p>
+ <button class="leave gh-action" onclick={onClose}><span>收竿</span></button>{/if}
 </div>
 <style>
  .dex{position:absolute;top:24px;right:max(28px,3cqw);display:flex;align-items:center;gap:12px;padding:0 20px 0 0;min-height:52px;white-space:nowrap;transform-origin:right top}
@@ -58,6 +58,10 @@
  .size small{font:500 15px var(--font-body);letter-spacing:.1em;color:#566b99}
  .note{font-size:13px}
  .hint{position:absolute;left:0;right:0;bottom:104px;margin:0;text-align:center;color:white;font:600 20px var(--font-body);letter-spacing:.06em;text-shadow:0 0 2px #1f45ff,0 0 10px #2f6bffaa,0 2px 4px #0a144066}
+ /* On touch the leave button has the top right corner, and the hint and the rod button say the rest. */
+ .touch .dex{right:auto;left:max(28px,3cqw);transform-origin:left top}
+ .touch .hint{bottom:40px;font-size:max(20px,calc(15px / var(--ui-scale,1)))}
+ .touch .hint .gh-key{font-size:.8em;height:1.6em;min-width:1.6em}
  .help{bottom:40px}
  .leave{position:absolute;right:max(28px,3cqw);bottom:36px;min-width:120px;scale:var(--gh-scale,1);transform-origin:right bottom}
  @keyframes shake{0%,100%{transform:none}50%{transform:translateX(2px)}}

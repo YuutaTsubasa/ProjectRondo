@@ -36,8 +36,6 @@
    touch:[{keys:['搖桿'],does:'左右閃避'},{keys:['煞車'],does:'減速',hold:true}],
   },
  };
- /** One line under the controls, for what a key cannot say. */
- const NOTE:Partial<Record<MinigameId,string>>={'hot-spring-inn':'地上的金圈是按鍵會做的事','desert-bike':'油門自動，彎道內側比較近','fairy-tennis':'球進到身邊時再揮'};
  const help=$derived($inputStatus.device==='gamepad'?[...HELP[spot.id].pad(pad),{keys:[pad.leave],does:'離開'}]:$inputStatus.device==='touch'?HELP[spot.id].touch:[...HELP[spot.id].keys,{keys:['Esc'],does:'離開'}]);
  // On a pad, A plays again once the game is over.
  const stop=deviceInput.onAction(action=>{if(result&&action==='jump')onRestart();});
@@ -60,7 +58,7 @@
    <div class="gh-actions"><button class="gh-action primary" onclick={onRestart}><span>{#if $inputStatus.device==='gamepad'}<kbd class="gh-key round">{pad.alt}</kbd>{/if}再玩一次</span></button><button class="gh-action" onclick={onClose}><span>離開</span></button></div>
   </div>
  {/if}
- <p class="gh-help" class:touch={$inputStatus.device==='touch'}><Controls controls={help}/>{#if NOTE[spot.id]&&$inputStatus.device!=='touch'}<small class="gh-note">{NOTE[spot.id]}</small>{/if}</p>
+ <p class="gh-help" class:touch={$inputStatus.device==='touch'} class:over-hud={spot.id==='hot-spring-inn'}><Controls controls={help}/></p>
 </div>
 <style>
  .town-game{z-index:8}

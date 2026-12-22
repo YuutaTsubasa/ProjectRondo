@@ -58,9 +58,14 @@
 .gh-action:focus-visible{outline:2px solid #143991;outline-offset:5px;box-shadow:var(--focus-halo)}
 
 /* How to play: a glass strip with the kit's dashed blue rail. */
-.gh-help{position:absolute;left:50%;bottom:84px;translate:-50% 0;transform-origin:center bottom;margin:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 22px;max-width:min(980px,calc(86cqw / var(--gh-scale,1)));width:max-content;box-sizing:border-box;padding:9px 20px 9px 24px;font-size:14px;line-height:1.5;letter-spacing:.04em;color:#122552;text-shadow:none;background:linear-gradient(90deg,#f4f8ffe6,#eef4ffd9);box-shadow:0 0 0 1px #99baff57,0 6px 20px #07163122;text-align:center}
+.gh-help{position:absolute;left:50%;bottom:32px;translate:-50% 0;transform-origin:center bottom;margin:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 22px;max-width:min(980px,calc(86cqw / var(--gh-scale,1)));width:max-content;box-sizing:border-box;padding:9px 20px 9px 24px;font-size:14px;line-height:1.5;letter-spacing:.04em;color:#122552;text-shadow:none;background:linear-gradient(90deg,#f4f8ffe6,#eef4ffd9);box-shadow:0 0 0 1px #99baff57,0 6px 20px #07163122;text-align:center}
 .gh-help:before{content:'';position:absolute;left:8px;top:8px;bottom:8px;width:3px;background:var(--rail-dash)}
-.gh-help.touch{left:max(16px,env(safe-area-inset-left));top:max(96px,env(safe-area-inset-top));bottom:auto;translate:none;transform-origin:left top;justify-content:flex-start;max-width:calc(60cqw / var(--gh-scale,1));font-size:12px;line-height:1.5;text-align:left}
+/* On touch the strip never prints smaller than its own pixels, however far the UI is scaled down for a phone. */
+.gh-help.touch{--touch-scale:max(var(--gh-scale,1),calc(1 / var(--ui-scale,1)));scale:var(--touch-scale);left:max(16px,env(safe-area-inset-left));top:max(96px,env(safe-area-inset-top));bottom:auto;translate:none;transform-origin:left top;justify-content:flex-start;max-width:calc(60cqw / var(--touch-scale));font-size:12px;line-height:1.5;text-align:left}
+
+/* The inn is played with the region HUD still up: clear of its bottom band, and on touch of its minimap and mission. */
+.gh-help.over-hud{bottom:84px}
+.gh-help.over-hud.touch{left:50%;top:calc(24px + 64px * var(--gh-scale,1));bottom:auto;translate:-50% 0;transform-origin:center top}
 
 /* A timed errand's tracker under the HUD's buttons (the letter round, a parcel): the name tag across the top,
    then a big number or a line, the clock against par, and a hint under a hairline. */
@@ -80,7 +85,6 @@
 .gh-key{display:inline-grid;place-items:center;box-sizing:border-box;min-width:26px;height:26px;padding:0 7px;border-radius:5px;background:linear-gradient(#ffffff,#e9effa);border:1px solid #9fb3d9;border-bottom-width:3px;color:#122552;font:700 12px/1 var(--font-headline);letter-spacing:0;text-shadow:none;vertical-align:middle}
 .gh-key.round{width:26px;padding:0;border-radius:50%;border-bottom-width:1px;background:radial-gradient(circle at 40% 30%,#4a7bff,#2449d6);border-color:#1b3aa8;color:white;box-shadow:0 2px 0 #13307f}
 .gh-key.word{font:600 12px/1 var(--font-body)}
-.gh-note{flex-basis:100%;font-size:12px;color:#566b99}
 .hint .gh-key,.gh-action .gh-key{margin:0 6px}
 .hint .gh-key{height:30px;min-width:30px;font-size:15px}.hint .gh-key.round{width:30px}
 .gh-score{display:flex;align-items:baseline;justify-content:center;gap:12px;margin:0}

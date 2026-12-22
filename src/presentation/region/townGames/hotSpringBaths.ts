@@ -5,6 +5,7 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
 import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateDisc } from '@babylonjs/core/Meshes/Builders/discBuilder';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -34,6 +35,11 @@ export const INN_YARD = { x: town.x, z: town.z - 20 } as const;
 const COOL = new Color3(.3, .62, .72), HOT = new Color3(.96, .56, .32);
 /** Sign backgrounds: suits its guest, does not, and nobody to suit. */
 const SIGN = { good: '#2f9e57', bad: '#c9423a', none: '#6e85b5', wait: '#b07a2a' } as const;
+
+/** Metres from the camera at which a sign is its full size; nearer, it shrinks to keep the size it has there. */
+const SIGN_NEAR = 8;
+/** A sign's scale at a distance from the camera, so one the camera stands beside does not cover the screen. */
+export const signScale = (distance: number) => Math.max(.2, Math.min(1, distance / SIGN_NEAR));
 
 /** A billboard sign drawn on a canvas, redrawn only when what it says changes. */
 function createSign(host: TownGameHost, name: string, width: number, height: number, pixels: [number, number]) {
@@ -281,6 +287,12 @@ export function createHotSpringInn(host: TownGameHost): TownGame {
     }
   };
 
+  const sizeSigns = () => {
+    const eye = scene.activeCamera?.globalPosition;
+    if (!eye) return;
+    for (const { mesh } of [...bathSigns, ...[...views.values()].map(v => v.sign)]) mesh.scaling.setAll(signScale(Vector3.Distance(eye, mesh.position)));
+  };
+
   const showPlay = (on: boolean) => {
     for (const s of bathSigns) s.mesh.setEnabled(on);
     for (const puffs of steam) for (const s of puffs) s.puff.setEnabled(on);
@@ -304,7 +316,7 @@ export function createHotSpringInn(host: TownGameHost): TownGame {
     start(next) {
       session = next; game = createInn(Date.now()); playing = true; held = false; pendingAct = false; finished = false; carry = 0; lastHud = '';
       for (const id of [...views.keys()]) release(id);
-      controls.setEnabled(true); showPlay(true); pose(0); report();
+      controls.setEnabled(true); showPlay(true); pose(0); sizeSigns(); report();
     },
     stop() { playing = false; session = null; controls.setEnabled(false); showPlay(false); },
     suspend(on) { held = on; controls.setEnabled(playing && !on); },
@@ -322,7 +334,7 @@ export function createHotSpringInn(host: TownGameHost): TownGame {
         for (const event of game.events) host.playCue(SOUNDS[event]);
       }
       if (carry > FRAME) carry = 0;
-      pose(dt); report();
+      pose(dt); sizeSigns(); report();
     },
   };
 }
