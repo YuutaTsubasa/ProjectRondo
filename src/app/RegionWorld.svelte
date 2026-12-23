@@ -1,5 +1,6 @@
 <script lang="ts">
  import {onMount} from 'svelte';
+ import {dashOffered} from '../presentation/input/deviceInput';
  import {Engine} from '@babylonjs/core/Engines/engine';
  import {createLevelSwap} from './levelSwap';
  import {waitForRegionReadiness} from './regionReadiness';
@@ -38,7 +39,7 @@
  const sail=(phase:OpeningPhase|null)=>region?.sailIn(phase==='voyage'?seconds=>onVoyage?.(seconds):null);
  const watch=(phase:OpeningPhase|null)=>region?.watchKnight(phase==='lessons'?(sample,dt)=>onKnight?.(sample,dt):null);
  $effect(()=>{const phase=opening;sail(phase);watch(phase);});
- $effect(()=>{const on=dash;if(region)region.player.dashAllowed=on;});
+ $effect(()=>{const on=dash;if(region)region.player.dashAllowed=on;dashOffered.set(on);return()=>dashOffered.set(true);});
  /** The houses and the walk grid a letter round is planned on, once the city is built. */
  export function letterTown():LetterTown|null{return region?{homes:region.homes,grid:region.walkGrid}:null;}
  /** Seconds of play, which stop while the world is paused. */

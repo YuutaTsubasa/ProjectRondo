@@ -105,3 +105,5 @@ export const inputStatus=deviceInput.status;
 /** The touch buttons' names while a town game takes the volley mapping: [act, alt]; null for volleyball's own. */
 export const gameButtons=writable<readonly [string,string]|null>(null);
 export function setGameButtons(labels:readonly [string,string]|null){gameButtons.set(labels);}
+/** Off while the overworld refuses a dash (a town game, a letter round), so touch does not show a dead button. */
+export const dashOffered=writable(true);

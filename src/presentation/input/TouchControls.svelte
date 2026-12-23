@@ -1,6 +1,7 @@
 <script lang="ts">
  import {onDestroy} from 'svelte';
  import {deviceInput,gameButtons,type GameAction,type HeldAction,type UiAction} from './deviceInput';
+ import TouchIcon,{iconFor,type TouchIconName} from './TouchIcon.svelte';
  let {camera,interact=true,speed=false,view=false,volley=false,fish=false,dash=false}:{camera:boolean;interact?:boolean;speed?:boolean;view?:boolean;volley?:boolean;fish?:boolean;dash?:boolean}=$props();
  let stickId:number|undefined,lookId:number|undefined,walkId:number|undefined;
  let sx=$state(0),sy=$state(0),lastX=0,lastY=0;
@@ -14,8 +15,10 @@
  function walkDown(e:PointerEvent){e.preventDefault();walkId=e.pointerId;(e.currentTarget as Element).setPointerCapture(e.pointerId);deviceInput.touchWalk(true);}
  function walkUp(e:PointerEvent){if(walkId===e.pointerId){walkId=undefined;deviceInput.touchWalk(false);}}
  const SPEED_BUTTONS:readonly{action:HeldAction;icon:string;label:string}[]=[{action:'boost',icon:'»',label:'衝刺'},{action:'slide',icon:'⌄',label:'滑鏟'},{action:'attack',icon:'◇',label:'突進'},{action:'jump',icon:'↟',label:'跳躍'}];
- const VOLLEY_BUTTONS=$derived<readonly{action:GameAction;icon:string;label:string}[]>([{action:'attack',icon:'✋',label:$gameButtons?.[0]??'擊球'},{action:'jump',icon:'↟',label:$gameButtons?.[1]??'跳'}]);
- const FISH_BUTTONS:readonly{action:GameAction;icon:string;label:string}[]=[{action:'jump',icon:'🎣',label:'釣竿'}];
+ interface GameButton {action:GameAction;icon:TouchIconName;label:string}
+ /** A game with one button names the other '—': that one is not drawn. */
+ const VOLLEY_BUTTONS=$derived<readonly GameButton[]>((['attack','jump'] as const).map((action,i)=>{const label=$gameButtons?.[i]??(i?'跳':'擊球');return{action,label,icon:iconFor(label,i?'jump':'ball')};}).filter(b=>b.label!=='—'));
+ const FISH_BUTTONS:readonly GameButton[]=[{action:'jump',icon:'rod',label:'釣竿'}];
  const game=$derived(volley||fish);
  function hold(e:PointerEvent,action:HeldAction){e.preventDefault();(e.currentTarget as Element).setPointerCapture(e.pointerId);deviceInput.touchHold(action,true);}
  function reset(){stickId=undefined;lookId=undefined;walkId=undefined;sx=0;sy=0;deviceInput.releaseTouch();}
@@ -30,7 +33,7 @@
  <div class="actions speed">{#each SPEED_BUTTONS as b}<button class={b.action} aria-label={b.label} onpointerdown={e=>hold(e,b.action)} onpointerup={()=>deviceInput.touchHold(b.action,false)} onpointercancel={()=>deviceInput.touchHold(b.action,false)} onlostpointercapture={()=>deviceInput.touchHold(b.action,false)}><span>{b.icon}</span><small>{b.label}</small></button>{/each}</div>
  {:else if game}
  <!-- A tap is a press; holding hit keeps a spike's window open, holding jump hops again on landing. -->
- <div class="actions volley" class:fish>{#each fish?FISH_BUTTONS:VOLLEY_BUTTONS as b}<button class={b.action} aria-label={b.label} onpointerdown={e=>{press(e,b.action);hold(e,b.action);}} onpointerup={()=>deviceInput.touchHold(b.action,false)} onpointercancel={()=>deviceInput.touchHold(b.action,false)} onlostpointercapture={()=>deviceInput.touchHold(b.action,false)}><span>{b.icon}</span><small>{b.label}</small></button>{/each}</div>
+ <div class="actions volley" class:fish>{#each fish?FISH_BUTTONS:VOLLEY_BUTTONS as b}<button class={b.action} aria-label={b.label} onpointerdown={e=>{press(e,b.action);hold(e,b.action);}} onpointerup={()=>deviceInput.touchHold(b.action,false)} onpointercancel={()=>deviceInput.touchHold(b.action,false)} onlostpointercapture={()=>deviceInput.touchHold(b.action,false)}><TouchIcon name={b.icon}/><small>{b.label}</small></button>{/each}</div>
  {:else if view}
  <div class="actions"><button class="jump" aria-label="離開" onpointerdown={e=>press(e,'interact')} onclick={e=>{if(e.detail===0)deviceInput.touchAction('interact');}}><span>◇</span><small>離開</small></button></div>
  {:else}
@@ -38,7 +41,7 @@
  {#if dash}<button class="dash" aria-label="按住衝刺" onpointerdown={e=>hold(e,'boost')} onpointerup={()=>deviceInput.touchHold('boost',false)} onpointercancel={()=>deviceInput.touchHold('boost',false)} onlostpointercapture={()=>deviceInput.touchHold('boost',false)}><span>»</span><small>衝刺</small></button>{/if}
  <div class="actions">
   {#if interact}<button class="interact" aria-label="互動" onpointerdown={e=>press(e,'interact')} onclick={e=>{if(e.detail===0)deviceInput.touchAction('interact');}}><span>◇</span><small>互動</small></button>{/if}
-  <button class="attack" aria-label="揮劍／Homing" onpointerdown={e=>press(e,'attack')} onclick={e=>{if(e.detail===0)deviceInput.touchAction('attack');}}><span>⚔</span><small>揮劍／盾衝</small></button>
+  <button class="attack" aria-label="揮劍／Homing" onpointerdown={e=>press(e,'attack')} onclick={e=>{if(e.detail===0)deviceInput.touchAction('attack');}}><TouchIcon name="sword"/><small>揮劍／盾衝</small></button>
   <button class="jump" aria-label="跳躍／二段跳" onpointerdown={e=>press(e,'jump')} onclick={e=>{if(e.detail===0)deviceInput.touchAction('jump');}}><span>↟</span><small>跳躍</small></button>
  </div>
  {/if}
