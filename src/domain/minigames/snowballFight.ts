@@ -103,12 +103,13 @@ function fly(ball: Snowball, dt: number): boolean {
 
 export function stepSnowball(s: SnowState, input: SnowInput, dt: number): SnowState {
   s.events = []; s.impacts = [];
+  const k = s.knight;
+  // Before the check for the end, so a throw still going at the end is finished under the result.
+  if (k.throwing !== null && (k.throwing += dt) >= .5) k.throwing = null;
   if (s.over) return s;
   s.time = Math.max(0, s.time - dt);
   if (s.flash && (s.flash.t -= dt) <= 0) s.flash = null;
-  const k = s.knight;
   k.stunned = Math.max(0, k.stunned - dt); k.cooldown = Math.max(0, k.cooldown - dt);
-  if (k.throwing !== null && (k.throwing += dt) >= .5) k.throwing = null;
   k.ducking = input.duck && k.stunned === 0;
   // The stick moves the aim; the knight drifts after it a little, so sweeping the aim also steps it aside.
   s.aim.x = clamp(s.aim.x + clamp(input.x, -1, 1) * SNOW.aimSpeed * dt, -SNOW.aimHalf, SNOW.aimHalf);

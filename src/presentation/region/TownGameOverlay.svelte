@@ -10,7 +10,7 @@
   * The score panel over a town game played in the world, in the games' shared look (gameHud.css): the game's
   * name, its score and state, a short call in the middle, how to play, and the result when it ends.
   */
- let {spot,hud,result,best,onRestart,onClose}:{spot:MinigameSpot;hud:TownGameHud|null;result:{result:MinigameResult;record:boolean}|null;best:number|undefined;onRestart:()=>void;onClose:()=>void}=$props();
+ let {spot,hud,result,best,onRestart,onAgain,onClose}:{spot:MinigameSpot;hud:TownGameHud|null;result:{result:MinigameResult;record:boolean}|null;best:number|undefined;onRestart:()=>void;/** Play again asked for with a pad button, which may still be a press meant for the game. */onAgain:()=>void;onClose:()=>void}=$props();
  const pad=$derived($inputStatus.family==='playstation'?{alt:'✕',act:['□','○'],leave:'OPTIONS'}:{alt:'A',act:['X','B'],leave:'START'});
  type Pad=typeof pad;
  /** How to play, for keyboard, pad and touch. The inn is played on foot, with the knight's own controls. */
@@ -38,7 +38,7 @@
  };
  const help=$derived($inputStatus.device==='gamepad'?[...HELP[spot.id].pad(pad),{keys:[pad.leave],does:'離開'}]:$inputStatus.device==='touch'?HELP[spot.id].touch:[...HELP[spot.id].keys,{keys:['Esc'],does:'離開'}]);
  // On a pad, A plays again once the game is over.
- const stop=deviceInput.onAction(action=>{if(result&&action==='jump')onRestart();});
+ const stop=deviceInput.onAction(action=>{if(result&&action==='jump')onAgain();});
  onDestroy(stop);
 </script>
 <div class="town-game gh-root" role="region" aria-label={spot.name}>

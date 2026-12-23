@@ -19,6 +19,8 @@ import { deviceInput } from '../input/deviceInput';
 import { COURT, NO_INPUT, PX_PER_METRE, createBeachMatch, stepMatch, type BeachMatch, type VolleyEvent, type VolleyInput, type VolleyPlayer } from '../../domain/volleyball/beachMatch';
 import { AI_SKILL, createBeachAi } from '../../domain/volleyball/beachAi';
 import { BEACH_COURT, COURT_BED, COURT_FLOOR, COURT_HALF, courtToWorld } from '../../domain/volleyball/beachCourt';
+import { createPlayAgainGate } from '../../domain/minigames/playAgain';
+import { START_DEAF } from './townGames/townGame';
 import { createFolkFigure, type FolkFigure, type FolkModel } from '../city/folkFigure';
 
 /** What the overlay shows. */
@@ -26,7 +28,8 @@ export interface VolleyState { score: readonly [number, number]; target: number;
 export type VolleyCue = 'hit' | 'spike' | 'jump' | 'land' | 'score' | 'win' | 'whistle';
 
 const FRAME = 1 / 60, POINTS = 11;
-const KEYS = { forward: ['w', 'arrowup'], back: ['s', 'arrowdown'], left: ['a', 'arrowleft'], right: ['d', 'arrowright'], jump: [' ', 'k'], hit: ['j', 'enter', 'l'] } as const;
+const MOVES = { forward: ['w', 'arrowup'], back: ['s', 'arrowdown'], left: ['a', 'arrowleft'], right: ['d', 'arrowright'] } as const;
+const KEYS = { ...MOVES, jump: [' ', 'k'], hit: ['j', 'enter', 'l'] } as const;
 
 const flat = (scene: Scene, name: string, hex: string, glow = 0) => {
   const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(hex); m.specularColor = Color3.Black(); m.emissiveColor = m.diffuseColor.scale(glow); return m;
@@ -125,6 +128,7 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
   let heroMotion: KnightMotionSample = { planarSpeed: 0, verticalSpeed: 0, airborne: false, homing: false, homingEntrySeconds: null, bounced: false };
   let match = createBeachMatch(POINTS), ai = createBeachAi(1, AI_SKILL.normal), playing = false, carry = 0, strides = [0, 0];
   let listener: ((state: VolleyState) => void) | null = null, lastReport = '';
+  const again = createPlayAgainGate(); let deafUntil = 0;
   const held = new Set<string>(); let pressed = { jump: false, hit: false };
   const isKey = (keys: readonly string[], key: string) => keys.includes(key);
   const keydown = (event: KeyboardEvent) => {
@@ -133,6 +137,7 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
     const key = event.key.toLowerCase();
     if (!Object.values(KEYS).some(keys => isKey(keys, key))) return;
     event.preventDefault();
+    if (performance.now() / 1000 < deafUntil && !Object.values(MOVES).some(keys => isKey(keys, key))) return;
     if (!event.repeat) { if (isKey(KEYS.jump, key)) pressed.jump = true; if (isKey(KEYS.hit, key)) pressed.hit = true; }
     held.add(key);
   };
@@ -142,7 +147,8 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
   const padOwner = deviceInput.registerGameplay(false, false, false, false, true);
   const stopActions = deviceInput.onAction(action => {
     if (!playing) return;
-    if (match.phase === 'over') { if (listener) start(listener); return; }
+    if (match.phase === 'over') { if (listener && again.open()) start(listener); return; }
+    if (performance.now() / 1000 < deafUntil) return;
     if (action === 'jump') pressed.jump = true; else pressed.hit = true;
   });
   scene.onDisposeObservable.add(() => { window.removeEventListener('keydown', keydown); window.removeEventListener('keyup', keyup); window.removeEventListener('blur', release); stopActions(); padOwner.dispose(); });
@@ -157,7 +163,7 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
   };
   const cue = (event: VolleyEvent) => {
     if (event.type === 'hit' || event.type === 'spike' || event.type === 'jump' || event.type === 'land' || event.type === 'score' || event.type === 'whistle') onCue(event.type);
-    else if (event.type === 'over' && event.side === 0) onCue('win'); // The fanfare is for your win; a loss has had its point's chime.
+    else if (event.type === 'over') { again.ended(); if (event.side === 0) onCue('win'); } // The fanfare is for your win; a loss has had its point's chime.
   };
   const report = () => {
     if (!listener) return;
@@ -242,6 +248,7 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
   /** Begins a match from the first serve, reporting the score as it changes. */
   function start(onState: (state: VolleyState) => void) {
     match = createBeachMatch(POINTS); ai = createBeachAi(1, AI_SKILL.normal); playing = true; carry = 0; eye = null; held.clear(); pressed = { jump: false, hit: false };
+    deafUntil = performance.now() / 1000 + START_DEAF; // the press that starts a match may be a hit key
     listener = onState; lastReport = ''; padOwner.setEnabled(true); report();
   }
 

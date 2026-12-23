@@ -21,6 +21,15 @@ function chaser(s: TennisState): TennisInput {
 }
 
 describe('fairy tennis', () => {
+  it('finishes a swing still going at the last point, so its trail does not hang under the result', () => {
+    const s = play(3, idle);
+    s.you.swing = .1; s.fairy.swing = .1;
+    const score = [...s.score];
+    for (let t = 0; t < TENNIS.swing; t += DT) stepTennis(s, idle(), DT);
+    expect([s.you.swing, s.fairy.swing]).toEqual([null, null]);
+    expect(s.score).toEqual(score); expect(s.phase).toBe('over');
+  });
+
   it('lets the fairy beat a knight who stands still (its serves alone, which she now and then misjudges)', () => {
     const s = play(3, idle);
     expect(s.phase).toBe('over');

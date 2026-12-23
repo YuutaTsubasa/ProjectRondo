@@ -15,6 +15,7 @@
  import RegionHud from '../presentation/region/RegionHud.svelte';
  import TelescopeOverlay from '../presentation/region/TelescopeOverlay.svelte';
  import VolleyballOverlay from '../presentation/region/VolleyballOverlay.svelte';
+ import {createPlayAgainGate} from '../domain/minigames/playAgain';
  import type {VolleyState} from '../presentation/region/beachVolleyball';
  import {nearBeachCourt} from '../domain/volleyball/beachCourt';
  import FishingOverlay from '../presentation/region/FishingOverlay.svelte';
@@ -74,6 +75,7 @@
  /** The telescope being looked through. Not a modal: the world it shows goes on. */
  let telescope=$state<number|null>(null);
  /** A beach volleyball match in progress, and its score. Like the telescope, not a modal. */
+ const volleyAgain=createPlayAgainGate(),townAgain=createPlayAgainGate();
  let volleyball=$state(false),volleyState=$state<VolleyState|null>(null);
  /** Fishing off the cove's jetty, its gauges, and everything caught so far. */
  let fishing=$state(false),fishView=$state<FishingView|null>(null),fishNews=$state(''),fishCatches=0;
@@ -256,8 +258,10 @@
  function finishTownGame(result:MinigameResult){
   if(!townGame)return;
   const {log,record}=logMinigame(minigameLog,townGame.id,result.score);minigameLog=log;writeMinigameLog(storage,log);
-  townResult={result,record};
+  townResult={result,record};townAgain.ended();
  }
+ /** Play again by key or pad: those are the game's own buttons, so the result stands a moment first. */
+ function townAgainByButton(){if(townAgain.open())restartTownGame();}
  function restartTownGame(){townResult=null;world?.restartTownGame();}
  function closeTownGame(){townGame=null;townHud=null;townResult=null;}
  const PARCEL_WORDS={S:'比馬車還快！',A:'跑得真快',B:'平安送達',C:'下次走大路試試'} as const;
@@ -288,11 +292,11 @@
   // Nothing but the way past it is open on the boat.
   if(opening==='voyage'&&!modal&&!loading&&!error){if(event.key==='Escape'&&!event.repeat){event.preventDefault();land();}return;}
   if(modal==='expedition'||modal==='parlor'||modal==='mahjong'||modal==='post'||modal==='post-plan'||modal==='post-result'||modal==='parcel-result')return;
-  if(townGame&&!modal&&!loading&&!error){if(event.key==='Escape'){event.preventDefault();closeTownGame();}else if(event.key==='Enter'&&townResult&&!(event.target instanceof HTMLButtonElement)){event.preventDefault();restartTownGame();}return;}
+  if(townGame&&!modal&&!loading&&!error){if(event.key==='Escape'){event.preventDefault();closeTownGame();}else if(event.key==='Enter'&&townResult&&!(event.target instanceof HTMLButtonElement)){event.preventDefault();if(!event.repeat)townAgainByButton();}return;}
   if(event.defaultPrevented||event.repeat||event.altKey||event.ctrlKey||event.metaKey||mode!=='world'||loading||fading||dialogue||error)return;
   if(telescope!==null&&!modal){if(event.key==='Escape'||event.key.toLowerCase()==='e'){event.preventDefault();telescope=null;}return;}
   if(fishing&&!modal){if(event.key==='Escape'){event.preventDefault();fishing=false;}return;}
-  if(volleyball&&!modal){if(event.key==='Escape'){event.preventDefault();volleyball=false;}else if(event.key==='Enter'&&volleyState?.phase==='over'&&!(event.target instanceof HTMLButtonElement)){event.preventDefault();world?.restartVolleyball();}return;}
+  if(volleyball&&!modal){if(event.key==='Escape'){event.preventDefault();volleyball=false;}else if(event.key==='Enter'&&volleyState?.phase==='over'&&!(event.target instanceof HTMLButtonElement)){event.preventDefault();if(!event.repeat&&volleyAgain.open())world?.restartVolleyball();}return;}
   if(round&&!modal&&event.key==='Escape'){event.preventDefault();returnLetters();return;}
   if(event.key==='Escape'){event.preventDefault();if(modal==='map')closeMap();else if(modal)resume();else pause();}
   else if(event.key.toLowerCase()==='m'&&(!modal||modal==='map')){event.preventDefault();if(modal)closeMap();else openSheet();}
@@ -304,7 +308,7 @@
 <svelte:window onkeydown={keydown}/>
 {#if !error}
  {#key epoch}
-  {#if mode==='world'}<RegionWorld bind:this={world} {paused} {opening} onVoyage={underWay} onKnight={practise} dash={!round&&!townGame} townGame={townGame?.id??null} onTownHud={hud=>townHud=hud} onTownResult={finishTownGame} {telescope} {volleyball} onVolley={state=>volleyState=state} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
+  {#if mode==='world'}<RegionWorld bind:this={world} {paused} {opening} onVoyage={underWay} onKnight={practise} dash={!round&&!townGame} townGame={townGame?.id??null} onTownHud={hud=>townHud=hud} onTownResult={finishTownGame} {telescope} {volleyball} onVolley={state=>{if(state.phase==='over'&&volleyState?.phase!=='over')volleyAgain.ended();volleyState=state;}} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
   {:else if stageKind(mode)==='course'}<CourseSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>
   {:else}<PalaceSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>{/if}
  {/key}
@@ -364,7 +368,7 @@
   {label:'好',english:'OK',run:()=>{parcelResult=null;resume();},primary:true}
  ]}/>
 {/if}
-{#if townGame&&!error&&modal!=='paused'}<TownGameOverlay spot={townGame} hud={townHud} result={townResult} best={minigameLog.best[townGame.id]} onRestart={restartTownGame} onClose={closeTownGame}/>{/if}
+{#if townGame&&!error&&modal!=='paused'}<TownGameOverlay spot={townGame} hud={townHud} result={townResult} best={minigameLog.best[townGame.id]} onRestart={restartTownGame} onAgain={townAgainByButton} onClose={closeTownGame}/>{/if}
 {#if modal==='mahjong'&&!error}<MahjongTable onClose={resume} playCue={cue=>world?.playCue(cue)}/>{/if}
 {#if error}
  <InformationDialog title="暫時無法抵達" body={error} actions={[

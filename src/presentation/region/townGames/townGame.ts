@@ -103,15 +103,20 @@ export interface GameControls {
   held(button: 'act' | 'alt'): boolean;
   /** Whether the button went down since the last call for it. */
   pressed(button: 'act' | 'alt'): boolean;
+  /** Turns the controls on for a new game, deaf for a moment to the press that started it. */
+  begin(): void;
   /** On while the game runs and is not paused. */
   setEnabled(on: boolean): void;
   dispose(): void;
 }
+/** Seconds a new game ignores its buttons: the press that starts it is often one of them. */
+export const START_DEAF = .2;
 const KEYS = { up: ['w', 'arrowup'], down: ['s', 'arrowdown'], left: ['a', 'arrowleft'], right: ['d', 'arrowright'], act: ['j', 'enter', 'e'], alt: [' ', 'k'] } as const;
 
 export function createGameControls(labels: readonly [act: string, alt: string], options: { readonly pad?: boolean } = {}): GameControls {
   const held = new Set<string>(), edges = { act: false, alt: false };
-  let enabled = false;
+  let enabled = false, deafUntil = 0;
+  const press = (button: 'act' | 'alt') => { if (performance.now() / 1000 >= deafUntil) edges[button] = true; };
   const named = (key: string) => (Object.keys(KEYS) as (keyof typeof KEYS)[]).find(name => (KEYS[name] as readonly string[]).includes(key));
   const keydown = (event: KeyboardEvent) => {
     if (!enabled || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -119,14 +124,14 @@ export function createGameControls(labels: readonly [act: string, alt: string], 
     const key = event.key.toLowerCase(), name = named(key);
     if (!name) return;
     event.preventDefault();
-    if (!event.repeat && !held.has(key) && (name === 'act' || name === 'alt')) edges[name] = true;
+    if (!event.repeat && !held.has(key) && (name === 'act' || name === 'alt')) press(name);
     held.add(key);
   };
   const keyup = (event: KeyboardEvent) => { held.delete(event.key.toLowerCase()); }, release = () => held.clear();
   window.addEventListener('keydown', keydown); window.addEventListener('keyup', keyup); window.addEventListener('blur', release);
   // A game on foot keeps the walking knight's own pad mapping; the others take the volley one.
   const owner = options.pad === false ? null : deviceInput.registerGameplay(false, false, false, false, true);
-  const stopActions = deviceInput.onAction(action => { if (enabled) edges[action === 'attack' ? 'act' : 'alt'] = true; });
+  const stopActions = deviceInput.onAction(action => { if (enabled) press(action === 'attack' ? 'act' : 'alt'); });
   const any = (keys: readonly string[]) => keys.some(k => held.has(k));
   return {
     move() {
@@ -141,6 +146,7 @@ export function createGameControls(labels: readonly [act: string, alt: string], 
       return any(KEYS[button]) || pad.has(button === 'act' ? 'attack' : 'jump');
     },
     pressed(button) { const was = edges[button]; edges[button] = false; return enabled && was; },
+    begin() { edges.act = edges.alt = false; deafUntil = performance.now() / 1000 + START_DEAF; this.setEnabled(true); },
     setEnabled(on) {
       if (on === enabled) return;
       enabled = on; held.clear(); edges.act = edges.alt = false;

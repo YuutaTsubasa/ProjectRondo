@@ -5,6 +5,9 @@ import {deviceInput} from '../../src/presentation/input/deviceInput';
 import {startInputRuntime} from '../../src/presentation/input/runtime';
 import RegionSession from '../../src/app/RegionSession.svelte';
 import {REGION_SAVE_KEY} from '../../src/app/regionSave';
+import {MINIGAME_SPOTS,spotPoint} from '../../src/domain/minigames/minigame';
+import {RESULT_HOLD} from '../../src/domain/minigames/playAgain';
+import {regionHeight} from '../../src/domain/region/regionLayout';
 vi.mock('../../src/app/RegionWorld.svelte',async()=>({default:(await import('./RegionWorldFixture.svelte')).default}));
 vi.mock('../../src/app/CourseSession.svelte',async()=>({default:(await import('./RegionExpeditionFixture.svelte')).default}));
 vi.mock('../../src/app/PalaceSession.svelte',async()=>({default:(await import('./RegionExpeditionFixture.svelte')).default}));
@@ -300,4 +303,15 @@ it('keeps the opening to the streets: a stage played before it is over has none 
  await move('town-1');key('e');await settle();button('開始遠征').click();await settle();
  expect(document.querySelector('[data-expedition]')).not.toBeNull();expect(document.querySelector('[aria-label="開場教學"]')).toBeNull();
  button('返回白色王城').click();await settle();expect(phase()).toBe('ashore');
+});
+it('keeps a town game\'s result up through the last frantic presses, then plays again on Enter or the pad',async()=>{
+ let now=1000;vi.spyOn(performance,'now').mockImplementation(()=>now);
+ const spot=spotPoint(MINIGAME_SPOTS[0]);localStorage.setItem(REGION_SAVE_KEY,JSON.stringify({version:1,eastX:-1,city:2,progress:{version:1,discoveries:[],completedExpeditions:[]},position:{x:spot.x,y:regionHeight(spot.x,spot.z)+1.3,z:spot.z}}));
+ const restarts=()=>document.querySelector('[data-town-restarts]')!.getAttribute('data-town-restarts'),over=async()=>{button('fixture town game over').click();await settle();};
+ await start();key('e');await settle();expect(document.querySelector('[data-town-game=fairy-tennis]')).not.toBeNull();
+ await over();key('Enter');now+=RESULT_HOLD*1000-50;key('Enter');await settle();expect(restarts()).toBe('0');expect(document.body.textContent).toContain('RESULT');
+ now+=100;window.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true}));await settle();expect(restarts()).toBe('0');
+ key('Enter');await settle();expect(restarts()).toBe('1');expect(document.body.textContent).not.toContain('RESULT');
+ // The card's own button is a choice, not a stray press.
+ await over();button('再玩一次').click();await settle();expect(restarts()).toBe('2');
 });
