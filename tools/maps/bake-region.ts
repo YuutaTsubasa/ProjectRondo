@@ -2,6 +2,7 @@ import {Engine} from '@babylonjs/core/Engines/engine';
 import {Scene} from '@babylonjs/core/scene';
 import {Color4} from '@babylonjs/core/Maths/math.color';
 import {createRegionScene,type RegionScene} from '../../src/presentation/region/regionScene';
+import {REGION_BOUNDS} from '../../src/domain/region/regionLayout';
 import {atlasCaptureBounds,continentCaptureBounds,createAtlasCamera} from '../../src/presentation/region/regionAtlasCapture';
 const canvas=document.querySelector('canvas')!,status=document.querySelector('#status')!,metadata=document.querySelector('#metadata')!;
 const generate=document.querySelector<HTMLButtonElement>('#generate')!,generateContinent=document.querySelector<HTMLButtonElement>('#generate-continent')!,png=document.querySelector<HTMLButtonElement>('#png')!,manifest=document.querySelector<HTMLButtonElement>('#manifest')!;
@@ -21,7 +22,9 @@ const bake=async(continent:boolean)=>{
   // that the continent's map shows through. The continent map keeps the whole sea round the island.
   if(!continent){const sea=scene.getMeshByName('region-sea')!;sea.scaling.x=2;sea.position.x=-1630;}
   if(continent)built.revealContinent();
-  const bounds=continent?continentCaptureBounds():atlasCaptureBounds();scene.activeCamera=createAtlasCamera(scene,bounds);scene.clearColor=Color4.FromHexString('#253c53ff');
+  const bounds=continent?continentCaptureBounds():atlasCaptureBounds();scene.activeCamera=createAtlasCamera(scene,bounds);
+  // Where the city's scene has no ground its map is empty, so the continent's map under it shows.
+  scene.clearColor=continent?Color4.FromHexString('#253c53ff'):new Color4(0,0,0,0);
   scene.imageProcessingConfiguration.applyByPostProcess=false;
   scene.imageProcessingConfiguration.exposure=1;scene.imageProcessingConfiguration.contrast=1;
   await scene.whenReadyAsync();if(!live)return;
@@ -36,6 +39,11 @@ generate.onclick=()=>bake(false);
 generateContinent.onclick=()=>bake(true);
 // Babylon follows the canvas's CSS size when the page resizes; the capture is always 1024.
 const capture=()=>{engine.setSize(1024,1024);region!.scene.render();};
-png.onclick=()=>{if(!region)return;capture();const out=document.createElement('canvas');out.width=out.height=1024;const ctx=out.getContext('2d')!;ctx.drawImage(canvas,0,0);out.toBlob(blob=>{if(blob)download(blob,`${name}.png`);},'image/png');};
+// North and south of the region only the sea's square reaches into the city's frame, over the continent's coast.
+const clearMargins=(ctx:CanvasRenderingContext2D)=>{
+ const b=atlasCaptureBounds(),px=1024/(b.maxZ-b.minZ),north=Math.ceil((b.maxZ-REGION_BOUNDS.maxZ)*px),south=Math.ceil((REGION_BOUNDS.minZ-b.minZ)*px);
+ ctx.clearRect(0,0,1024,north);ctx.clearRect(0,1024-south,1024,south);
+};
+png.onclick=()=>{if(!region)return;capture();const out=document.createElement('canvas');out.width=out.height=1024;const ctx=out.getContext('2d')!;ctx.drawImage(canvas,0,0);if(name==='white-tide-atlas')clearMargins(ctx);out.toBlob(blob=>{if(blob)download(blob,`${name}.png`);},'image/png');};
 manifest.onclick=()=>download(new Blob([JSON.stringify(receipt,null,2)],{type:'application/json'}),`${name}.json`);
 window.addEventListener('pagehide',()=>{live=false;region?.dispose();engine.dispose();});

@@ -27,7 +27,7 @@ const NOTICE = 6, TURN = 2.6, SOUTH = Math.PI / 2;
  * A warm glow of the texture's own colours gives the skin back its warmth; the hair comes out a light ash blond. The region's
  * light balance (regionScene.ts) leaves these materials alone.
  */
-function warmUp(material: PBRMaterial): void {
+export function warmUp(material: PBRMaterial): void {
   material.environmentIntensity = .06; material.directIntensity = 1.4; material.specularIntensity = .2;
   material.emissiveTexture = material.albedoTexture; material.emissiveColor = new Color3(.4, .26, .18);
 }

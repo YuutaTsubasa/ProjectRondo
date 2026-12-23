@@ -233,10 +233,11 @@ function buttresses(into: Triangles, from: DeckPoint, to: DeckPoint, out: PlanPo
 /** Streets lie this far above their terrace. */
 const PAINT_LIFT = .02;
 const TERRAIN_CELL = 2.5;
-function terrain(minX: number, maxX: number, minZ: number, maxZ: number): Triangles {
+/** `tuck` lowers what lies beyond the city's bounds. */
+function terrain(minX: number, maxX: number, minZ: number, maxZ: number, tuck = 0): Triangles {
   const into = triangles(), columns = Math.ceil((maxX - minX) / TERRAIN_CELL), rows = Math.ceil((maxZ - minZ) / TERRAIN_CELL);
   const points = Array.from({ length: rows + 1 }, (_, r) => Array.from({ length: columns + 1 }, (_, c): P3 => {
-    const x = minX + (maxX - minX) * c / columns, z = minZ + (maxZ - minZ) * r / rows; return [x, cityTerrainHeight(x, z), z];
+    const x = minX + (maxX - minX) * c / columns, z = minZ + (maxZ - minZ) * r / rows; return [x, cityTerrainHeight(x, z) - (x > CITY_BOUNDS.maxX || z > CITY_BOUNDS.maxZ ? tuck : 0), z];
   }));
   for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) {
     const corners = [points[r][c], points[r][c + 1], points[r + 1][c + 1], points[r + 1][c]] as const, heights = corners.map(p => p[1]);
@@ -349,7 +350,9 @@ export function buildCityGeometry(withField = true, dressed = false): CityGeomet
   for (const square of CITY_SQUARES) cap(paint, square.outline, square.y + PAINT_LIFT, COLORS.street);
   for (const street of CITY_STREETS) ribbon(paint, street.line.map(([x, z]) => [x, z, street.y] as const), street.half, COLORS.street, PAINT_LIFT);
   for (const m of CITY_MARKERS) prism(markers, circle(m.x, m.z, .35, 8), m.y, m.y + 3.2, COLORS[m.kind], COLORS[m.kind]);
-  const city = terrain(-112.5, CITY_BOUNDS.maxX + 10, FIELD_EDGE_Z, CITY_BOUNDS.maxZ + 10);
+  // In the region the continent's ground carries on from the city's: one cell of the city's tucks in just under it.
+  const past = withField ? 10 : 0;
+  const city = terrain(-112.5, CITY_BOUNDS.maxX + (past || 2.5), FIELD_EDGE_Z, CITY_BOUNDS.maxZ + (past || 2), past ? 0 : .15);
   const field = withField ? [terrain(MEADOW_BOUNDS.minX, CITY_BOUNDS.maxX + 10, -200, FIELD_EDGE_Z)] : [];
   return { solid: joined(shared, steps), collision: joined(shared, slopes), terrain: joined(city, ...field), paint, markers };
 }

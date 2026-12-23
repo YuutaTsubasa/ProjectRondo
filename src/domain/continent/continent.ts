@@ -209,6 +209,10 @@ export function continentHeight(x: number, z: number): number {
   const edgeY = coreEdgeHeight(edge.x, edge.z);
   return edgeY + (y - edgeY) * smooth(edge.distance / CORE_BLEND);
 }
+/** The bare ground anywhere on the land, the core's own inside it: no streets, stairs or piers. */
+export function landHeight(x: number, z: number): number {
+  return !inCore(x, z) ? continentHeight(x, z) : z < FIELD_EDGE_Z ? meadowHeight(x, z) : cityTerrainHeight(x, z);
+}
 /** Whether a point is on the continent outside the core. */
 export function onContinent(x: number, z: number): boolean {
   const b = CONTINENT_BOUNDS;

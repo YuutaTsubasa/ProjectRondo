@@ -7,7 +7,7 @@ vi.mock('../../src/presentation/region/regionScene',()=>({createRegionScene:fake
 vi.mock('@babylonjs/core/Engines/engine',()=>({Engine:class{runRenderLoop(fn:()=>void){fake.frame=fn;}getDeltaTime(){return 16;}resize(){fake.resize();}dispose(){fake.dispose();}}}));
 let app:ReturnType<typeof mount>|undefined;
 const settle=async()=>{flushSync();await new Promise(r=>setTimeout(r,0));flushSync();};
-const level=()=>({scene:{whenReadyAsync:vi.fn().mockResolvedValue(undefined),render:vi.fn(),resetLastAnimationTimeFrame:vi.fn()},player:{capsulePosition:()=>({x:0,y:1.3,z:-35})},audio:{play:vi.fn(),setMusicScene:vi.fn()},getLocationLabel:()=> '白色王城',setObjective:vi.fn(),showLetters:vi.fn(),suspendInput:vi.fn(),reset:vi.fn(),dispose:vi.fn()});
+const level=()=>({scene:{whenReadyAsync:vi.fn().mockResolvedValue(undefined),render:vi.fn(),resetLastAnimationTimeFrame:vi.fn()},player:{capsulePosition:()=>({x:0,y:1.3,z:-35})},audio:{play:vi.fn(),setMusicScene:vi.fn()},getLocationLabel:()=> '白色王城',setObjective:vi.fn(),showLetters:vi.fn(),sailIn:vi.fn(),watchKnight:vi.fn(),suspendInput:vi.fn(),reset:vi.fn(),dispose:vi.fn()});
 afterEach(async()=>{if(app)await unmount(app);app=undefined;document.body.innerHTML='';vi.clearAllMocks();vi.restoreAllMocks();vi.useRealTimers();});
 it('loads suspended for dialogue and skips stale frame after resuming',async()=>{
  const scene=level(),ready=vi.fn();fake.build.mockResolvedValue(scene);
