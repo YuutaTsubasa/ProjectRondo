@@ -1,6 +1,6 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import { createWalkGrid, type WalkGrid } from '../../domain/city/cityWalks';
+import { createWalkGrid, type Obstacle, type WalkGrid } from '../../domain/city/cityWalks';
 import { createTownsfolk, type Home, type Walker } from '../../domain/city/townsfolk';
 import { cityObstacles, citySpots } from './cityDressing';
 import { createFolkFigure, type FolkFigure, type FolkModel } from './folkFigure';
@@ -11,8 +11,8 @@ const RANGE = 70, POOL = 16;
 /** Feet are fitted to the slope only this close to the camera; further off the difference can't be seen. */
 const PLANT_RANGE = 25;
 
-/** The walk grid round the city's furniture, which the townsfolk and the letter round share. */
-export const createCityWalkGrid = (): WalkGrid => createWalkGrid(cityObstacles());
+/** The walk grid round the city's furniture and whoever else is `standing` about, which the townsfolk and the letter round share. */
+export const createCityWalkGrid = (standing: readonly Obstacle[] = []): WalkGrid => createWalkGrid([...cityObstacles(), ...standing]);
 /** The city's residents, drawn from the stage hosts' two models; `homes` are the houses' front steps. */
 export function createCityFolk(scene: Scene, homes: readonly Home[], models: readonly FolkModel[], grid: WalkGrid = createCityWalkGrid(), ground?: FootGround): { meshes: AbstractMesh[]; update(dt: number): void } {
   const folk = createTownsfolk(grid, homes, citySpots());
