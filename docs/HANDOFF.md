@@ -1400,6 +1400,7 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
 
 - Twelve models via Magnific/Tripo, about 7000 credits in all. The originals are in `Data/20_Assets/Art/2026-12-13_rondo-continent-models`.
 - `tools/continent/import-glb.py` packs them with a 1024 px texture cap and a `-far` copy.
+- `tools/town/shrink-surface-maps.mjs` then halves the normal and metal/roughness maps, here (512 px) and in `public/town` (1024 px). Entering the overworld took about 855 MB of textures and render targets before, 606 MB after, at 1024x768 (2026-12-24).
 - `continentTowns.ts` keeps plain solids for collision and shows greybox stand-ins until the models load. It then places one house model per town, the post office on each post lot, each town's landmark, and palms, snow pines or glow mushrooms round the edge.
 - `loadUnitModel` in `townModels.ts` loads any one-mesh GLB at a metre tall.
 
