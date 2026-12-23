@@ -24,7 +24,7 @@ import { START_DEAF } from './townGames/townGame';
 import { createFolkFigure, type FolkFigure, type FolkModel } from '../city/folkFigure';
 
 /** What the overlay shows. */
-export interface VolleyState { score: readonly [number, number]; target: number; phase: BeachMatch['phase']; winner: 0 | 1 | null; server: 0 | 1 }
+export interface VolleyState { score: readonly [number, number]; target: number; phase: BeachMatch['phase']; winner: 0 | 1 | null; server: 0 | 1; /** Who won the last point. */ scorer: 0 | 1 | null }
 export type VolleyCue = 'hit' | 'spike' | 'jump' | 'land' | 'score' | 'win' | 'whistle';
 
 const FRAME = 1 / 60, POINTS = 11;
@@ -167,7 +167,7 @@ export function createBeachVolleyball(scene: Scene, models: readonly FolkModel[]
   };
   const report = () => {
     if (!listener) return;
-    const state: VolleyState = { score: [...match.score] as [number, number], target: match.target, phase: match.phase, winner: match.winner, server: match.server };
+    const state: VolleyState = { score: [...match.score] as [number, number], target: match.target, phase: match.phase, winner: match.winner, server: match.server, scorer: match.lastScorer };
     const key = JSON.stringify(state);
     if (key !== lastReport) { lastReport = key; listener(state); }
   };
