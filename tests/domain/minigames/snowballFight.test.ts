@@ -27,6 +27,13 @@ function thrower(s: SnowState): SnowInput {
 }
 
 describe('snowball fight', () => {
+  it('finishes a throw still going when the game ends', () => {
+    const { s } = play(1, idle);
+    s.knight.throwing = .1;
+    for (let t = 0; t < .5; t += DT) stepSnowball(s, idle(), DT);
+    expect(s.knight.throwing).toBeNull(); expect(s.over).toBe(true);
+  });
+
   it('lets a knight who aims at risen children and ducks their throws score well and see the minute out', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const { s } = play(seed, thrower), result = snowballResult(s)!;

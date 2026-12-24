@@ -227,7 +227,7 @@ export function createSnowballFight(host: TownGameHost): TownGame {
     get playing() { return playing; },
     start(next) {
       session = next; game = createSnowball(Date.now()); playing = true; pendingThrow = false; finished = false; carry = 0; eye = null; lastHud = ''; ouch = 0;
-      controls.setEnabled(true); showPlay(true);
+      controls.begin(); showPlay(true);
       if (!knight) void host.knight('snowball-knight', () => motion).then(node => { knight = node; node.setEnabled(playing); place(0); });
       place(0); report();
     },

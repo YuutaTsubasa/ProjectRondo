@@ -7,7 +7,7 @@
  let {state,onRestart,onClose}:{state:VolleyState|null;onRestart:()=>void;onClose:()=>void}=$props();
  // The pad's face buttons by family: jump, hit, leave.
  const pad=$derived($inputStatus.family==='playstation'?{jump:'✕',hit:['□','○'],leave:'OPTIONS'}:{jump:'A',hit:['X','B'],leave:'START'});
- const message=$derived(!state?'':state.phase==='over'?(state.winner===0?'你贏了！':'對手獲勝'):state.phase==='ready'?(state.server===0?'你發球':'對手發球'):state.phase==='point'?'得分！':'');
+ const message=$derived(!state?'':state.phase==='over'?(state.winner===0?'你贏了！':'對手獲勝'):state.phase==='ready'?(state.server===0?'你發球':'對手發球'):state.phase==='point'?(state.scorer===0?'得分！':'失分'):'');
  const help=$derived<Control[]>($inputStatus.device==='gamepad'?[{keys:['左搖桿'],does:'移動'},{keys:[pad.jump],does:'跳'},{keys:pad.hit,does:'擊球'},{keys:[pad.leave],does:'離開'}]
   :$inputStatus.device==='touch'?[{keys:['擊球'],does:'空中＝扣殺，移動中＝飛撲'},{keys:['搖桿'],does:'扣殺方向'}]
   :[{keys:['WASD'],does:'移動'},{keys:['Space'],does:'跳'},{keys:['J'],does:'擊球'},{keys:['Esc'],does:'離開'}]);

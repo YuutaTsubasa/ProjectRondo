@@ -296,7 +296,7 @@ export function createDesertBike(host: TownGameHost): TownGame {
     get playing() { return playing; },
     start(next) {
       session = next; game = createBikeRace(Date.now()); playing = true; finished = false; carry = 0; eye = null; lastHud = '';
-      controls.setEnabled(true); showPlay(true);
+      controls.begin(); showPlay(true);
       if (!knight) void host.knight('bike-knight', () => motion).then(node => {
         // Seated on the blue bike, facing its front (the knight's own front is -Z).
         knight = node; node.parent = bikes[0].root; node.position.set(0, KNIGHT_SEAT.y, KNIGHT_SEAT.z); node.rotation.set(0, Math.PI, 0); node.setEnabled(playing);

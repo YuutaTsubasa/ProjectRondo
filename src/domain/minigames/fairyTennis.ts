@@ -126,9 +126,10 @@ export function createTennis(seed: number): TennisState {
 
 export function stepTennis(s: TennisState, input: TennisInput, dt: number): TennisState {
   s.events = [];
+  // Before the check for the end, so a swing still going at the last point is finished under the result.
+  for (const p of [s.you, s.fairy]) if (p.swing !== null) { p.swing += dt; if (p.swing >= TENNIS.swing) p.swing = null; }
   if (s.phase === 'over') return s;
   s.timer += dt;
-  for (const p of [s.you, s.fairy]) if (p.swing !== null) { p.swing += dt; if (p.swing >= TENNIS.swing) p.swing = null; }
   if (s.phase === 'point') { if (s.timer >= 1.6) serve(s); return s; }
   // The knight runs where the stick says; a swing starts on the button and meets a ball in reach within its window.
   const you = s.you, len = Math.hypot(input.x, input.y), k = len > 1 ? 1 / len : 1;

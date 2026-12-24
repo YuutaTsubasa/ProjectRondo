@@ -139,7 +139,7 @@ export function createFairyTennis(host: TownGameHost): TownGame {
     get playing() { return playing; },
     start(next) {
       session = next; game = createTennis(Date.now()); playing = true; pendingSwing = false; finished = false; carry = 0; eye = null; lastHud = '';
-      controls.setEnabled(true); showPlay(true);
+      controls.begin(); showPlay(true);
       if (!knight) void host.knight('tennis-knight', () => motion).then(node => { knight = node; node.setEnabled(playing); place(); });
       place(); report();
     },

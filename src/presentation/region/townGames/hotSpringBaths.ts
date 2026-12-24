@@ -316,7 +316,7 @@ export function createHotSpringInn(host: TownGameHost): TownGame {
     start(next) {
       session = next; game = createInn(Date.now()); playing = true; held = false; pendingAct = false; finished = false; carry = 0; lastHud = '';
       for (const id of [...views.keys()]) release(id);
-      controls.setEnabled(true); showPlay(true); pose(0); sizeSigns(); report();
+      controls.begin(); showPlay(true); pose(0); sizeSigns(); report();
     },
     stop() { playing = false; session = null; controls.setEnabled(false); showPlay(false); },
     suspend(on) { held = on; controls.setEnabled(playing && !on); },
