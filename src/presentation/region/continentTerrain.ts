@@ -15,7 +15,8 @@ import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugi
 import { CITY_BOUNDS, SEA_Y } from '../../domain/city/cityPlan';
 import { MEADOW_BOUNDS } from '../../domain/region/meadow';
 import { onDesertCourse } from '../../domain/minigames/desertBike';
-import { createGroundTile } from './groundMesh';
+import { createGroundTileSteps } from './groundMesh';
+import { finish, runFor, type Steps } from './spreadWork';
 import { coreDistance } from './groundPaint';
 import {
   CONTINENT_BOUNDS, TOWNS, VOLCANO, continentHeight, landWeights, nearestRoad,
@@ -27,6 +28,8 @@ interface Chunk {
   ground: Mesh | null; dressing: Mesh[]; body: PhysicsAggregate | null;
 }
 const SPACING = 2.5;
+/** Milliseconds a frame spent building: a share of the frame, so a slow machine still gets its land in good time. */
+const BUDGET = { least: 3, most: 10, share: .15 } as const;
 /** Metres from the player's ground position: drawn within DRAW, solid within SOLID. */
 const DRAW = 900, KEEP = 1000, SOLID = 140, LOOSEN = 220;
 
@@ -55,8 +58,8 @@ export function continentChunks(): Chunk[] {
   return chunks.filter(c => !openSea(c));
 }
 
-function buildGround(scene: Scene, chunk: Chunk, material: StandardMaterial): Mesh {
-  const ground = createGroundTile(scene, `continent-ground-${chunk.minX.toFixed(0)}-${chunk.minZ.toFixed(0)}`, chunk, SPACING, material);
+function* buildGround(scene: Scene, chunk: Chunk, material: StandardMaterial): Steps<Mesh> {
+  const ground = yield* createGroundTileSteps(scene, `continent-ground-${chunk.minX.toFixed(0)}-${chunk.minZ.toFixed(0)}`, chunk, SPACING, material);
   ground.freezeWorldMatrix();
   return ground;
 }
@@ -113,7 +116,7 @@ function createProps(scene: Scene) {
 type Props = ReturnType<typeof createProps>;
 
 /** Plants and stones for a chunk, from a hash of its corner so they never move between visits. */
-function dress(chunk: Chunk, props: Props): Mesh[] {
+function* dress(chunk: Chunk, props: Props): Steps {
   let seed = Math.abs(Math.floor(chunk.minX * 73856093) ^ Math.floor(chunk.minZ * 19349663)) || 1;
   const random = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
   const placed = new Map<Mesh, number[]>();
@@ -124,6 +127,7 @@ function dress(chunk: Chunk, props: Props): Mesh[] {
   };
   const area = (chunk.maxX - chunk.minX) * (chunk.maxZ - chunk.minZ);
   for (let n = 0; n < area / 45; n++) {
+    if (n % 32 === 0) yield;
     const x = chunk.minX + random() * (chunk.maxX - chunk.minX), z = chunk.minZ + random() * (chunk.maxZ - chunk.minZ);
     if (nearestRoad(x, z).distance < 6 || TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < t.radius + 6) || onDesertCourse(x, z, 1)) continue;
     const y = continentHeight(x, z), w = landWeights(x, z), roll = random(), size = .75 + random() * .6;
@@ -136,16 +140,17 @@ function dress(chunk: Chunk, props: Props): Mesh[] {
     else if (w.volcano > .55) { if (roll < .07) put(props.basalt, x, y, z, size * 1.6); }
     else if (w.ice > .55) { if (roll < .035) put(props.spike, x, y, z, size); else if (roll < .055) put(props.snowrock, x, y, z, size); }
   }
-  const meshes: Mesh[] = [];
   for (const [source, list] of placed) {
+    yield;
     const copy = source.clone(`${source.name}-${chunk.minX.toFixed(0)}-${chunk.minZ.toFixed(0)}`, null, true)!;
     // Thin instance buffers live on the geometry: each chunk needs its own, or the last chunk's plants show everywhere.
     copy.makeGeometryUnique();
     copy.isVisible = true; copy.thinInstanceSetBuffer('matrix', new Float32Array(list), 16, true);
     copy.isPickable = false; copy.alwaysSelectAsActiveMesh = false; copy.thinInstanceRefreshBoundingInfo(false);
-    meshes.push(copy);
+    releaseVertexCaches([copy]);
+    // Its ground may have been left behind and hidden while this was being worked out.
+    copy.setEnabled(chunk.ground!.isEnabled()); chunk.dressing.push(copy);
   }
-  return meshes;
 }
 
 /** The volcano's lava lake and the icefield's frozen lake: flat, unlit glows that read from afar. */
@@ -176,7 +181,10 @@ export function createContinentTerrain(scene: Scene, start: { x: number; z: numb
   createLakes(scene);
   const distance = (c: Chunk, x: number, z: number) => Math.hypot(Math.max(c.minX - x, 0, x - c.maxX), Math.max(c.minZ - z, 0, z - c.maxZ));
   const show = (chunk: Chunk, on: boolean) => { chunk.ground?.setEnabled(on); for (const m of chunk.dressing) m.setEnabled(on); };
-  const build = (chunk: Chunk) => { chunk.ground = buildGround(scene, chunk, material); chunk.dressing = dress(chunk, props); releaseVertexCaches([chunk.ground, ...chunk.dressing]); };
+  function* steps(chunk: Chunk): Steps { chunk.ground = yield* buildGround(scene, chunk, material); releaseVertexCaches([chunk.ground]); yield* dress(chunk, props); }
+  // The chunk being built a little each frame.
+  let job: { readonly chunk: Chunk; readonly steps: Steps } | null = null;
+  const build = (chunk: Chunk) => { if (job?.chunk === chunk) { finish(job.steps); job = null; } else finish(steps(chunk)); };
   // Solid ground under the player from the first frame, wherever they arrive.
   for (const chunk of chunks) if (distance(chunk, start.x, start.z) < SOLID) { build(chunk); chunk.body = new PhysicsAggregate(chunk.ground!, PhysicsShapeType.MESH, { mass: 0, friction: .8 }, scene); }
   let since = 1, revealed = false;
@@ -191,17 +199,15 @@ export function createContinentTerrain(scene: Scene, start: { x: number; z: numb
         if (d < SOLID && !chunk.body) { if (!chunk.ground) build(chunk); chunk.body = new PhysicsAggregate(chunk.ground!, PhysicsShapeType.MESH, { mass: 0, friction: .8 }, scene); show(chunk, true); }
         else if (d > LOOSEN && chunk.body) { chunk.body.dispose(); chunk.body = null; }
       }
-      // At most one new chunk drawn every few frames, nearest first, so walking on never stalls a frame for long.
-      if (since < 4) return;
-      since = 0;
-      let next: Chunk | null = null, nearest = Infinity;
-      for (const chunk of chunks) {
-        const d = distance(chunk, x, z);
-        if (chunk.ground) show(chunk, revealed || d < KEEP);
-        else if (d < DRAW && d < nearest) { next = chunk; nearest = d; }
+      if (since >= 4) { since = 0; for (const chunk of chunks) if (chunk.ground) show(chunk, revealed || distance(chunk, x, z) < KEEP); }
+      // The rest is built nearest first, a few milliseconds a frame, so no frame waits for a whole chunk.
+      if (!job) {
+        let next: Chunk | null = null, nearest = DRAW;
+        for (const chunk of chunks) { const d = distance(chunk, x, z); if (!chunk.ground && d < nearest) { next = chunk; nearest = d; } }
+        if (next) job = { chunk: next, steps: steps(next) };
       }
-      if (next) build(next);
+      if (job && runFor(job.steps, Math.max(BUDGET.least, Math.min(BUDGET.most, scene.getEngine().getDeltaTime() * BUDGET.share)))) job = null;
     },
-    revealAll() { revealed = true; for (const chunk of chunks) { if (!chunk.ground) build(chunk); show(chunk, true); } },
+    revealAll() { revealed = true; if (job) build(job.chunk); for (const chunk of chunks) { if (!chunk.ground) build(chunk); show(chunk, true); } },
   };
 }

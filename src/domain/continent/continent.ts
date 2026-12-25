@@ -139,25 +139,27 @@ const RELIEF: Record<LandId, (x: number, z: number) => number> = {
 
 /** How much each region owns this point: soft near the borders, whole far from them. */
 export function landWeights(x: number, z: number): Record<LandId, number> {
-  const distances = LANDS.map(land => Math.hypot(x - land.x, z - land.z)), nearest = Math.min(...distances);
-  const raw = distances.map(d => Math.exp(-(d - nearest) / 70)), total = raw.reduce((a, b) => a + b, 0);
-  return Object.fromEntries(LANDS.map((land, i) => [land.id, raw[i] / total])) as Record<LandId, number>;
+  // Asked for at every vertex of the ground, so it makes nothing but its answer.
+  const weights: Record<LandId, number> = { forest: 0, volcano: 0, desert: 0, ice: 0 };
+  let nearest = Infinity, total = 0;
+  for (const land of LANDS) nearest = Math.min(nearest, weights[land.id] = Math.hypot(x - land.x, z - land.z));
+  for (const land of LANDS) total += weights[land.id] = Math.exp(-(weights[land.id] - nearest) / 70);
+  for (const land of LANDS) weights[land.id] /= total;
+  return weights;
 }
 export function landAt(x: number, z: number): Land {
   const weights = landWeights(x, z);
   return LANDS.reduce((best, land) => weights[land.id] > weights[best.id] ? land : best, LANDS[0]);
 }
 
-function segmentPoint(x: number, z: number, [ax, az]: readonly [number, number], [bx, bz]: readonly [number, number]) {
-  const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-  return { x: ax + dx * t, z: az + dz * t };
-}
 /** The nearest point on any road outside the core, and how far it is. */
 export function nearestRoad(x: number, z: number): { x: number; z: number; distance: number } {
-  let best = { x, z, distance: Infinity };
+  const best = { x, z, distance: Infinity };
   for (const { path } of CONTINENT_ROADS) for (let i = 1; i < path.length; i++) {
-    const p = segmentPoint(x, z, path[i - 1], path[i]), distance = Math.hypot(x - p.x, z - p.z);
-    if (distance < best.distance) best = { ...p, distance };
+    const ax = path[i - 1][0], az = path[i - 1][1], dx = path[i][0] - ax, dz = path[i][1] - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    const px = ax + dx * t, pz = az + dz * t, distance = Math.hypot(x - px, z - pz);
+    if (distance < best.distance) { best.x = px; best.z = pz; best.distance = distance; }
   }
   return best;
 }
@@ -168,9 +170,10 @@ function wildHeight(x: number, z: number, roadDistance: number): number {
   let y = 0;
   for (const land of LANDS) y += weights[land.id] * RELIEF[land.id](x, z);
   // A ridge where two regions meet, broken wherever a road crosses and fading out by the towns.
-  const sorted = LANDS.map(land => Math.hypot(x - land.x, z - land.z)).sort((a, b) => a - b);
-  const town = Math.min(...TOWNS.map(t => Math.hypot(x - t.x, z - t.z) - t.radius));
-  y += 32 * Math.exp(-(((sorted[1] - sorted[0]) / 46) ** 2)) * smooth((roadDistance - 10) / 45) * smooth((town - 20) / 60);
+  let first = Infinity, second = Infinity, town = Infinity;
+  for (const land of LANDS) { const d = Math.hypot(x - land.x, z - land.z); if (d < first) { second = first; first = d; } else if (d < second) second = d; }
+  for (const t of TOWNS) town = Math.min(town, Math.hypot(x - t.x, z - t.z) - t.radius);
+  y += 32 * Math.exp(-(((second - first) / 46) ** 2)) * smooth((roadDistance - 10) / 45) * smooth((town - 20) / 60);
   // The coast: here and there a line of hills stands back from it as a headland; then the land runs down to the
   // sea floor all round, west, south and north as on the city's east shore.
   const inside = coastInside(x, z), along = Math.atan2(z - COAST.z, x - COAST.x);
