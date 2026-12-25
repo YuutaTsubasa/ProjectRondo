@@ -25,10 +25,10 @@ import { cityPlace, createSkyline, type SceneryModels } from './speedScenery';
 /** The country reaches this far past the route: inside the sky dome and the camera's far plane as speedScene sets them outdoors. */
 const CHUNK = 80, TILE = 80, GRID = 5, COARSE = 40, FAR = 2000;
 /** Scenery is drawn in stretches this long, so a stretch out of sight is not drawn at all. */
-const STRETCH = 250;
+export const STRETCH = 250;
 
 type Theme = 'meadow' | 'coast';
-type Place = readonly [x: number, y: number, z: number, yaw: number, scale: number, stretch?: number];
+export type Place = readonly [x: number, y: number, z: number, yaw: number, scale: number, stretch?: number];
 
 /**
  * Outside the city: a path laid on the meadow, or a boardwalk along the beach and cliffs, over ground built from
@@ -160,7 +160,7 @@ function createGround(kit: SpeedKit, ground: SpeedGround, theme: Theme): void {
 }
 
 /** A boardwalk's planks, laid across the way: 16 to a 3 m repeat, butted at staggered joints. */
-function planks(kit: SpeedKit): PBRMaterial {
+export function planks(kit: SpeedKit): PBRMaterial {
   const size = 256, random = rng(5150), bytes = new Uint8Array(size * size * 4), rows = 16, tall = size / rows;
   const tones = Array.from({ length: rows * 2 }, () => .82 + random() * .3), joints = Array.from({ length: rows }, () => Math.floor(random() * size));
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -315,7 +315,7 @@ function createObstacle(kit: SpeedKit, o: Obstacle, theme: Theme, paint: { red: 
 }
 
 /** One mesh per stretch of route, each drawing a copy of `template` at every place, so stretches out of sight cost nothing. */
-function scatter(kit: SpeedKit, template: Mesh, places: readonly Place[], cast: boolean): void {
+export function scatter(kit: SpeedKit, template: Mesh, places: readonly Place[], cast: boolean): void {
   const groups = new Map<number, Place[]>();
   for (const place of places) { const k = place[5] ?? 0; const list = groups.get(k); if (list) list.push(place); else groups.set(k, [place]); }
   const data = VertexData.ExtractFromMesh(template), size = new Vector3(), at = new Vector3(), turn = new Quaternion(), m = new Matrix();
@@ -359,7 +359,7 @@ const lumps = (kit: SpeedKit, name: string, seed: number, low: Color3, high: Col
 };
 
 /** A sprig of five small flowers on stems, in two colours: a ring of petals round a yellow eye. */
-function flowers(kit: SpeedKit, name: string, a: string, b: string): Mesh {
+export function flowers(kit: SpeedKit, name: string, a: string, b: string): Mesh {
   const random = rng(name.length * 97), positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
   const stem = new Color3(.36, .6, .22), eye = new Color3(1, .82, .3);
   const vertex = (x: number, y: number, z: number, c: Color3) => { positions.push(x, y, z); normals.push(0, 1, 0); colors.push(c.r, c.g, c.b, 1); return positions.length / 3 - 1; };

@@ -1,5 +1,6 @@
 import { OUTDOOR_SPEED_STAGES } from './outdoorStages';
-import { TOWN_SPEED_STAGES } from './townStages';
+import { FOREST_DREAM } from './forestStage';
+import { CITY_DREAM } from './townStages';
 import type { StageId } from '../stage/stageIds';
 import { coins, createSpeedStage, crossing, crystal, guard, high, layOut, low, pillar, railSet, spike, spring, springUp, type SpeedStage } from './speedStage';
 
@@ -146,7 +147,9 @@ const crown = createSpeedStage({
 ]));
 
 export const SPEED_STAGES: readonly (SpeedStage & { readonly id: StageId })[] = [skyway, colonnade, terraces, starway, crown];
-export { OUTDOOR_SPEED_STAGES, TOWN_SPEED_STAGES };
+/** Each region's main stage. */
+export const TOWN_SPEED_STAGES: readonly (SpeedStage & { readonly id: StageId })[] = [CITY_DREAM, FOREST_DREAM];
+export { OUTDOOR_SPEED_STAGES };
 /** Finds a course in the city or outside it. */
 export function getSpeedStage(id = 'course'): SpeedStage {
   const stage = [...SPEED_STAGES, ...OUTDOOR_SPEED_STAGES, ...TOWN_SPEED_STAGES].find(s => s.id === id);

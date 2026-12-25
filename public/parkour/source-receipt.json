@@ -1,0 +1,104 @@
+{
+  "generator": "Blender glTF import and export; see tools/continent/import-glb.py",
+  "assets": [
+    {
+      "kind": "bounce-mushroom",
+      "file": "bounce-mushroom.glb",
+      "creation": "01a2af16-fce2-79ca-a84a-a1ecd314b986",
+      "sourceFile": "bounce-mushroom.glb",
+      "sourceSha256": "9aefb4293e9099f2da683f623c28b2a31f938c24f04d2c7cd4f260850466ff0e",
+      "sha256": "28ca7d89b5a344c953dfd7441973ef14ed453a8f5c7d75908a9313587c5016bc",
+      "triangles": 6000,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "fallen-log",
+      "file": "fallen-log.glb",
+      "creation": "01a2af18-ca1b-764d-b7e5-4b992e7957d3",
+      "sourceFile": "fallen-log.glb",
+      "sourceSha256": "9fb9209a7e08bd4249fc946f99f120376e1b8a85c67b74a94c380a0dd90ded05",
+      "sha256": "06684dc3107f7892ce698972f674c0659c7d0678b43a7ca324ab3bd0f8299f6c",
+      "triangles": 5000,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "bramble-pillar",
+      "file": "bramble-pillar.glb",
+      "creation": "01a2af1a-4899-771f-a64b-ff251fe11b0f",
+      "sourceFile": "bramble-pillar.glb",
+      "sourceSha256": "7acbb337ad435ccc91131e61ebfb1e4d02526bc1759778b966448858fd55c99f",
+      "sha256": "490ba61af54b00a9dd4e0d52f916651e9877b5b0d9a82c6d09ad31356eaa79a9",
+      "triangles": 7000,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "bramble-spike",
+      "file": "bramble-spike.glb",
+      "creation": "01a2af1b-9bb0-77f0-aa38-46619ca63961",
+      "sourceFile": "bramble-spike.glb",
+      "sourceSha256": "aa13ccd196fa14c4ce47ff062189190a785e3e16d035acf1cdce97ad244895a4",
+      "sha256": "ed5b43d4423c1aa604b4d86949188bc0b713799aa00fb6cab41f1548fef54668",
+      "triangles": 4999,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "tree-house",
+      "file": "tree-house.glb",
+      "creation": "01a2af1d-5d74-7d15-bd81-923169e3792f",
+      "sourceFile": "tree-house.glb",
+      "sourceSha256": "053b4b448b7efd00795095f5d4577c54692b2129fb88bb1587bb1af87c59a527",
+      "sha256": "60098a89fb4f2065dc38e44a0a2751117a197cf4dee3c2d9d6026f8a35d9cc84",
+      "triangles": 9856,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "city-obelisk",
+      "file": "city-obelisk.glb",
+      "creation": "01a2af1e-9faf-7ec7-bddd-bfdcf0c6c6b2",
+      "sourceFile": "city-obelisk.glb",
+      "sourceSha256": "5435a69b5dec10204a8e06e3f39ea614a1c82d3f8cb7cc3f23a30de5669a2322",
+      "sha256": "e220f2f0fd5b79cd5d68f6932cdd7a5280b392d533b15025d25b3f3dd6c29f97",
+      "triangles": 6000,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "city-hurdle",
+      "file": "city-hurdle.glb",
+      "creation": "01a2af1f-8dd1-70f6-b8a6-2faaeb99fe9f",
+      "sourceFile": "city-hurdle.glb",
+      "sourceSha256": "725a047314c096f6c48a00cfb7553865fe778f74e036e104625825180758fb05",
+      "sha256": "4dfc2e2b8ad0f0466bf555ab7e997a14afd678b26b2642b291edf1d358443a14",
+      "triangles": 6000,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "city-spring",
+      "file": "city-spring.glb",
+      "creation": "01a2af20-ac34-75bf-b162-31c9f0e25413",
+      "sourceFile": "city-spring.glb",
+      "sourceSha256": "65a4b6b241834039931d0c768044d50a109b7503e9257c4b8697770a5844adf0",
+      "sha256": "eb232eab47476aa0d52c1e8f7ce13d270f2ca7b0aaf91554417ae4b7f6cceaf4",
+      "triangles": 6998,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "city-spike",
+      "file": "city-spike.glb",
+      "creation": "01a2af22-507f-79e7-ab15-5f54583e2cf9",
+      "sourceFile": "city-spike.glb",
+      "sourceSha256": "cab978ae19e30e377f204df3fb245de645c220cfb22233612131f64fb31c13c8",
+      "sha256": "54cd7b9b682356c0fec1c4f24294b9457d2ad8d37e46ca0f5d70d04cf489ef52",
+      "triangles": 5000,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    }
+  ]
+}

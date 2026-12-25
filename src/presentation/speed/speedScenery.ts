@@ -10,6 +10,14 @@ import { createBeveledBox, createColumn, createDome } from '../palace/palaceArch
 import type { PalaceMaterials } from '../palace/palaceMaterials';
 import { merge } from './speedMerge';
 
+/** Things a stage puts on the road, one set for each kind of place. */
+export const CITY_PROPS = ['city-obelisk', 'city-hurdle', 'city-spring', 'city-spike'] as const;
+export const FOREST_PROPS = ['bounce-mushroom', 'fallen-log', 'bramble-pillar', 'bramble-spike', 'tree-house'] as const;
+export type SpeedPropKind = (typeof CITY_PROPS | typeof FOREST_PROPS)[number];
+export type SpeedProps = Partial<Readonly<Record<SpeedPropKind, TownModel>>>;
+export const FOREST_MODELS = ['great-tree', 'mushroom-house', 'glow-mushrooms'] as const;
+export type ForestModel = (typeof FOREST_MODELS)[number];
+
 /** The white city's buildings that dress a stage. */
 export interface SceneryModels {
   readonly tower: TownModel;
@@ -18,6 +26,10 @@ export interface SceneryModels {
   readonly wing: TownModel;
   /** A dream's own: the houses, shops and harbour houses it lines its streets and quays with. */
   readonly street?: readonly TownModel[];
+  /** What stands on the road, by the name of its model in `public/parkour`. */
+  readonly props?: SpeedProps;
+  /** The forest's own houses, trees and mushrooms. */
+  readonly forest?: Readonly<Record<ForestModel, TownModel>>;
 }
 type RoutePoint = { readonly x: number; readonly z: number; readonly heading: number };
 type Add = (mesh: Mesh, x: number, y: number, z: number, material: PBRMaterial, yaw?: number) => void;

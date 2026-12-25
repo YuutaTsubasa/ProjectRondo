@@ -1,3 +1,4 @@
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
@@ -58,6 +59,14 @@ export interface SpeedKit {
   box(width: number, height: number, depth: number, material: PBRMaterial): Mesh;
   column(height: number, radius: number, material: PBRMaterial): Mesh;
   strip(material: PBRMaterial, fill: (strip: Strip) => void): Mesh;
+}
+
+/** An obstacle made of loaded models: an empty mesh carries them, so that a pillar that slides from side to side can be moved. */
+export function propObstacle(kit: SpeedKit, name: string, s: number, parts: readonly { readonly model: AbstractMesh; readonly x?: number; readonly y?: number }[]): Mesh {
+  const holder = new Mesh(name, kit.scene);
+  holder.isPickable = false;
+  for (const { model, x = 0, y = 0 } of parts) { model.unfreezeWorldMatrix(); model.parent = holder; model.position.set(x, y, 0); kit.casters.push({ s, mesh: model as Mesh }); }
+  return holder;
 }
 
 export function createSpeedKit(scene: Scene, stage: SpeedStage): SpeedKit {

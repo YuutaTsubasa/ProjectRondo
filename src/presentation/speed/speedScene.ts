@@ -18,7 +18,8 @@ import { driveKnightAnimation, loadKnight } from '../babylon/knight';
 import { createAtmosphere } from '../babylon/postProcessing';
 import { createShadows } from '../babylon/shadows';
 import { exposeDevHandle } from '../babylon/devHandles';
-import { loadTownModel } from '../city/townModels';
+import { loadTownModel, loadUnitModel, type TownModel } from '../city/townModels';
+import { CITY_PROPS, FOREST_MODELS, FOREST_PROPS, type ForestModel, type SpeedProps } from './speedScenery';
 import { createFootingMap } from '../../domain/region/shoreMap';
 import { createTownSea } from '../town/townSea';
 import { createHubAudio } from '../audio/hubAudio';
@@ -32,7 +33,7 @@ import { loadSpeedGuards } from './speedGuards';
 import { createSpeedInput } from './speedInput';
 import { createSpeedStance } from './speedStance';
 import { SPEED_SEA_Y, createSpeedWorld } from './speedWorld';
-import { dressDreamDay } from './dreamSky';
+import { dressDreamDay, dressForestDay } from './dreamSky';
 import { ROOM_CELL } from '../../domain/puzzle/roomWalk';
 
 /** Metres behind and above the feet. The height clears the top of a high beam, which the camera passes straight over. */
@@ -98,7 +99,10 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     const [tower, townhouse, villa, wing] = await Promise.all((['tower', 'townhouse', 'villa', 'palace-wing'] as const).map(kind => loadTownModel(scene, kind)));
     // A dream lines its streets and harbour with the rest of the city's houses.
     const street = stage.theme === 'dream' ? await Promise.all((['house', 'shop', 'harbour-house'] as const).map(kind => loadTownModel(scene, kind))) : [];
-    const shadows = createShadows(sun, camera, { maxZ: 90, cascades: 2 }), world = createSpeedWorld(scene, stage, { tower, townhouse, villa, wing, street });
+    const load = async <K extends string>(folder: string, kinds: readonly K[]) => Object.fromEntries(await Promise.all(kinds.map(async kind => [kind, await loadUnitModel(scene, `/${folder}/${kind}.glb`, kind)] as const)));
+    const props: SpeedProps | undefined = stage.theme === 'forest' ? await load('parkour', FOREST_PROPS) : stage.theme === 'city' || stage.theme === 'dream' ? await load('parkour', CITY_PROPS) : undefined;
+    const forest = stage.theme === 'forest' ? await load('continent', FOREST_MODELS) as Record<ForestModel, TownModel> : undefined;
+    const shadows = createShadows(sun, camera, { maxZ: 90, cascades: 2 }), world = createSpeedWorld(scene, stage, { tower, townhouse, villa, wing, street, props, forest });
     const sound = createSpeedAudio(), music = sound.prepare();
     // A failed download is reported at the readiness wait below.
     owned.push(sound); music.catch(() => {});
@@ -110,6 +114,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     createClouds(scene); createAtmosphere(scene, camera); applyClearDay(scene, sun); scene.fogDensity = .0014;
     if (stage.theme === 'meadow' || stage.theme === 'coast') dressOutdoorDay(scene, camera, stage.theme);
     if (stage.theme === 'dream') dressDreamDay(scene);
+    if (stage.theme === 'forest') { createWind(scene); dressForestDay(scene); }
 
     let run = createSpeedRun(stage);
     const root = new TransformNode('player', scene), aim = createAim(scene);

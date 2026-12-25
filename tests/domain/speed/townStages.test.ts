@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { TOWN_SPEED_STAGES } from '../../../src/domain/speed/townStages';
+import { CITY_DREAM } from '../../../src/domain/speed/townStages';
+import { FOREST_DREAM } from '../../../src/domain/speed/forestStage';
+import { TOWN_SPEED_STAGES } from '../../../src/domain/speed/speedStages';
 import { SPEED, createSpeedRun, homingTarget, restartAt, skipRoom, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../../src/domain/speed/speedRun';
 import { pilot } from '../../../src/domain/speed/speedPilot';
 import { DREAM_ROOMS, startState } from '../../../src/domain/puzzle/pushRoom';
@@ -49,7 +51,16 @@ describe.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('dream stage %s', 
   });
   it('is long enough to be a main stage', () => {
     expect(stage.length).toBeGreaterThan(3000);
-    expect(stage.scenes?.map(([, scene]) => scene)).toEqual(['street', 'harbour', 'cliff', 'tower', 'street']);
+  });
+  it('keeps its parts out of each other\'s way, but for the climb round its tower', () => {
+    // The first and last turns stand on the way in and out, a lap or more below or above them. A knight's jump and its own
+    // height come to under 5 m.
+    const [from, to] = stage.circled!;
+    for (let a = 0; a < stage.length; a += 10) for (let b = a + 80; b < stage.length; b += 10) {
+      if (a >= from && b <= to) continue;
+      const p = stage.at(a), q = stage.at(b);
+      if (Math.hypot(p.x - q.x, p.z - q.z) < 30) expect(Math.abs(p.y - q.y), `${a} and ${b}`).toBeGreaterThan(6);
+    }
   });
   it('holds the knight to the line in side-on stretches, and puts everything within reach', () => {
     const run = createSpeedRun(stage), side = stage.sides[0];
@@ -66,6 +77,55 @@ describe.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('dream stage %s', 
     for (const o of [...stage.obstacles.filter(o => o.kind !== 'spike'), ...stage.targets.filter(t => t.kind === 'guard'), ...stage.pads, ...stage.springs, ...stage.gates]) {
       expect(stage.roadAt(o.s), String(o.s)).toBeDefined();
     }
+  });
+  it('rides a rail back when the knight comes down on it facing back', () => {
+    const rail = stage.rails[0], s = (rail.from + rail.to) / 2, run = createSpeedRun(stage);
+    Object.assign(run, { s, d: rail.d, y: stage.at(s).y + .02, mode: 'air', up: -5, v: -5, dir: -1, railCool: 0 });
+    stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
+    expect(run.mode).toBe('rail');
+    expect(run.v).toBeLessThanOrEqual(-SPEED.railMin);
+    for (let i = 0; i < 600 && run.mode === 'rail'; i++) stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
+    expect(run.mode).toBe('air');
+    expect(run.s).toBeLessThanOrEqual(rail.from + 1);
+  });
+  it('homes onto a spring, which throws the knight on', () => {
+    const spring = stage.springs[0], s = spring.s - 8, run = createSpeedRun(stage);
+    Object.assign(run, { s, d: 0, y: stage.at(spring.s).y + 4, mode: 'air', up: 0, v: 10, dir: 1 });
+    expect(homingTarget(run)).toBe(stage.targets.length);
+    const events: SpeedEvent[] = [];
+    events.push(...stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: true, slide: false, boost: false }, 1 / 60));
+    for (let i = 0; i < 120 && !events.includes('spring'); i++) events.push(...stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60));
+    expect(events).toContain('spring');
+    expect(run.up).toBeGreaterThan(0);
+  });
+  it('leads no line of coins into a pillar or spikes', () => {
+    for (const c of stage.coins) for (const o of stage.obstacles) {
+      const ahead = o.s - c.s;
+      if (o.kind === 'pillar' || o.kind === 'spike') expect(ahead > 0 && ahead < 12 && Math.abs(o.d - c.d) < o.half + .8, `coin at ${c.s}`).toBe(false);
+    }
+  });
+  it('homes back the way the knight faces', () => {
+    const run = createSpeedRun(stage), guard = stage.targets.findIndex(t => t.kind === 'guard'), t = stage.targets[guard];
+    Object.assign(run, { s: t.s + 8, d: t.d, y: stage.at(t.s + 8).y + 2, mode: 'air', up: 0, v: -10, dir: -1 });
+    stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: true, slide: false, boost: false }, 1 / 60);
+    expect(run.target).toBe(guard);
+    for (let i = 0; i < 60 && !run.downTargets.has(guard); i++) stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
+    expect(run.downTargets.has(guard)).toBe(true);
+    expect(run.v).toBeLessThan(0);
+  });
+  it('explains each kind of gate before the first of it', () => {
+    for (const kind of ['lock', 'drop'] as const) {
+      const first = Math.min(...stage.gates.filter(g => g.kind === kind).map(g => g.s)), hint = stage.hints.find(h => h.move === kind);
+      expect(hint, kind).toBeDefined();
+      expect(hint!.s).toBeLessThan(first - 50);
+    }
+  });
+});
+
+describe('the white city\'s dream', () => {
+  const stage = CITY_DREAM;
+  it('goes through the city\'s streets, harbour, cliffs and tower', () => {
+    expect(stage.scenes?.map(([, scene]) => scene)).toEqual(['street', 'harbour', 'cliff', 'tower', 'street']);
   });
   it('walks into each room on the road in turn, solved with the stick, and runs on out of its exit', () => {
     expect(stage.doors.map(d => d.room.plan.name)).toEqual(DREAM_ROOMS.map(r => r.name));
@@ -114,46 +174,34 @@ describe.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('dream stage %s', 
     expect(run.boosting).toBe(true);
     expect(run.energy).toBeLessThan(1);
   });
-  it('rides a rail back when the knight comes down on it facing back', () => {
-    const rail = stage.rails[0], s = (rail.from + rail.to) / 2, run = createSpeedRun(stage);
-    Object.assign(run, { s, d: rail.d, y: stage.at(s).y + .02, mode: 'air', up: -5, v: -5, dir: -1, railCool: 0 });
-    stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
-    expect(run.mode).toBe('rail');
-    expect(run.v).toBeLessThanOrEqual(-SPEED.railMin);
-    for (let i = 0; i < 600 && run.mode === 'rail'; i++) stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
-    expect(run.mode).toBe('air');
-    expect(run.s).toBeLessThanOrEqual(rail.from + 1);
+});
+
+describe('the forest\'s dream', () => {
+  const stage = FOREST_DREAM;
+  it('is longer than the city\'s and goes through its six acts', () => {
+    expect(stage.length).toBeGreaterThan(CITY_DREAM.length);
+    expect(stage.scenes?.map(([, scene]) => scene)).toEqual(['grove', 'hollow', 'lake', 'canopy', 'great-tree', 'crown']);
   });
-  it('homes onto a spring, which throws the knight on', () => {
-    const spring = stage.springs[0], s = spring.s - 8, run = createSpeedRun(stage);
-    Object.assign(run, { s, d: 0, y: stage.at(spring.s).y + 4, mode: 'air', up: 0, v: 10, dir: 1 });
-    expect(homingTarget(run)).toBe(stage.targets.length);
-    const events: SpeedEvent[] = [];
-    events.push(...stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: true, slide: false, boost: false }, 1 / 60));
-    for (let i = 0; i < 120 && !events.includes('spring'); i++) events.push(...stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60));
-    expect(events).toContain('spring');
-    expect(run.up).toBeGreaterThan(0);
-  });
-  it('leads no line of coins into a pillar or spikes', () => {
-    for (const c of stage.coins) for (const o of stage.obstacles) {
-      const ahead = o.s - c.s;
-      if (o.kind === 'pillar' || o.kind === 'spike') expect(ahead > 0 && ahead < 12 && Math.abs(o.d - c.d) < o.half + .8, `coin at ${c.s}`).toBe(false);
+  it.each(['蕈之谷', '大蕈傘'])('carries the knight from mushroom to mushroom at %s whatever the stick and the boost do', label => {
+    const from = stage.checkpoints.findIndex(c => c.label === label), hops = stage.springs.filter(p => p.guided && p.s > stage.checkpoints[from].s && p.s < stage.checkpoints[from].s + 200);
+    expect(hops.length).toBeGreaterThanOrEqual(3);
+    for (const input of [{ x: 0, y: 1, boost: true }, { x: 0, y: 1, boost: false }, { x: 0, y: 0, boost: false }, { x: 1, y: 1, boost: true }]) {
+      const run = createSpeedRun(stage), events: SpeedEvent[] = [];
+      Object.assign(run, { s: hops[0].s - 6, y: stage.at(hops[0].s - 6).y, v: 20 });
+      for (let i = 0; i < 60 * 8 && run.s < hops.at(-1)!.s + 24 && !run.falls; i++) {
+        // On the cap the stick runs on, so that the test is of the flight.
+        events.push(...stepSpeedRun(run, { jump: false, attack: false, slide: false, ...input, y: run.mode === 'ground' ? 1 : input.y }, 1 / 60));
+      }
+      expect([events.filter(e => e === 'spring').length, run.falls], JSON.stringify(input)).toEqual([hops.length, 0]);
     }
   });
-  it('homes back the way the knight faces', () => {
-    const run = createSpeedRun(stage), guard = stage.targets.findIndex(t => t.kind === 'guard'), t = stage.targets[guard];
-    Object.assign(run, { s: t.s + 8, d: t.d, y: stage.at(t.s + 8).y + 2, mode: 'air', up: 0, v: -10, dir: -1 });
-    stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: true, slide: false, boost: false }, 1 / 60);
-    expect(run.target).toBe(guard);
-    for (let i = 0; i < 60 && !run.downTargets.has(guard); i++) stepSpeedRun(run, { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
-    expect(run.downTargets.has(guard)).toBe(true);
-    expect(run.v).toBeLessThan(0);
-  });
-  it('explains each kind of gate before the first of it', () => {
-    for (const kind of ['lock', 'drop'] as const) {
-      const first = Math.min(...stage.gates.filter(g => g.kind === kind).map(g => g.s)), hint = stage.hints.find(h => h.move === kind);
-      expect(hint, kind).toBeDefined();
-      expect(hint!.s).toBeLessThan(first - 50);
-    }
+  it('lets go of the knight when the stick is held back', () => {
+    const hop = stage.springs.find(p => p.guided)!, run = createSpeedRun(stage);
+    Object.assign(run, { s: hop.s - 1, y: stage.at(hop.s - 1).y, v: 20 });
+    stepSpeedRun(run, { x: 0, y: 1, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
+    expect(run.guided).toBe(true);
+    for (let i = 0; i < 12; i++) stepSpeedRun(run, { x: 0, y: -1, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
+    expect(run.guided).toBe(false);
+    expect(run.v).toBeLessThan(hop.forward);
   });
 });
