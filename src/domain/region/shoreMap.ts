@@ -39,7 +39,7 @@ export function createShoreMap(): ShoreMap {
   // Two sweeps of a chamfer transform.
   const relax = (x: number, z: number, dx: number, dz: number) => {
     if (x + dx < 0 || x + dx >= width || z + dz < 0 || z + dz >= height) return;
-    const i = z * width + x; distance[i] = Math.min(distance[i], distance[(z + dz) * width + x + dx] + Math.hypot(dx, dz));
+    const i = z * width + x; distance[i] = Math.min(distance[i], distance[(z + dz) * width + x + dx] + (dx && dz ? Math.SQRT2 : 1));
   };
   for (let z = 0; z < height; z++) for (let x = 0; x < width; x++) { relax(x, z, -1, 0); relax(x, z, -1, -1); relax(x, z, 0, -1); relax(x, z, 1, -1); }
   for (let z = height - 1; z >= 0; z--) for (let x = width - 1; x >= 0; x--) { relax(x, z, 1, 0); relax(x, z, 1, 1); relax(x, z, 0, 1); relax(x, z, -1, 1); }

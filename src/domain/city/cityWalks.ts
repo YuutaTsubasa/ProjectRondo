@@ -1,4 +1,4 @@
-import { CITY_DECKS, CITY_LOTS, CITY_TERRACES, deckHeight, insideOutline, type PlanPoint } from './cityPlan';
+import { CITY_DECKS, deckHeight, onCityLot, terraceHeight, type PlanPoint } from './cityPlan';
 
 /** Where townsfolk can walk: one-metre cells over the city's terraces and solid decks, kept a metre off every edge. */
 export interface WalkGrid {
@@ -21,9 +21,8 @@ export type Obstacle = readonly [x: number, z: number, radius: number];
 
 /** Raw walking height at a point: the highest terrace or solid deck there, unless a building stands on it. */
 function surface(x: number, z: number, decks: typeof CITY_DECKS): number {
-  if (CITY_LOTS.some(lot => insideOutline(x, z, lot.outline))) return NaN;
-  let best = NaN;
-  for (const t of CITY_TERRACES) if (insideOutline(x, z, t.outline) && !(t.y <= best)) best = t.y;
+  if (onCityLot(x, z)) return NaN;
+  let best = terraceHeight(x, z) ?? NaN;
   for (const deck of decks) { const h = deckHeight(deck, x, z); if (h !== null && !(h <= best)) best = h; }
   return best;
 }

@@ -26,12 +26,16 @@ function rockHeight(): Float32Array {
   return height;
 }
 
+/** The mineral grain under every bond, worked out once: a city lays four kinds of stone over it. */
+let mineral: Uint8Array | undefined;
+const grainOf = () => mineral ??= createStoneSurfaceData(SIZE).albedo.filter((_, i) => i % 4 === 0);
+
 function lay(kind: keyof typeof BONDS, height: Float32Array, albedo: Uint8Array): void {
-  const { across, up, joint, relief, tone } = BONDS[kind], grain = createStoneSurfaceData(SIZE).albedo, wide = SIZE / across, tall = SIZE / up;
+  const { across, up, joint, relief, tone } = BONDS[kind], grain = grainOf(), wide = SIZE / across, tall = SIZE / up;
   for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
     const row = Math.floor(y / tall), along = (x + (row % 2) * wide / 2) % SIZE, block = Math.floor(along / wide);
     const u = along - block * wide, v = y - row * tall, edge = Math.min(u, wide - u, v, tall - v), face = Math.min(1, edge / (joint * 2));
-    const hash = Math.imul(row * 31 + block * 17 + 7, 2654435761) >>> 24, i = y * SIZE + x, stone = grain[i * 4];
+    const hash = Math.imul(row * 31 + block * 17 + 7, 2654435761) >>> 24, i = y * SIZE + x, stone = grain[i];
     // Slates overlap downwards, so each one is thickest at its lower edge.
     height[i] = face * relief + (kind === 'slate' ? (1 - v / tall) * 1.6 : 0) + (stone - 224) * .002;
     const shade = Math.max(0, Math.min(255, 228 + (stone - 235) * .35 + (hash / 255 - .5) * tone * 2 - (1 - face) * 54));
@@ -49,9 +53,12 @@ function surface(kind: Masonry) {
   return { albedo, normal };
 }
 
-/** White-city stonework with real joints. Meshes bring UVs in metres / MASONRY_METRES, and their tint as vertex or albedo colour. */
-export function createMasonry(scene: Scene, kind: Masonry): PBRMaterial {
-  const data = surface(kind), material = new PBRMaterial(`masonry-${kind}`, scene);
+/** White-city stonework with real joints. Meshes bring UVs in metres / MASONRY_METRES, and their tint as vertex or albedo colour. `like` is the same stone already made, to share its textures. */
+export function createMasonry(scene: Scene, kind: Masonry, like?: PBRMaterial): PBRMaterial {
+  const material = new PBRMaterial(`masonry-${kind}`, scene);
+  material.roughness = kind === 'slate' ? .6 : .82; material.metallic = 0; material.environmentIntensity = .3;
+  if (like) { material.albedoTexture = like.albedoTexture; material.bumpTexture = like.bumpTexture; return material; }
+  const data = surface(kind);
   const texture = (bytes: Uint8Array, gamma: boolean) => {
     const result = RawTexture.CreateRGBATexture(bytes, SIZE, SIZE, scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
     // Rock repeats every 8 m instead of every 3.
@@ -60,6 +67,5 @@ export function createMasonry(scene: Scene, kind: Masonry): PBRMaterial {
     return result;
   };
   material.albedoTexture = texture(data.albedo, true); material.bumpTexture = texture(data.normal, false);
-  material.roughness = kind === 'slate' ? .6 : .82; material.metallic = 0; material.environmentIntensity = .3;
   return material;
 }

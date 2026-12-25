@@ -1,6 +1,6 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { loadModelContainer } from '../babylon/assetsAhead';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -50,7 +50,7 @@ export async function createHarbourArrival(scene: Scene, voyage: boolean, knight
     hero.parent = boat; hero.position.set(-STAND.right, STAND.up + CAPSULE_HALF, STAND.forward); hero.rotation.y = Math.PI;
   };
   const loadGuide = async () => {
-    const { url, height } = STAGE_HOST_MODELS.teal, container = await LoadAssetContainerAsync(url, scene);
+    const { url, height } = STAGE_HOST_MODELS.teal, container = await loadModelContainer(url, scene);
     for (const material of container.materials) if (material instanceof PBRMaterial) warmUp(material);
     container.addAllToScene();
     const root = new TransformNode('harbour-guide', scene);

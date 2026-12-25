@@ -138,8 +138,32 @@ export function insideOutline(x: number, z: number, outline: readonly PlanPoint[
   }
   return inside;
 }
+/** The rectangle round some plan points, a hair larger so rounding never leaves out a point on its edge. */
+interface Box { readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number }
+function boxOf(points: readonly (readonly number[])[]): Box {
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const [x, z] of points) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); }
+  return { minX: minX - 1e-6, maxX: maxX + 1e-6, minZ: minZ - 1e-6, maxZ: maxZ + 1e-6 };
+}
+const beyond = (box: Box, x: number, z: number, by = 0) => x < box.minX - by || x > box.maxX + by || z < box.minZ - by || z > box.maxZ + by;
+/** Building the city asks these heights millions of times, nearly always of terraces and decks somewhere else. */
+const TERRACE_BOXES = CITY_TERRACES.map(t => boxOf(t.outline)), LOT_BOXES = CITY_LOTS.map(lot => boxOf(lot.outline)), DECK_BOXES = new WeakMap<CityDeck, Box>();
+/** The highest terrace at or below `ceiling` here, or null. */
+export function terraceHeight(x: number, z: number, ceiling = Infinity): number | null {
+  let best: number | null = null;
+  for (let i = 0; i < CITY_TERRACES.length; i++) {
+    const { y, outline } = CITY_TERRACES[i];
+    if (y <= ceiling && (best === null || y > best) && !beyond(TERRACE_BOXES[i], x, z) && insideOutline(x, z, outline)) best = y;
+  }
+  return best;
+}
+/** Whether a building stands here. */
+export const onCityLot = (x: number, z: number): boolean => CITY_LOTS.some((lot, i) => !beyond(LOT_BOXES[i], x, z) && insideOutline(x, z, lot.outline));
 /** Walking height of a deck at a point, or null beside it. */
 export function deckHeight(deck: CityDeck, x: number, z: number, margin = 0): number | null {
+  let box = DECK_BOXES.get(deck);
+  if (!box) DECK_BOXES.set(deck, box = boxOf(deck.line));
+  if (beyond(box, x, z, deck.half + margin)) return null;
   let best = deck.half + margin, height: number | null = null;
   for (let i = 1; i < deck.line.length; i++) {
     const [ax, az, ay] = deck.line[i - 1], [bx, bz, by] = deck.line[i], dx = bx - ax, dz = bz - az;
@@ -170,23 +194,25 @@ function hillside(x: number, z: number): number {
   const land = (5.2 + west + valley + north + bank + knoll) * smooth((z - FIELD_EDGE_Z) / 30);
   return land + (FOUNDATION_Y - land) * smooth((coastX(z) - x + 14) / 16);
 }
-const highest = (heights: readonly (number | null)[]): number | null => {
-  const known = heights.filter(y => y !== null);
-  return known.length ? Math.max(...known) : null;
-};
-const terraceHeights = (x: number, z: number) => CITY_TERRACES.map(t => insideOutline(x, z, t.outline) ? t.y : null);
+/** The highest terrace or deck at or below `ceiling` here, or null. */
+function builtHeight(x: number, z: number, decks: readonly CityDeck[], ceiling = Infinity): number | null {
+  let best = terraceHeight(x, z, ceiling);
+  for (const deck of decks) { const y = deckHeight(deck, x, z); if (y !== null && y <= ceiling && (best === null || y > best)) best = y; }
+  return best;
+}
 const SOLID_DECKS = CITY_DECKS.filter(deck => deck.kind === 'solid');
 /** Wider than a terrain cell's diagonal: a high vertex must never pull a triangle through paving. */
 const CLEARANCE_OFFSETS: readonly PlanPoint[] = [[0, 0], ...circle(0, 0, 3.7, 8)];
 /** Natural ground around and beneath the city; the existing field south of the gate is unchanged. */
 export function cityTerrainHeight(x: number, z: number): number {
   if (z <= FIELD_EDGE_Z) return x < MEADOW_BOUNDS.minX ? FOUNDATION_Y : meadowHeight(x, z);
-  const supports = CLEARANCE_OFFSETS.map(([dx, dz]) => highest([...terraceHeights(x + dx, z + dz), ...SOLID_DECKS.map(d => deckHeight(d, x + dx, z + dz))]));
-  return Math.min(hillside(x, z), ...supports.filter(y => y !== null).map(y => y - .5));
+  let ground = hillside(x, z);
+  for (const [dx, dz] of CLEARANCE_OFFSETS) { const y = builtHeight(x + dx, z + dz, SOLID_DECKS); if (y !== null) ground = Math.min(ground, y - .5); }
+  return ground;
 }
 /** Whether solid ground, a terrace or a breakwater stands out of the sea here. Piers do not count. */
 export function isLand(x: number, z: number): boolean {
-  if (CITY_TERRACES.some(t => insideOutline(x, z, t.outline)) || SOLID_DECKS.some(deck => deckHeight(deck, x, z) !== null)) return true;
+  if (terraceHeight(x, z) !== null || SOLID_DECKS.some(deck => deckHeight(deck, x, z) !== null)) return true;
   return z <= FIELD_EDGE_Z ? x >= MEADOW_BOUNDS.minX && meadowHeight(x, z) > SEA_Y : hillside(x, z) > SEA_Y;
 }
 /**
@@ -194,7 +220,8 @@ export function isLand(x: number, z: number): boolean {
  * answers for both the aqueduct and the valley under it.
  */
 export function citySurfaceHeight(x: number, z: number, ceiling: number): number | null {
-  return highest([cityTerrainHeight(x, z), ...terraceHeights(x, z), ...CITY_DECKS.map(d => deckHeight(d, x, z))].map(y => y !== null && y <= ceiling ? y : null));
+  const ground = cityTerrainHeight(x, z), built = builtHeight(x, z, CITY_DECKS, ceiling);
+  return ground <= ceiling && (built === null || ground > built) ? ground : built;
 }
 const TERRACE_NAMES: Record<string, string> = {
   'gate-yard': '王城南門 · CITY GATE', quay: '港口碼頭 · HARBOUR QUAY', 'lower-town': '下城 · LOWER TOWN', 'member-terrace': '成員街 · MEMBER STREET',

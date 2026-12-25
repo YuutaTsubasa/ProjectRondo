@@ -5,6 +5,7 @@ import type { StreamingSound } from '@babylonjs/core/AudioV2/abstractAudio/strea
 import { AudioParameterRampShape } from '@babylonjs/core/AudioV2/audioParameter';
 
 import type { SoundCue } from '../../domain/audio/soundCue';
+import { bytesAhead } from '../babylon/assetsAhead';
 import type { GameAudio } from './audioEngine';
 import { MANIFEST, type CueSpec } from './manifest';
 
@@ -115,10 +116,10 @@ type Loaded = readonly Sound[];
  */
 const load = async (audio: GameAudio, cue: SoundCue, spec: CueSpec): Promise<Loaded | null> => {
   const settled = await Promise.allSettled(
-    spec.files.map((file) =>
+    spec.files.map(async (file) =>
       spec.streaming
         ? CreateStreamingSoundAsync(cue, file, { outBus: audio.buses[spec.bus] }, audio.engine)
-        : CreateSoundAsync(cue, file, { outBus: audio.buses[spec.bus] }, audio.engine),
+        : CreateSoundAsync(cue, (await bytesAhead(file)) ?? file, { outBus: audio.buses[spec.bus] }, audio.engine),
     ),
   );
 

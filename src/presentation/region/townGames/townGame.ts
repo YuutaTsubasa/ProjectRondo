@@ -48,7 +48,8 @@ export interface TownGameHost {
 }
 
 /** The game props among the continent's Tripo models (`public/continent`, packed by tools/continent/import-glb.py). */
-export type GameProp = 'dirt-bike' | 'snowman' | 'snow-wall' | 'inn-stove' | 'cactus' | 'desert-rocks' | 'snow-pine' | 'glow-mushrooms';
+export const GAME_PROPS = ['dirt-bike', 'snowman', 'snow-wall', 'inn-stove', 'cactus', 'desert-rocks', 'snow-pine', 'glow-mushrooms'] as const;
+export type GameProp = (typeof GAME_PROPS)[number];
 
 /**
  * Swaps a game's plain stand-ins for one of the continent's Tripo props once its model loads: `place` puts the
