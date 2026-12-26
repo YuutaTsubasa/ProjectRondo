@@ -40,6 +40,8 @@ export interface SpeedRun {
   padTime: number; invulnerable: number; coyote: number; buffer: number; slideTime: number; homingTime: number;
   readonly downTargets: Set<number>; readonly takenCoins: Set<number>;
   hits: number; falls: number; checkpoint: number; time: number; finished: boolean;
+  /** In the air off a guided spring, which carries the knight at its own speed. */
+  guided: boolean;
   /** Seconds spent on ground off the road with no way back up to it. */
   stuck: number;
   /** Seconds since the stage opened, running before the first move too: what drop gates keep time by. */
@@ -59,7 +61,7 @@ export function createSpeedRun(stage: SpeedStage): SpeedRun {
     stage, s, d: 0, y: stage.at(s).y, v: 0, side: 0, up: 0, dir: 1, turned: false, mode: 'ground',
     sliding: false, stomping: false, boosting: false, shedding: false, energy: 1, rail: null, hop: null, railCool: 0, target: null, dashed: false,
     padTime: 0, invulnerable: 0, coyote: 0, buffer: 0, slideTime: 0, homingTime: 0,
-    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, held: NO_INPUT, stuck: 0, room: null, walker: null, roomStates: stage.doors.map(d => startState(d.room)), rooms: new Set(),
+    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, guided: false, held: NO_INPUT, stuck: 0, room: null, walker: null, roomStates: stage.doors.map(d => startState(d.room)), rooms: new Set(),
   };
 }
 const toward = (a: number, b: number, by: number) => Math.abs(b - a) <= by ? b : a + Math.sign(b - a) * by;
@@ -101,7 +103,7 @@ export function restartAt(run: SpeedRun, checkpoint: number): void {
   const { s } = run.stage.checkpoints[checkpoint];
   Object.assign(run, {
     checkpoint, s, d: 0, y: run.stage.at(s).y, v: 0, side: 0, up: 0, dir: 1, turned: false, mode: 'ground', sliding: false, stomping: false, boosting: false, shedding: false,
-    rail: null, hop: null, railCool: 0, target: null, dashed: false, padTime: 0, buffer: 0, coyote: 0, invulnerable: 1.2, energy: Math.max(run.energy, .6), stuck: 0,
+    rail: null, hop: null, railCool: 0, target: null, dashed: false, guided: false, padTime: 0, buffer: 0, coyote: 0, invulnerable: 1.2, energy: Math.max(run.energy, .6), stuck: 0,
   } satisfies Partial<SpeedRun>);
   for (const i of run.downTargets) if (run.stage.targets[i].s > s) run.downTargets.delete(i);
   for (const i of run.takenCoins) if (run.stage.coins[i].s > s) run.takenCoins.delete(i);
@@ -165,6 +167,7 @@ function step(run: SpeedRun, raw: SpeedInput, dt: number, events: SpeedEvent[]):
   const input = run.finished ? { ...NO_INPUT, y: -1 } : facingInput(run, raw);
   for (const timer of ['padTime', 'invulnerable', 'coyote', 'buffer', 'railCool'] as const) run[timer] = Math.max(0, run[timer] - dt);
   if (pressed.jump) run.buffer = BUFFER;
+  if (run.mode !== 'air' || run.stomping || input.y < -.3) run.guided = false;
 
   boost(run, input, dt, events);
   if (run.mode === 'rail') rideRail(run, input, before, dt, events);
@@ -208,7 +211,7 @@ function turnRound(run: SpeedRun, events: SpeedEvent[]): void {
 
 function boost(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[]): void {
   const was = run.boosting;
-  run.boosting = input.boost && !run.sliding && !run.stomping && run.mode !== 'homing' && run.energy > 0 && (was || run.energy > .08);
+  run.boosting = input.boost && !run.guided && !run.sliding && !run.stomping && run.mode !== 'homing' && run.energy > 0 && (was || run.energy > .08);
   if (run.boosting) {
     run.energy = Math.max(0, run.energy - dt / SPEED.boostSeconds); run.shedding = false;
     if (!was) {
@@ -223,7 +226,7 @@ function boost(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[
     if (!input.boost) run.energy = Math.min(1, run.energy + dt * .06);
   }
   // Letting go drops back to a run at once. A slide or a pad keeps the speed.
-  if (run.shedding && !run.sliding && run.padTime <= 0) {
+  if (run.shedding && !run.guided && !run.sliding && run.padTime <= 0) {
     const floor = run.mode === 'rail' ? SPEED.railCruise : SPEED.run;
     if (ahead(run) > floor) setAhead(run, Math.max(floor, ahead(run) - SPEED.boostDrop * dt));
     else run.shedding = false;
@@ -300,6 +303,7 @@ function jump(run: SpeedRun, events: SpeedEvent[]): void {
 function dash(run: SpeedRun, events: SpeedEvent[]): void {
   const target = homingTarget(run);
   if (target !== null) Object.assign(run, { mode: 'homing', target, homingTime: 0, buffer: 0 } satisfies Partial<SpeedRun>);
+  else if (run.guided) return;
   else if (!run.dashed) Object.assign(run, { dashed: true, buffer: 0, v: run.dir * Math.max(ahead(run), SPEED.airDash), up: Math.max(run.up, 2) } satisfies Partial<SpeedRun>);
   else return;
   events.push('homing');
@@ -313,7 +317,7 @@ function fly(run: SpeedRun, input: SpeedInput, dt: number, events: SpeedEvent[])
     setAhead(run, toward(u, 0, SPEED.airBrake * dt));
     // The knight turns round in the air as on foot, and the camera with it.
     if (!run.finished && Math.abs(run.v) < SPEED.turn) turnRound(run, events);
-  } else if (input.y > .15 && u < SPEED.run) setAhead(run, Math.min(SPEED.run, u + (u < 0 ? 40 : 10) * dt));
+  } else if (!run.guided && input.y > .15 && u < SPEED.run) setAhead(run, Math.min(SPEED.run, u + (u < 0 ? 40 : 10) * dt));
   steer(run, input, dt);
   const was = run.y - stage.at(run.s).y, from = run.s, high = run.y;
   run.s = Math.max(1, run.s + run.v * dt); run.y += run.up * dt;
@@ -401,7 +405,7 @@ function touch(run: SpeedRun, events: SpeedEvent[]): void {
     }
     const spring = run.stage.springs.find(p => Math.abs(p.s - run.s) < 1.5 && Math.abs(run.d) < p.half);
     if (spring) {
-      Object.assign(run, { mode: 'air', up: spring.up, v: spring.forward, dir: 1, sliding: false, dashed: false, shedding: false, coyote: 0, buffer: 0 } satisfies Partial<SpeedRun>);
+      Object.assign(run, { mode: 'air', up: spring.up, v: spring.forward, guided: !!spring.guided, dir: 1, sliding: false, dashed: false, shedding: false, coyote: 0, buffer: 0 } satisfies Partial<SpeedRun>);
       events.push('spring');
     }
   }

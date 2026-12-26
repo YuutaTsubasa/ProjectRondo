@@ -12,11 +12,11 @@ import { merge } from './speedMerge';
 import { circledTower, type SceneryModels } from './speedScenery';
 
 /** The same scatter every time: a number in [0, 1) for each seed. */
-const hash = (seed: number) => { const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+export const hash = (seed: number) => { const x = Math.sin(seed * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
 /** How far apart the houses along a street stand, past their own width. */
 const ALLEY = 1.4;
 /** How far before and after a side-on stretch the camera is still swinging round to the right. */
-const SWING = 45;
+export const SWING = 45;
 
 /**
  * A dream of the white city, laid out along the route: houses lining its streets, quays and harbour houses on the sea
@@ -176,14 +176,14 @@ const HAZE_STEP = 15;
  * Leaves out of the frame whatever stands deep in the haze: several hundred houses and blocks line the route, and
  * every one the scene still has to consider costs time each frame though nothing of it shows.
  */
-function hideInHaze(scene: Scene, meshes: readonly AbstractMesh[]): void {
+export function hideInHaze(scene: Scene, meshes: readonly AbstractMesh[], haze = HAZE): void {
   const spheres = meshes.map(mesh => { const { centerWorld, radiusWorld } = mesh.getBoundingInfo().boundingSphere; return { mesh, x: centerWorld.x, y: centerWorld.y, z: centerWorld.z, r: radiusWorld }; });
   let x = Infinity, y = Infinity, z = Infinity;
   const observer = scene.onBeforeRenderObservable.add(() => {
     const eye = scene.activeCamera?.globalPosition;
     if (!eye || Math.hypot(eye.x - x, eye.y - y, eye.z - z) < HAZE_STEP) return;
     x = eye.x; y = eye.y; z = eye.z;
-    for (const s of spheres) s.mesh.setEnabled(Math.hypot(s.x - x, s.y - y, s.z - z) - s.r < HAZE + HAZE_STEP);
+    for (const s of spheres) s.mesh.setEnabled(Math.hypot(s.x - x, s.y - y, s.z - z) - s.r < haze + HAZE_STEP);
   });
   scene.onDisposeObservable.addOnce(() => scene.onBeforeRenderObservable.remove(observer));
 }

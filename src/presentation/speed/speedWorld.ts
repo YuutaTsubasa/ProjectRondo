@@ -1,7 +1,6 @@
 import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/instancedMesh';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateLathe } from '@babylonjs/core/Meshes/Builders/latheBuilder';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -18,12 +17,14 @@ import { createArch, createArchSpandrel, createDome } from '../palace/palaceArch
 import { createSpeedCoins } from './speedCoins';
 import { createSpeedGates } from './speedGates';
 import { createSpeedRooms } from './speedRooms';
-import { SPEED_SEA_Y, createSpeedKit, type SpeedKit } from './speedKit';
+import { SPEED_SEA_Y, createSpeedKit, propObstacle, propRow, type SpeedKit } from './speedKit';
+import type { TownModel } from '../city/townModels';
 import { dressOutdoors } from './speedOutdoors';
 import { merge } from './speedMerge';
 import { createSkyline, createTowers, type SceneryModels } from './speedScenery';
 import { createBoats, createGulls, type Boat, type Flock } from '../city/seaLife';
 import { dressDream } from './speedDream';
+import { dressForest, forestLauncher } from './speedForest';
 
 const THICKNESS = 1.6, CHUNK = 80, BAY = 40, FOOTING = -20;
 export { SPEED_SEA_Y };
@@ -43,22 +44,20 @@ export interface SpeedWorld {
 
 /** The course as a race: red is hit, blue is slid under, bright gold launches. Each theme dresses it its own way. */
 export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: SceneryModels): SpeedWorld {
-  const kit = createSpeedKit(scene, stage), { palace, receivers, casters, footings, place, box } = kit, bright = kit.paint('bright', '#ffb81c', .8);
-  const obstacles = stage.theme === 'city' || stage.theme === 'dream' ? dressCity(kit, models, bright) : dressOutdoors(kit, models, bright);
+  const kit = createSpeedKit(scene, stage), { receivers, casters, footings, place } = kit, bright = kit.paint('bright', '#ffb81c', .8);
+  const obstacles = stage.theme === 'city' || stage.theme === 'dream' ? dressCity(kit, models, bright) : stage.theme === 'forest' ? dressForest(kit, models, bright) : dressOutdoors(kit, models, bright);
   if (stage.theme === 'dream') dressDream(kit, models);
-  for (const p of stage.pads) launcher(p.s, p.half, 5, .1);
-  for (const p of stage.springs) launcher(p.s, p.half, 2.4, .5);
-  function launcher(s: number, half: number, depth: number, height: number): void {
-    const width = half * 2 - 1.2, parts = [place(box(width, height, depth, bright), s, 0, height / 2)];
-    // Arrows pointing the way on.
-    for (let d = -width / 2 + 1.5; d <= width / 2 - 1.4; d += 2.4) for (const side of [-1, 1]) {
-      const arm = CreateBox('speed-arrow', { width: .3, height: .06, depth: Math.min(1.8, depth * .6) }, scene); arm.material = palace.banner;
-      place(arm, s, d + side * .5, height + .03); arm.rotation.y += side * .6; parts.push(arm);
+  // Pads are plates laid edge to edge, 5 m along the road, and springs a row of round ones over its whole width.
+  for (const p of stage.pads) lay(models.props['boost-plate']!, p.s, p.half, 5, .16, 5);
+  for (const p of stage.springs) if (stage.theme === 'forest') forestLauncher(kit, models, p.s, p.half); else lay(models.props['city-spring']!, p.s, p.half, 3, .55);
+  /** Lays a row of flat models about `size` across over the road, tilted with it; round ones stay round unless `long` is given. */
+  function lay(model: TownModel, s: number, half: number, size: number, tall: number, long?: number): void {
+    const wide = half * 2 - 1.2, count = Math.max(1, Math.round(wide / size)), one = wide / count, at = stage.at(s);
+    for (let i = 0; i < count; i++) {
+      const p = stage.position(s, -wide / 2 + (i + .5) * one, at.y - .04), across = (long ? one : Math.min(one - .15, 3.2)) / (model.width * tall);
+      const plate = model.place(p.x, p.y, p.z, tall, at.heading, across, long ? long / (model.depth * tall) : across);
+      plate.unfreezeWorldMatrix(); plate.rotation.x = -Math.atan(at.slope); plate.freezeWorldMatrix();
     }
-    // Tilted with the road, as the landing spot is.
-    const slope = -Math.atan(stage.at(s).slope);
-    for (const part of parts) part.rotation.x = slope;
-    for (const mesh of merge(`speed-launcher-${s}`, parts)) mesh.freezeWorldMatrix();
   }
 
   const hung = stage.targets.flatMap((t, i) => t.kind === 'crystal' ? [i] : []);
@@ -89,7 +88,7 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
   // Piers are seen from afar, so their blocks are large.
   blocks.albedoColor = Color3.FromHexString('#d2c7b3').toLinearSpace();
   for (const texture of [blocks.albedoTexture, blocks.bumpTexture] as Texture[]) texture.uScale = texture.vScale = .25;
-  const red = paint('red', '#c8321f', .35), blue = paint('blue', '#2258d8', .45), seam = paint('seam', '#8f8a80', 0);
+  const seam = paint('seam', '#8f8a80', 0);
   // The banners were the palace's dark navy, which reads black against the sky; the lamps glow a little by day.
   const pennant = paint('pennant', '#2c64b6', .12), lamp = paint('lamp', '#ffe3a6', .9);
   /** A turned baluster, reaching from the kerb to the rail; each road chunk draws its own as thin instances. */
@@ -225,22 +224,17 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
 
   return stage.obstacles.map(o => { const mesh = createObstacle(o); place(mesh, o.s, o.d, 0); casters.push({ s: o.s, mesh }); return mesh; });
   function createObstacle(o: Obstacle): Mesh {
-    let mesh: Mesh;
-    const trim: Mesh[] = [], gild = (part: Mesh, x: number, y: number, z = 0) => { part.material = palace.gold; part.position.set(x, y, z); trim.push(part); };
-    if (o.kind === 'pillar') { mesh = column(o.hi, o.half / 1.45, red); for (const y of [.3, .62]) gild(CreateCylinder('speed-band', { height: .12, diameter: o.half * 1.5, tessellation: 24 }, scene), 0, o.hi * y); }
-    else if (o.kind === 'spike') { mesh = CreateCylinder('speed-spike', { height: o.hi, diameterTop: 0, diameterBottom: 1.8, tessellation: 6 }, scene); mesh.position.y = o.hi / 2; mesh.bakeCurrentTransformIntoVertices(); }
-    else {
-      const width = o.half * 2 - .9, middle = (o.lo + o.hi) / 2, bar = box(width, o.hi - o.lo, 1.1, red); bar.position.y = middle;
-      // Gold rails above and below, and lozenges on both faces.
-      for (const y of [o.lo + .1, o.hi - .1]) gild(box(width, .12, 1.2, palace.gold), 0, y);
-      const size = (o.hi - o.lo) * .38, count = Math.max(1, Math.round(width / 2.4));
-      for (let i = 0; i < count; i++) { const gem = box(size, size, 1.2, palace.gold); gem.rotation.z = Math.PI / 4; gild(gem, (i - (count - 1) / 2) * width / count, middle); }
-      const posts = o.kind === 'high' ? [-1, 1].map(side => { const post = box(.5, o.hi + .4, 1.4, red); post.position.set(side * (o.half - .7), (o.hi + .4) / 2, 0); return post; }) : [];
-      mesh = Mesh.MergeMeshes([bar, ...posts], true, true)!;
+    const props = models.props, name = `speed-${o.kind}`, wide = o.half * 2 - .9;
+    if (o.kind === 'pillar') { const model = props['city-obelisk']!, tall = o.hi + 2.2, across = o.half * 1.5 / (model.width * tall); return propObstacle(kit, name, o.s, [{ model: model.place(0, 0, 0, tall, 0, across, across) }]); }
+    if (o.kind === 'spike') return propObstacle(kit, name, o.s, [{ model: props['city-spike']!.place(0, 0, 0, o.hi + .2, o.s) }]);
+    if (o.kind === 'low') return propRow(kit, name, o.s, props['city-hurdle']!, { wide, tall: o.hi, post: .23 });
+    // The bar hangs between two marble posts with gilt caps.
+    const holder = propRow(kit, name, o.s, props['city-bar']!, { wide: wide - .4, tall: o.hi - o.lo, y: o.lo, depth: .22 }), posts: Mesh[] = [];
+    for (const side of [-1, 1]) for (const [w, h, y, material] of [[.6, o.hi + .4, (o.hi + .4) / 2, palace.light], [.85, .5, .25, palace.light], [.78, .22, o.hi + .5, palace.gold]] as const) {
+      const part = box(w, h, w, material); part.position.set(side * (o.half - .7), y, 0); posts.push(part);
     }
-    mesh.name = `speed-${o.kind}`; mesh.material = o.kind === 'high' ? blue : red; mesh.isPickable = false;
-    if (trim.length) for (const part of merge(`speed-${o.kind}-trim`, trim)) part.parent = mesh;
-    return mesh;
+    for (const part of merge('speed-bar-posts', posts)) { part.parent = holder; casters.push({ s: o.s, mesh: part }); }
+    return holder;
   }
 }
 

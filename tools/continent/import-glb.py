@@ -1,14 +1,16 @@
-"""blender --background --factory-startup --python tools/continent/import-glb.py -- <folder with the generated GLBs> [preview folder]
+"""blender --background --factory-startup --python tools/continent/import-glb.py -- <folder with the generated GLBs> [preview folder] [folder under public/, `continent` unless given]
 Packs the continent's Tripo GLBs, generated through Magnific, for the game: one mesh each with its front towards glTF +Z,
 a light `-far` copy, creased edges, textures capped at 1024 px and stored as JPEG. The towns draw dozens of these, so
 the textures are smaller than the White City's. With a preview folder it also renders the glTF +Z, +X, -Z and -X sides.
+The parkour stages' props go to `public/parkour`; they were generated through Tripo's own MCP, so `creations.json` holds
+Tripo task ids there.
 """
 import bpy, hashlib, json, math, sys
 from pathlib import Path
 from mathutils import Vector
 args = sys.argv[sys.argv.index('--') + 1:]
 source_dir, preview = Path(args[0]), Path(args[1]) if len(args) > 1 else None
-output = Path(__file__).resolve().parents[2] / 'public' / 'continent'
+output = Path(__file__).resolve().parents[2] / 'public' / (args[2] if len(args) > 2 else 'continent')
 output.mkdir(exist_ok=True)
 receipt = output / 'source-receipt.json'
 data = json.loads(receipt.read_text(encoding='utf-8')) if receipt.exists() else {'generator': 'Blender glTF import and export; see tools/continent/import-glb.py', 'assets': []}
@@ -23,14 +25,21 @@ KINDS = ('mushroom-house', 'great-tree', 'timber-house', 'bathhouse', 'snow-hous
          # Café furniture, benches and the sailing boats (2026-12-15, `2026-12-15_rondo-cafe-boats`).
          'cafe-table', 'cafe-chair', 'park-bench', 'sailboat',
          # The quay's cargo (2026-12-15, `2026-12-15_rondo-harbour-props`).
-         'cargo-crate', 'cargo-barrel')
+         'cargo-crate', 'cargo-barrel',
+         # What stands on the parkour stages' roads (2026-12-26, `2026-12-26_rondo-parkour-models`, to `public/parkour`).
+         'bounce-mushroom', 'fallen-log', 'bramble-pillar', 'bramble-spike', 'tree-house', 'city-obelisk', 'city-hurdle', 'city-spring', 'city-spike',
+         # The outdoor stages' (2026-12-27, `2026-12-27_rondo-outdoor-parkour-models`, to `public/parkour`).
+         'meadow-stone', 'meadow-hurdle', 'coast-post', 'coast-hurdle', 'coast-urchin', 'city-bar', 'slide-banner', 'boost-plate')
 # Extra turn (degrees about the vertical) for models whose front did not come towards Blender's +X.
-TURN = {'bathhouse': 90, 'dirt-bike': -90}
+TURN = {'bathhouse': 90, 'dirt-bike': -90, 'boost-plate': 180}
 TEXTURE = 1024
 # Triangle budgets for kinds that came much denser than they are drawn: the city stands dozens of each.
 LIMIT = {'street-lamp': 9000, 'stone-planter': 6000, 'market-stall-blue': 16000, 'market-stall-gold': 16000, 'post-box': 8000, 'post-counter': 12000,
          'cafe-table': 4000, 'cafe-chair': 4000, 'park-bench': 8000, 'sailboat': 12000,
-         'cargo-crate': 3000, 'cargo-barrel': 3000}
+         'cargo-crate': 3000, 'cargo-barrel': 3000,
+         'bounce-mushroom': 6000, 'fallen-log': 5000, 'bramble-pillar': 7000, 'bramble-spike': 5000, 'tree-house': 14000,
+         'city-obelisk': 6000, 'city-hurdle': 6000, 'city-spring': 7000, 'city-spike': 5000,
+         'meadow-stone': 6000, 'meadow-hurdle': 6000, 'coast-post': 6000, 'coast-hurdle': 6000, 'coast-urchin': 5000, 'city-bar': 4000, 'slide-banner': 5000, 'boost-plate': 3000}
 
 # Only the kinds in the given folder; the receipt keeps the others' entries.
 for kind in [k for k in KINDS if k in creations]:

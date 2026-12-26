@@ -14,13 +14,16 @@ const HOUSE = GATE.top + .4;
  * wind up once its guards are beaten. A drop gate's bars follow its clock exactly, since the timing is the game.
  */
 export function createSpeedGates(kit: SpeedKit): { update(run: SpeedRun): void } {
-  const { scene, stage, palace, place, box, casters } = kit, iron = kit.paint('gate-iron', '#30333b', .05), red = kit.paint('gate-red', '#c8323c', .6);
+  const { scene, stage, palace, place, box, casters } = kit, red = kit.paint('gate-red', '#c8323c', .6);
+  // In the forest, a frame of squared timber with a mossy lintel, and bars of dark thorn.
+  const forest = stage.theme === 'forest', stone = forest ? kit.paint('gate-timber', '#8a623f', .03) : palace.light, gilt = forest ? kit.paint('gate-moss', '#7fae4a', .06) : palace.gold;
+  const iron = forest ? kit.paint('gate-thorn', '#5a2436', .08) : kit.paint('gate-iron', '#30333b', .05);
   const gates = stage.gates.map((gate, n) => {
     const width = gate.half * 2 + .3, frame: Mesh[] = [];
     // Side-on, the camera stands off to the right of the road: a post on that side would stand between it and the knight.
-    for (const side of stage.side(gate.s) ? [-1] : [-1, 1]) frame.push(place(box(1, HOUSE + 3.6, 1.6, palace.light), gate.s, side * (gate.half + .7), (HOUSE + 3.6) / 2));
-    frame.push(place(box(width + 2.4, 3.6, 2, palace.light), gate.s, 0, HOUSE + 1.8), place(box(width + 2.6, .3, 2.1, palace.gold), gate.s, 0, HOUSE + .15));
-    const crest = place(box(1.4, 1.4, 2.2, gate.kind === 'lock' ? red : palace.gold), gate.s, 0, HOUSE + 1.9);
+    for (const side of stage.side(gate.s) ? [-1] : [-1, 1]) frame.push(place(box(1, HOUSE + 3.6, 1.6, stone), gate.s, side * (gate.half + .7), (HOUSE + 3.6) / 2));
+    frame.push(place(box(width + 2.4, 3.6, 2, stone), gate.s, 0, HOUSE + 1.8), place(box(width + 2.6, .3, 2.1, gilt), gate.s, 0, HOUSE + .15));
+    const crest = place(box(1.4, 1.4, 2.2, gate.kind === 'lock' ? red : gilt), gate.s, 0, HOUSE + 1.9);
     crest.rotation.z = Math.PI / 4;
     frame.push(crest);
     for (const mesh of merge(`speed-gatehouse-${n}`, frame)) { mesh.freezeWorldMatrix(); casters.push({ s: gate.s, mesh }); }
