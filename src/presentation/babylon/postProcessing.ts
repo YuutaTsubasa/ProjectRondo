@@ -15,6 +15,7 @@ import { ImageProcessingConfiguration } from '@babylonjs/core/Materials/imagePro
 import '@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent';
 
 import { HORIZON_HEX } from './atmosphereColors';
+import { drawOutlinesInColourOnly } from './outlineAttachments';
 
 /**
  * Fog colour — shared with the sky's horizon stop; see `atmosphereColors.ts` for why.
@@ -88,6 +89,7 @@ export function createAtmosphere(scene: Scene, camera: Camera): void {
   ao.minZAspect = 0.5;
   ao.epsilon = AO_EPSILON;
   ao.expensiveBlur = true;
+  drawOutlinesInColourOnly(scene);
 
   const pipeline = new DefaultRenderingPipeline('atmosphere', true, scene, [camera]);
 
