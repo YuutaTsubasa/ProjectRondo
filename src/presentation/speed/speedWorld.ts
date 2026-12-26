@@ -1,7 +1,6 @@
 import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/instancedMesh';
-import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import { CreateLathe } from '@babylonjs/core/Meshes/Builders/latheBuilder';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -45,7 +44,7 @@ export interface SpeedWorld {
 
 /** The course as a race: red is hit, blue is slid under, bright gold launches. Each theme dresses it its own way. */
 export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: SceneryModels): SpeedWorld {
-  const kit = createSpeedKit(scene, stage), { palace, receivers, casters, footings, place, box } = kit, bright = kit.paint('bright', '#ffb81c', .8);
+  const kit = createSpeedKit(scene, stage), { receivers, casters, footings, place } = kit, bright = kit.paint('bright', '#ffb81c', .8);
   const obstacles = stage.theme === 'city' || stage.theme === 'dream' ? dressCity(kit, models, bright) : stage.theme === 'forest' ? dressForest(kit, models, bright) : dressOutdoors(kit, models, bright);
   if (stage.theme === 'dream') dressDream(kit, models);
   // Pads are plates laid edge to edge, 5 m along the road, and springs a row of round ones over its whole width.
@@ -89,7 +88,7 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
   // Piers are seen from afar, so their blocks are large.
   blocks.albedoColor = Color3.FromHexString('#d2c7b3').toLinearSpace();
   for (const texture of [blocks.albedoTexture, blocks.bumpTexture] as Texture[]) texture.uScale = texture.vScale = .25;
-  const red = paint('red', '#c8321f', .35), blue = paint('blue', '#2258d8', .45), seam = paint('seam', '#8f8a80', 0);
+  const seam = paint('seam', '#8f8a80', 0);
   // The banners were the palace's dark navy, which reads black against the sky; the lamps glow a little by day.
   const pennant = paint('pennant', '#2c64b6', .12), lamp = paint('lamp', '#ffe3a6', .9);
   /** A turned baluster, reaching from the kerb to the rail; each road chunk draws its own as thin instances. */

@@ -3,7 +3,6 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
-import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -321,8 +320,8 @@ export function flowers(kit: SpeedKit, name: string, a: string, b: string): Mesh
 }
 
 /** A leafy bush about two metres across, bright as new leaves. */
-export function bush(scene: Scene, name: string, seed: number): Mesh {
-  const mesh = createNaturalFoliage(scene, name, [{ center: [0, .5, 0], radius: [.95, .6, .95], sprays: 44 }, { center: [.5, .35, .3], radius: [.6, .45, .6], sprays: 20 }], seed), leaves = mesh.material as StandardMaterial;
+export function bush(scene: Scene, name: string, seed: number, fullness = 1): Mesh {
+  const mesh = createNaturalFoliage(scene, name, [{ center: [0, .5, 0], radius: [.95, .6, .95], sprays: Math.round(44 * fullness) }, { center: [.5, .35, .3], radius: [.6, .45, .6], sprays: Math.round(20 * fullness) }], seed), leaves = mesh.material as StandardMaterial;
   leaves.diffuseColor.set(1.4, 1.9, 1); leaves.emissiveColor.set(.18, .32, .08);
   return mesh;
 }
@@ -333,7 +332,7 @@ function dressMeadow(kit: SpeedKit, ground: SpeedGround): void {
   const random = rng(9091);
   // Trees: a lighter crown than the region's, as thin instances.
   const crown = createNaturalFoliage(scene, 'speed-crown', [
-    { center: [0, 4.5, 0], radius: [2.1, 2.2, 2], sprays: 130 }, { center: [1.2, 3.9, .5], radius: [1.4, 1.45, 1.4], sprays: 70 }, { center: [-1.1, 4, -.5], radius: [1.4, 1.7, 1.4], sprays: 70 },
+    { center: [0, 4.5, 0], radius: [2.1, 2.2, 2], sprays: 84 }, { center: [1.2, 3.9, .5], radius: [1.4, 1.45, 1.4], sprays: 40 }, { center: [-1.1, 4, -.5], radius: [1.4, 1.7, 1.4], sprays: 40 },
   ], 923);
   const leaves = crown.material as StandardMaterial;
   leaves.diffuseColor.set(1.6, 1.75, 1.1); leaves.emissiveColor.set(.42, .62, .16); applyWind(leaves, 7, .13);
@@ -342,7 +341,7 @@ function dressMeadow(kit: SpeedKit, ground: SpeedGround): void {
   const bark = new StandardMaterial('speed-bark', scene); bark.diffuseColor = Color3.FromHexString('#a07a52'); bark.emissiveColor.set(.12, .08, .05); bark.specularColor = Color3.Black(); trunk.material = bark;
   const near = along(kit, ground, 11, 26, 7, 40, gentle, () => 1.1 + random() * .7);
   scatter(kit, crown, near, true); scatter(kit, trunk, near, true);
-  const round = createNaturalFoliage(scene, 'speed-round-tree', [{ center: [0, .55, 0], radius: [.85, .7, .85], sprays: 62 }, { center: [.4, .35, .3], radius: [.55, .45, .55], sprays: 22 }], 5), far = round.material as StandardMaterial;
+  const round = createNaturalFoliage(scene, 'speed-round-tree', [{ center: [0, .55, 0], radius: [.85, .7, .85], sprays: 36 }, { center: [.4, .35, .3], radius: [.55, .45, .55], sprays: 12 }], 5), far = round.material as StandardMaterial;
   far.diffuseColor.set(1.35, 1.7, .95); far.emissiveColor.set(.22, .38, .1);
   const roundTrunk = CreateCylinder('speed-round-trunk', { diameterBottom: .4, diameterTop: .2, height: 2.4, tessellation: 6 }, scene); roundTrunk.position.y = -.9; roundTrunk.bakeCurrentTransformIntoVertices(); roundTrunk.material = bark;
   // Round trees stand in groves further off, their crowns about 4 m up at scale 1.
@@ -359,7 +358,7 @@ function dressMeadow(kit: SpeedKit, ground: SpeedGround): void {
   scatter(kit, grassMesh(scene, blades), along(kit, ground, 26, .16, 1.6, 8, gentle, () => 1.5 + random() * 1.3), false);
   scatter(kit, flowers(kit, 'speed-flowers-warm', '#fffdf4', '#ffd23f'), along(kit, ground, 22, 1.6, 2.2, 30, gentle, () => 1.4 + random()), false);
   scatter(kit, flowers(kit, 'speed-flowers-cool', '#ff79ae', '#5f9dff'), along(kit, ground, 23, 2, 2.2, 30, gentle, () => 1.4 + random()), false);
-  scatter(kit, bush(scene, 'speed-bush', 7), along(kit, ground, 24, 9, 3, 26, gentle, () => .9 + random() * .9), true);
+  scatter(kit, bush(scene, 'speed-bush', 7, .55), along(kit, ground, 24, 9, 3, 26, gentle, () => .9 + random() * .9), true);
   const stone = rockMesh(scene); (stone.material as StandardMaterial).diffuseColor = new Color3(.82, .8, .74);
   stone.alwaysSelectAsActiveMesh = false;
   scatter(kit, stone, along(kit, ground, 25, 7, 3, 50, dry, () => .8 + random() * 3), true);
@@ -410,7 +409,7 @@ function dressCoast(kit: SpeedKit, ground: SpeedGround, wood: PBRMaterial): void
   scatter(kit, log, along(kit, ground, 43, 14, 3, 50, sand, () => .7 + random() * .8), false);
   const blades = grassMaterial(scene); blades.diffuseColor.set(1.25, 1.2, .8); blades.emissiveColor.set(.16, .15, .06); applyWind(blades, .43, .08);
   scatter(kit, grassMesh(scene, blades), along(kit, ground, 44, .7, 1.8, 22, dune, () => 1.8 + random() * 1.6), false);
-  const scrub = bush(scene, 'speed-dune-bush', 8); (scrub.material as StandardMaterial).diffuseColor.set(1.9, 1.75, 1.1); (scrub.material as StandardMaterial).emissiveColor.set(.3, .3, .12);
+  const scrub = bush(scene, 'speed-dune-bush', 8, .55); (scrub.material as StandardMaterial).diffuseColor.set(1.9, 1.75, 1.1); (scrub.material as StandardMaterial).emissiveColor.set(.3, .3, .12);
   scatter(kit, scrub, along(kit, ground, 45, 12, 3, 30, dune, () => .8 + random() * .8), true);
   // The lighthouse, on a rock of its own past the end of the way.
   const end = stage.at(stage.length), x = end.x + Math.sin(end.heading) * 95 - Math.cos(end.heading) * 30, z = end.z + Math.cos(end.heading) * 95 + Math.sin(end.heading) * 30, top = end.y + 3;

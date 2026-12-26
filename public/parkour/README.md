@@ -1,8 +1,8 @@
 # Parkour props
 
-What stands on the roads of the 3D parkour stages (2026-12-26): `bounce-mushroom`, `fallen-log`, `bramble-pillar`, `bramble-spike` and `tree-house` for the fairy forest's stage; `city-obelisk`, `city-hurdle`, `city-spring` and `city-spike` for the White City's. Each was drawn for this project by Codex's image generation and turned into a model by Tripo's own MCP; `source-receipt.json` lists the Tripo task ids.
+What stands on the roads of the 3D parkour stages. Made 2026-12-26: `bounce-mushroom`, `fallen-log`, `bramble-pillar`, `bramble-spike` and `tree-house` for the fairy forest's stage; `city-obelisk`, `city-hurdle`, `city-spring` and `city-spike` for the White City's. Made 2026-12-27: `meadow-stone` and `meadow-hurdle` for the meadow; `coast-post`, `coast-hurdle` and `coast-urchin` for the coast; `slide-banner` for both; `city-bar` for the White City; and `boost-plate` for every stage. `SPEED_PROPS` in `speedScenery.ts` says which stage loads which. Each was drawn for this project by Codex's image generation and turned into a model by Tripo's own MCP; `source-receipt.json` lists the Tripo task ids.
 
-The pictures, the originals and the brief are outside the repository, in the owner's asset folder `2026-12-26_rondo-parkour-models`. The originals are meshopt-compressed, which Blender cannot read. To rebuild:
+The pictures, the originals and the brief are outside the repository, in the owner's asset folders `2026-12-26_rondo-parkour-models` and `2026-12-27_rondo-outdoor-parkour-models`. The originals are meshopt-compressed, which Blender cannot read. To rebuild:
 
 1. `node tools/continent/unpack-meshopt.mjs <that folder> <folder of unpacked GLBs>`
 2. Put a `creations.json` in the unpacked folder: `{"<kind>": {"creation": "<Tripo task id>"}}`, from the folder's `result.json`.
