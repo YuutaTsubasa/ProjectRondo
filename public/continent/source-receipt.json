@@ -310,6 +310,17 @@
       "surfaceMapMaxSize": 512
     },
     {
+      "kind": "sailboat-close",
+      "file": "sailboat-close.glb",
+      "creation": "8an0l3jIrU",
+      "sourceFile": "sailboat.glb",
+      "sourceSha256": "133d8e0e336f473f5ab2daf65c61b5ede7595f48dbe47fd8c518162cff681949",
+      "sha256": "779f3b1fd1134744ff17658067233442a87609bff45215f2f4e2efa0a5f3d20d",
+      "triangles": 109999,
+      "textureMaxSize": 2048,
+      "surfaceMapMaxSize": 512
+    },
+    {
       "kind": "cargo-crate",
       "file": "cargo-crate.glb",
       "creation": "N2jSSke6D9",
