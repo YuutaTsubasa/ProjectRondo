@@ -1,6 +1,6 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { loadModelContainer } from '../babylon/assetsAhead';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -13,17 +13,21 @@ import type { KnightMotionSample } from '../babylon/knight';
 import { loadUnitModel } from '../city/townModels';
 import { STAGE_HOST_MODELS, warmUp } from './stageHost';
 
-/** The sailing boat the harbour already has, at this length, with this much of its height under water. */
-const BOAT_LENGTH = 15, DRAFT = .045;
-/** Where the knight stands: ahead of the mast, on the deck, in metres from the boat's middle at the waterline. */
-const STAND = { right: -.6, forward: 3.6, up: 1.3 };
+/** The harbour's sailing boat, in the detail its deck is seen in, at this length, with this much of its height under water. */
+export const BOAT_MODEL = '/continent/sailboat-close.glb';
+export const BOAT_LENGTH = 15, DRAFT = .045;
+/**
+ * Where the knight stands: on the open deck between the mast and the forward hatch, in metres from the boat's middle at
+ * the waterline. `up` is the deck there, as `tools/continent/import-close-boat.py` measures it.
+ */
+export const STAND = { right: -.9, forward: 1.1, up: 1.24 };
 const STILL: KnightMotionSample = { planarSpeed: 0, verticalSpeed: 0, airborne: false, homing: false, homingEntrySeconds: null, bounced: false };
 type Local = readonly [right: number, up: number, forward: number];
 /** Each shot from its second on, in the boat's own frame: the eye drifts from one place to the other, looking at `at`. */
 const SHOTS: readonly { readonly from: number; readonly eye: Local; readonly to: Local; readonly at: Local; readonly fov: number }[] = [
   { from: 0, eye: [-9, 7, -19], to: [-6, 6, -16], at: [0, 4, 14], fov: .85 },
-  { from: 8, eye: [-2.9, 3, 8.6], to: [-2.1, 2.9, 7.9], at: [-.5, 2.7, 3.4], fov: .7 },
-  { from: 14.5, eye: [-6.2, 3.6, -8], to: [-5, 3.2, -5], at: [-1, 3.6, 22], fov: .9 },
+  { from: 8, eye: [-4.2, 3.1, 5.2], to: [-3, 3.3, 6], at: [-.7, 2.2, 1], fov: .7 },
+  { from: 14.5, eye: [-6.2, 3.6, -8], to: [-3.8, 3.3, -3.6], at: [-1.1, 3.3, 22], fov: .9 },
 ];
 
 export interface HarbourArrival {
@@ -42,7 +46,7 @@ export async function createHarbourArrival(scene: Scene, voyage: boolean, knight
   const casters: AbstractMesh[] = [], boat = new TransformNode('arrival-boat', scene);
   let hero: TransformNode | null = null;
   const loadBoat = async () => {
-    const model = await loadUnitModel(scene, '/continent/sailboat.glb', 'arrival-sailboat'), tall = BOAT_LENGTH / model.depth;
+    const model = await loadUnitModel(scene, BOAT_MODEL, 'arrival-sailboat'), tall = BOAT_LENGTH / model.depth;
     // The model's bow is towards -Z; the boat sails towards its own +Z.
     const hull = model.place(0, -DRAFT * tall, 0, tall, Math.PI);
     hull.unfreezeWorldMatrix(); hull.parent = boat;
@@ -50,7 +54,7 @@ export async function createHarbourArrival(scene: Scene, voyage: boolean, knight
     hero.parent = boat; hero.position.set(-STAND.right, STAND.up + CAPSULE_HALF, STAND.forward); hero.rotation.y = Math.PI;
   };
   const loadGuide = async () => {
-    const { url, height } = STAGE_HOST_MODELS.teal, container = await LoadAssetContainerAsync(url, scene);
+    const { url, height } = STAGE_HOST_MODELS.teal, container = await loadModelContainer(url, scene);
     for (const material of container.materials) if (material instanceof PBRMaterial) warmUp(material);
     container.addAllToScene();
     const root = new TransformNode('harbour-guide', scene);

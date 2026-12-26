@@ -1,6 +1,6 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { loadModelContainer } from '../babylon/assetsAhead';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -35,7 +35,7 @@ export function warmUp(material: PBRMaterial): void {
 /** Stands a host, playing the idle, at every stage. Hosts in the same uniform share geometry and materials. */
 export async function createStageHosts(scene: Scene): Promise<{ meshes: AbstractMesh[]; update(player: Vector3, dt: number): void }> {
   const load = async (uniform: ActivityHost['uniform']) => {
-    const container = await LoadAssetContainerAsync(STAGE_HOST_MODELS[uniform].url, scene);
+    const container = await loadModelContainer(STAGE_HOST_MODELS[uniform].url, scene);
     for (const material of container.materials) if (material instanceof PBRMaterial) warmUp(material);
     return container;
   };

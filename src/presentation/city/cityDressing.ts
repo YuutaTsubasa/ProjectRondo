@@ -71,11 +71,14 @@ export function citySpots(): Spot[] {
   return spots;
 }
 
+/** The buildings, and the streets' Tripo props, packed with the continent's (public/continent/README.md). */
+export const CITY_MODELS = ['house', 'shop', 'tower', 'gate', 'harbour-house', 'townhouse', 'villa', 'palace-wing'] as const;
+export const STREET_PROPS = ['street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold', 'cafe-table', 'cafe-chair', 'park-bench', 'cargo-crate', 'cargo-barrel'] as const;
+
 export async function createCityDressing(scene: Scene): Promise<{ casters: AbstractMesh[]; receivers: AbstractMesh[]; homes: Home[] }> {
-  const all = await Promise.all((['house', 'shop', 'tower', 'gate', 'harbour-house', 'townhouse', 'villa', 'palace-wing'] as const).map(kind => loadTownModel(scene, kind)));
+  const all = await Promise.all(CITY_MODELS.map(kind => loadTownModel(scene, kind)));
   const [house, shop, tower, gate, harbour, townhouse, villa, wing] = all;
-  // The streets' Tripo props, packed with the continent's (public/continent/README.md).
-  const [lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel, crateModel, barrelModel] = await Promise.all((['street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold', 'cafe-table', 'cafe-chair', 'park-bench', 'cargo-crate', 'cargo-barrel'] as const).map(kind => loadUnitModel(scene, `/continent/${kind}.glb`, kind)));
+  const [lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel, crateModel, barrelModel] = await Promise.all(STREET_PROPS.map(kind => loadUnitModel(scene, `/continent/${kind}.glb`, kind)));
   const models: AbstractMesh[] = [], cores = createFinish(), homes: Home[] = [];
   CITY_LOTS.forEach((lot, i) => {
     const before = models.length;

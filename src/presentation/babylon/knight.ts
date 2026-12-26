@@ -2,7 +2,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import type { Shadows } from './shadows';
-import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { importModel } from './assetsAhead';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { createDashTrail, type DashTrail } from './dashTrail';
@@ -326,7 +326,7 @@ export async function loadKnight(
   shadows: Shadows,
   groundHeight: GroundHeight,
 ): Promise<Knight> {
-  const result = await ImportMeshAsync(PLAYER_MODEL.url, scene);
+  const result = await importModel(PLAYER_MODEL.url, scene);
   const root = result.meshes[0] as TransformNode;
   root.parent = parent;
   root.position.setAll(0);

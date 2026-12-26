@@ -1,7 +1,7 @@
 import type {Scene} from '@babylonjs/core/scene';
 import type {AbstractMesh} from '@babylonjs/core/Meshes/abstractMesh';
 import type {MorphTarget} from '@babylonjs/core/Morph/morphTarget';
-import {LoadAssetContainerAsync} from '@babylonjs/core/Loading/sceneLoader';
+import { loadModelContainer } from '../babylon/assetsAhead';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -22,7 +22,7 @@ export interface IchimokuGen {readonly root:TransformNode;readonly meshes:Abstra
 
 /** Floats at `position` facing `yaw`; tentacles, eye and blink are driven procedurally. */
 export async function createIchimokuGen(scene:Scene,position:Vector3,yaw:number,random:()=>number=Math.random):Promise<IchimokuGen>{
- const container=await LoadAssetContainerAsync(ICHIMOKU_MODEL.url,scene);
+ const container=await loadModelContainer(ICHIMOKU_MODEL.url,scene);
  container.addAllToScene();
  const root=new TransformNode('ichimoku-gen',scene);
  for(const node of container.rootNodes)node.parent=root;
