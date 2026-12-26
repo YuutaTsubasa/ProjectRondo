@@ -2,7 +2,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { AnimationGroup } from '@babylonjs/core/Animations/animationGroup';
 import type { AssetContainer } from '@babylonjs/core/assetContainer';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { loadModelContainer } from '../babylon/assetsAhead';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -19,7 +19,7 @@ export interface FolkModel { readonly container: AssetContainer; readonly height
 /** The stage hosts' two models, the blue man and the teal woman, loaded for posing. */
 export async function loadFolkModels(scene: Scene): Promise<FolkModel[]> {
   return Promise.all((['blue', 'teal'] as const).map(async uniform => {
-    const container = await LoadAssetContainerAsync(STAGE_HOST_MODELS[uniform].url, scene);
+    const container = await loadModelContainer(STAGE_HOST_MODELS[uniform].url, scene);
     // As on the hosts: a warm glow of the texture's own colours keeps the skin from turning grey.
     for (const material of container.materials) if (material instanceof PBRMaterial) {
       material.environmentIntensity = .06; material.directIntensity = 1.4; material.specularIntensity = .2;

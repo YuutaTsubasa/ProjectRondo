@@ -2,7 +2,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/instancedMesh';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
-import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
+import { loadModelContainer } from '../babylon/assetsAhead';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import '@babylonjs/loaders/glTF';
@@ -28,7 +28,7 @@ export function loadTownModel(scene: Scene, kind: TownModelKind): Promise<TownMo
 }
 /** Loads a one-mesh GLB (with an optional `-far` copy) packed by the Tripo importers, as a model a metre tall. */
 export async function loadUnitModel(scene: Scene, url: string, kind: string): Promise<TownModel> {
-  const container = await LoadAssetContainerAsync(url, scene);
+  const container = await loadModelContainer(url, scene);
   container.addAllToScene();
   for (const material of container.materials) if (material instanceof PBRMaterial) { material.environmentIntensity = .3; material.directIntensity = .9; material.specularIntensity = .35; material.backFaceCulling = false; }
   const parts = container.meshes.filter((mesh): mesh is Mesh => mesh instanceof Mesh && mesh.getTotalVertices() > 0);

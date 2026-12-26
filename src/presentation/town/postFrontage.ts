@@ -17,6 +17,7 @@ import {POST_FRONT,POST_OFFICE,POST_OFFICE_NAME} from '../../domain/post/postOff
 /** How far the counter step stands out from the shop's wall (cityDressing's door reach past the model's face). */
 const DOOR_GAP=.9;
 
+export const POST_PROPS=['post-box','post-counter'] as const;
 /**
  * Marks 白石郵政 on the shop by the gate: a signboard hung on chains from two iron arms like the parlor's, a red pillar
  * box on one side of the shop window and a letter counter under the sign; the shop's door, off to one side, stays clear.
@@ -44,7 +45,7 @@ export async function createPostFrontage(scene:Scene):Promise<{casters:AbstractM
  const iron=material('iron','#2c3035',.45,.6);
  createShopFront(scene,'post-front',meshes,iron,bronze).signArms(4.62,.85,.7,4.23);
  // The pillar box and the letter counter are Tripo models, fronts to the street (local +x).
- const [pillar,counter]=await Promise.all((['post-box','post-counter'] as const).map(kind=>loadUnitModel(scene,`/continent/${kind}.glb`,kind)));
+ const [pillar,counter]=await Promise.all(POST_PROPS.map(kind=>loadUnitModel(scene,`/continent/${kind}.glb`,kind)));
  const boxAt={x:.55,z:2.3,tall:1.45},deskAt={x:.55,z:.4,tall:1.5};
  const models:AbstractMesh[]=[];
  for(const mesh of meshes){mesh.parent=root;mesh.computeWorldMatrix(true);}

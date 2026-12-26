@@ -113,7 +113,7 @@ export function createCityWorld(scene: Scene, preview = true): { readonly caster
     const finish = createFinish(), streets = createFinish();
     dress(geometry.solid, finish); dress(geometry.paint, streets); buildCityBuildings(finish); buildCliffs(finish.rock);
     ground.material = soften(scene, ground, geometry.terrain);
-    const city = createFinishMeshes(scene, 'city', finish, 100), paint = createFinishMeshes(scene, 'city-streets', streets), overlay = createMasonry(scene, 'paving');
+    const city = createFinishMeshes(scene, 'city', finish, 100), paint = createFinishMeshes(scene, 'city-streets', streets), overlay = createMasonry(scene, 'paving', paint.find(mesh => mesh.name.endsWith('-paving'))?.material as PBRMaterial | undefined);
     overlay.name = 'city-street-paving'; overlay.zOffset = -2; overlay.backFaceCulling = false;
     for (const mesh of paint) mesh.material = overlay;
     return { casters: city, receivers: [...city, ...paint, ground] };

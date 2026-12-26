@@ -26,6 +26,8 @@ import { createWind } from '../babylon/wind';
 import { createShadows } from '../babylon/shadows';
 import { CascadedShadowGenerator } from '@babylonjs/core/Lights/Shadows/cascadedShadowGenerator';
 import { loadHavok } from '../babylon/havokModule';
+import { fetchAhead } from '../babylon/assetsAhead';
+import { REGION_MUSIC, regionDownloads } from './regionDownloads';
 import { disposeLevel, type LevelParts } from '../babylon/levelTeardown';
 import { exposeDevHandle } from '../babylon/devHandles';
 import { createHubAudio, type HubAudio } from '../audio/hubAudio';
@@ -140,10 +142,13 @@ export async function createRegionScene(
   opening: { readonly voyage: boolean } | null = null,
 ): Promise<RegionScene> {
   const scene = new Scene(engine), parts: LevelParts = {};
+  let downloaded = () => {};
   try {
     scene.useRightHandedSystem = true;
     const { sun } = createEnvironment(scene, -1);
     scene.enablePhysics(Vector3.Zero(), new HavokPlugin(true, await loadHavok()));
+    // Nothing can be built before the physics, so it had the line to itself; the rest downloads while the city is worked out.
+    downloaded = fetchAhead(regionDownloads());
     const city = createCityWorld(scene, false);
     const dressing = await createCityDressing(scene);
     const parlorFrontage = await createParlorFrontage(scene);
@@ -192,7 +197,7 @@ export async function createRegionScene(
     applyClearDay(scene, sun);
     balanceLight(scene, [terrain.ground, ...city.receivers, ...dressing.casters, ...dressing.receivers, ...scenery.receivers]);
     scene.fogDensity = .0013;
-    const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:['music.town','music.meadow','music.parlor']});
+    const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:REGION_MUSIC});
     parts.audio = audio;
     playCue = cue => audio.play(cue);
     let musicZone = onContinent(initial.x, initial.z) ? 'meadow' as const : regionMusicScene(initial.z), musicScene: 'town' | 'meadow' | 'parlor' = musicZone;
@@ -345,5 +350,5 @@ export async function createRegionScene(
     await waitForAudioReadiness(()=>audio.whenReady());
     releaseSceneVertexCaches(scene);
     return region;
-  } catch (error) { disposeLevel(scene, parts); throw error; }
+  } catch (error) { disposeLevel(scene, parts); throw error; } finally { downloaded(); }
 }
