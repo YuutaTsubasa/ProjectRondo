@@ -19,7 +19,7 @@ import { createAtmosphere } from '../babylon/postProcessing';
 import { createShadows } from '../babylon/shadows';
 import { exposeDevHandle } from '../babylon/devHandles';
 import { loadTownModel, loadUnitModel, type TownModel } from '../city/townModels';
-import { CITY_PROPS, FOREST_MODELS, FOREST_PROPS, type ForestModel, type SpeedProps } from './speedScenery';
+import { FOREST_MODELS, SPEED_PROPS, type ForestModel, type SpeedProps } from './speedScenery';
 import { createFootingMap } from '../../domain/region/shoreMap';
 import { createTownSea } from '../town/townSea';
 import { createHubAudio } from '../audio/hubAudio';
@@ -100,7 +100,7 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     // A dream lines its streets and harbour with the rest of the city's houses.
     const street = stage.theme === 'dream' ? await Promise.all((['house', 'shop', 'harbour-house'] as const).map(kind => loadTownModel(scene, kind))) : [];
     const load = async <K extends string>(folder: string, kinds: readonly K[]) => Object.fromEntries(await Promise.all(kinds.map(async kind => [kind, await loadUnitModel(scene, `/${folder}/${kind}.glb`, kind)] as const)));
-    const props: SpeedProps | undefined = stage.theme === 'forest' ? await load('parkour', FOREST_PROPS) : stage.theme === 'city' || stage.theme === 'dream' ? await load('parkour', CITY_PROPS) : undefined;
+    const props: SpeedProps = await load('parkour', SPEED_PROPS[stage.theme]);
     const forest = stage.theme === 'forest' ? await load('continent', FOREST_MODELS) as Record<ForestModel, TownModel> : undefined;
     const shadows = createShadows(sun, camera, { maxZ: 90, cascades: 2 }), world = createSpeedWorld(scene, stage, { tower, townhouse, villa, wing, street, props, forest });
     const sound = createSpeedAudio(), music = sound.prepare();

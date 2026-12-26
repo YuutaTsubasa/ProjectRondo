@@ -4,16 +4,19 @@ import '@babylonjs/core/Meshes/instancedMesh';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type { Footing } from '../../domain/region/shoreMap';
-import type { SpeedStage } from '../../domain/speed/speedStage';
+import type { SpeedStage, SpeedTheme } from '../../domain/speed/speedStage';
 import type { TownModel } from '../city/townModels';
 import { createBeveledBox, createColumn, createDome } from '../palace/palaceArchitecture';
 import type { PalaceMaterials } from '../palace/palaceMaterials';
 import { merge } from './speedMerge';
 
 /** Things a stage puts on the road, one set for each kind of place. */
-export const CITY_PROPS = ['city-obelisk', 'city-hurdle', 'city-spring', 'city-spike'] as const;
-export const FOREST_PROPS = ['bounce-mushroom', 'fallen-log', 'bramble-pillar', 'bramble-spike', 'tree-house'] as const;
-export type SpeedPropKind = (typeof CITY_PROPS | typeof FOREST_PROPS)[number];
+export const CITY_PROPS = ['city-obelisk', 'city-hurdle', 'city-spring', 'city-spike', 'city-bar', 'boost-plate'] as const;
+export const FOREST_PROPS = ['bounce-mushroom', 'fallen-log', 'bramble-pillar', 'bramble-spike', 'tree-house', 'boost-plate'] as const;
+export const MEADOW_PROPS = ['meadow-stone', 'meadow-hurdle', 'bramble-spike', 'slide-banner', 'city-spring', 'boost-plate'] as const;
+export const COAST_PROPS = ['coast-post', 'coast-hurdle', 'coast-urchin', 'slide-banner', 'city-spring', 'boost-plate'] as const;
+export const SPEED_PROPS = { city: CITY_PROPS, dream: CITY_PROPS, forest: FOREST_PROPS, meadow: MEADOW_PROPS, coast: COAST_PROPS } as const satisfies Record<SpeedTheme, readonly string[]>;
+export type SpeedPropKind = (typeof SPEED_PROPS)[SpeedTheme][number];
 export type SpeedProps = Partial<Readonly<Record<SpeedPropKind, TownModel>>>;
 export const FOREST_MODELS = ['great-tree', 'mushroom-house', 'glow-mushrooms'] as const;
 export type ForestModel = (typeof FOREST_MODELS)[number];
@@ -26,8 +29,8 @@ export interface SceneryModels {
   readonly wing: TownModel;
   /** A dream's own: the houses, shops and harbour houses it lines its streets and quays with. */
   readonly street?: readonly TownModel[];
-  /** What stands on the road, by the name of its model in `public/parkour`. */
-  readonly props?: SpeedProps;
+  /** What stands on the road, by the name of its model in `public/parkour`: those `SPEED_PROPS` lists for the stage's theme. */
+  readonly props: SpeedProps;
   /** The forest's own houses, trees and mushrooms. */
   readonly forest?: Readonly<Record<ForestModel, TownModel>>;
 }

@@ -5,9 +5,8 @@ import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder'
 import { CreateLathe } from '@babylonjs/core/Meshes/Builders/latheBuilder';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import { CreateTorus } from '@babylonjs/core/Meshes/Builders/torusBuilder';
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -16,11 +15,12 @@ import { rng } from '../../domain/math/rng';
 import { createNaturalFoliage } from '../babylon/naturalFoliage';
 import { grassMaterial, grassMesh } from '../babylon/scatter';
 import { applyWind } from '../babylon/wind';
-import { SPEED_SEA_Y, propObstacle, type SpeedKit } from './speedKit';
+import { SPEED_SEA_Y, propObstacle, propRow, type SpeedKit } from './speedKit';
 import { merge } from './speedMerge';
 import { circledTower, type SceneryModels } from './speedScenery';
 import { SWING, hash, hideInHaze } from './speedDream';
-import { STRETCH, flowers, planks, scatter, type Place } from './speedOutdoors';
+import { STRETCH, bush, flowers, scatter, type Place } from './speedOutdoors';
+import { drawn, earthMaterial, planks, smooth, tiled } from './speedSurfaces';
 
 const CHUNK = 80;
 /** Past this the forest's mist has swallowed whatever stands there. */
@@ -32,27 +32,6 @@ const BANK = [0, 2.5, 6, 11, 17, 24, 31, 36, 40] as const;
 /** Which acts run on boards; the others are paths of earth or bark. */
 const BOARDS: readonly DreamScene[] = ['lake', 'canopy', 'great-tree'];
 
-const smooth = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
-
-/** Smooth noise that repeats every `cells`, 0 to 1. */
-function tiled(cells: number, seed: number): (x: number, y: number) => number {
-  const random = rng(seed), grid = Array.from({ length: cells * cells }, () => random()), at = (x: number, y: number) => grid[((y % cells) + cells) % cells * cells + ((x % cells) + cells) % cells];
-  return (x, y) => {
-    const ix = Math.floor(x), iy = Math.floor(y), tx = smooth(x - ix), ty = smooth(y - iy);
-    return (at(ix, iy) * (1 - tx) + at(ix + 1, iy) * tx) * (1 - ty) + (at(ix, iy + 1) * (1 - tx) + at(ix + 1, iy + 1) * tx) * ty;
-  };
-}
-/** A matt material drawn pixel by pixel, that keeps the UVs its meshes were made with. `draw` gets a place from 0 to 1. */
-function drawn(kit: SpeedKit, name: string, size: number, draw: (u: number, v: number) => readonly [number, number, number]): PBRMaterial {
-  const bytes = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) bytes.set([...draw(x / size, y / size).map(value => Math.max(0, Math.min(255, value))), 255], (y * size + x) * 4);
-  const texture = RawTexture.CreateRGBATexture(bytes, size, size, kit.scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
-  texture.wrapU = texture.wrapV = Texture.WRAP_ADDRESSMODE; texture.anisotropicFilteringLevel = 8;
-  const material = new PBRMaterial(name, kit.scene);
-  material.albedoTexture = texture; material.roughness = .9; material.metallic = 0; material.environmentIntensity = .35;
-  material.metadata = { alongRoute: true };
-  return material;
-}
 /** Bark: broad ridges wandering up the trunk, deep between them, with moss in the hollows. */
 function barkMaterial(kit: SpeedKit): PBRMaterial {
   const wander = tiled(4, 71), fine = tiled(32, 72), patches = tiled(6, 73);
@@ -62,18 +41,6 @@ function barkMaterial(kit: SpeedKit): PBRMaterial {
     return [[148, 116], [114, 138], [84, 62]].map(([bark, green]) => (bark + (green - bark) * moss) * tone * 1.12) as [number, number, number];
   });
 }
-/** Trodden earth, with small stones and fallen leaves in it. */
-function earthMaterial(kit: SpeedKit): PBRMaterial {
-  const broad = tiled(4, 81), middle = tiled(14, 82), fine = tiled(90, 83), random = rng(84);
-  const bits = Array.from({ length: 80 }, () => ({ u: random(), v: random(), r: .006 + random() * .011, stone: random() < .55, tone: .85 + random() * .3 }));
-  return drawn(kit, 'forest-earth', 256, (u, v) => {
-    const bit = bits.find(b => Math.hypot(Math.min(Math.abs(u - b.u), 1 - Math.abs(u - b.u)), Math.min(Math.abs(v - b.v), 1 - Math.abs(v - b.v))) < b.r);
-    if (bit) return (bit.stone ? [186, 176, 152] : [150, 158, 76]).map(value => value * bit.tone) as [number, number, number];
-    const tone = .8 + broad(u * 4, v * 4) * .2 + middle(u * 14, v * 14) * .13 + (fine(u * 90, v * 90) - .5) * .12;
-    return [183 * tone, 147 * tone, 100 * tone];
-  });
-}
-
 /** A trunk of a given foot radius and height, flaring into buttressed roots, its foot at the origin. */
 function trunkMesh(kit: SpeedKit, name: string, radius: number, height: number, bark: PBRMaterial, sides = 14): Mesh {
   const profile = [[1.9, 0], [1.35, 1.6], [1.08, 5], [1, 11], [.92, height * .4], [.84, height * .7], [.72, height]] as const;
@@ -96,7 +63,7 @@ function trunkMesh(kit: SpeedKit, name: string, radius: number, height: number, 
 
 /** The row of springy mushrooms a spring is in the forest, over the whole width of its road. */
 export function forestLauncher(kit: SpeedKit, models: SceneryModels, s: number, half: number): void {
-  const model = models.props!['bounce-mushroom']!, count = Math.max(1, Math.round(half * 2 / 3.6)), wide = (half * 2 - .4) / count, tall = wide / model.width, at = kit.stage.at(s);
+  const model = models.props['bounce-mushroom']!, count = Math.max(1, Math.round(half * 2 / 3.6)), wide = (half * 2 - .4) / count, tall = wide / model.width, at = kit.stage.at(s);
   for (let i = 0; i < count; i++) {
     const p = kit.stage.position(s, -half + .2 + (i + .5) * wide, at.y - tall * .18);
     model.place(p.x, p.y, p.z, tall, at.heading + i * 2.1);
@@ -109,7 +76,7 @@ export function forestLauncher(kit: SpeedKit, models: SceneryModels, s: number, 
  * greatest tree; and a bough of its crown. What is in the way is red, what is slid under is blue, as everywhere.
  */
 export function dressForest(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): Mesh[] {
-  const { scene, stage, place, box, strip, centre } = kit, scenes = stage.scenes ?? [], trees = models.forest!, props = models.props!;
+  const { scene, stage, place, box, strip, centre } = kit, scenes = stage.scenes ?? [], trees = models.forest!, props = models.props;
   const sceneAt = (s: number): DreamScene => [...scenes].reverse().find(([from]) => s >= from)?.[1] ?? 'grove';
   const bark = barkMaterial(kit), boards = planks(kit), wood = kit.paint('forest-wood', '#7d5a3c', .04), rope = kit.paint('forest-rope', '#c9ad7c', .05);
   const tufty = tiled(48, 91), broadly = tiled(6, 92), moss = drawn(kit, 'forest-moss', 128, (u, v) => { const tone = .72 + tufty(u * 48, v * 48) * .4 + broadly(u * 6, v * 6) * .16; return [122 * tone, 162 * tone, 66 * tone]; });
@@ -227,12 +194,6 @@ export function dressForest(kit: SpeedKit, models: SceneryModels, bright: PBRMat
     Object.assign(new VertexData(), { positions, normals, colors, uvs, indices }).applyToMesh(mesh);
     mesh.material = turf; mesh.isPickable = false; mesh.freezeWorldMatrix(); kit.receivers.push(mesh); hazed.push(mesh);
   }
-  /** A leafy bush about two metres across, bright as new leaves. */
-  function bush(name: string, seed: number): Mesh {
-    const mesh = createNaturalFoliage(scene, name, [{ center: [0, .5, 0], radius: [.95, .6, .95], sprays: 44 }, { center: [.5, .35, .3], radius: [.6, .45, .6], sprays: 20 }], seed), leaves = mesh.material as StandardMaterial;
-    leaves.diffuseColor.set(1.4, 1.9, 1); leaves.emissiveColor.set(.18, .32, .08);
-    return mesh;
-  }
   /** Places on the banks, between two distances from the road's edge. */
   const onBanks = (seed: number, every: number, near: number, far: number, scale: () => number): Place[] => {
     const random = rng(seed), places: Place[] = [];
@@ -249,7 +210,7 @@ export function dressForest(kit: SpeedKit, models: SceneryModels, bright: PBRMat
   scatter(kit, grassMesh(scene, blades), onBanks(51, .22, .3, 18, () => 1.9 + random() * 1.8), false);
   scatter(kit, flowers(kit, 'speed-forest-flowers', '#fffdf4', '#c9a4ff'), onBanks(52, 1.1, .8, 20, () => 1.6 + random() * 1.3), false);
   scatter(kit, flowers(kit, 'speed-forest-daisies', '#ffffff', '#ffd3ea'), onBanks(54, 1.6, .5, 6, () => 1.7 + random() * 1.2), false);
-  scatter(kit, bush('speed-forest-bush', 17), onBanks(53, 5, 3, 24, () => .8 + random() * 1.4), true);
+  scatter(kit, bush(scene, 'speed-forest-bush', 17), onBanks(53, 5, 3, 24, () => .8 + random() * 1.4), true);
 
   // Houses, trees and glowing mushrooms on the banks.
   for (let s = 16, i = 0; s < stage.length; s += 11, i++) {
@@ -365,7 +326,7 @@ export function dressForest(kit: SpeedKit, models: SceneryModels, bright: PBRMat
       const shelf = drum(reach * 2.4, reach * 1.5, .9 + k * .5, k > .5 ? gill : wood, 16); add(s, place(shelf, s, -(half + reach * .45), -1.1 - k * .4));
       if (k > .72) { const p = stage.position(s, -(half + 1.2), stage.at(s).y + .05); hazed.push(trees['glow-mushrooms'].place(p.x, p.y, p.z, 1.3 + k, s)); }
     }
-    const canopy = createNaturalFoliage(scene, 'speed-greatest-leaves', [[0, 0, 30], [26, -4, 20], [-24, -3, 22], [4, -6, 26], [-6, 8, 22]].map(([x, y, r], k) => ({ center: [x + (k === 3 ? 0 : 0), y, k === 3 ? 26 : k === 4 ? -24 : 0] as const, radius: [r, 9, r] as const, sprays: 260 })), 77);
+    const canopy = createNaturalFoliage(scene, 'speed-greatest-leaves', [[0, 0, 30], [26, -4, 20], [-24, -3, 22], [4, -6, 26], [-6, 8, 22]].map(([x, y, r], k) => ({ center: [x, y, k === 3 ? 26 : k === 4 ? -24 : 0] as const, radius: [r, 9, r] as const, sprays: 260 })), 77);
     const crownLeaves = canopy.material as StandardMaterial; crownLeaves.diffuseColor.set(1.35, 1.75, 1); crownLeaves.emissiveColor.set(.2, .36, .1);
     canopy.position.set(tower.x, foot + height + 4, tower.z); canopy.freezeWorldMatrix(); hazed.push(canopy);
   }
@@ -415,7 +376,7 @@ export function dressForest(kit: SpeedKit, models: SceneryModels, bright: PBRMat
     for (const mesh of merge(`speed-gate-${s}`, made)) { mesh.freezeWorldMatrix(); kit.casters.push({ s, mesh }); hazed.push(mesh); }
   }
 
-  scatter(kit, bush('speed-gate-leaves', 29), tufts, true);
+  scatter(kit, bush(scene, 'speed-gate-leaves', 29), tufts, true);
 
   // The way in is a ring of light, as in every dream, and the garden at the end lies round a great tree.
   const ring = CreateTorus('dream-portal', { diameter: 10, thickness: .45, tessellation: 48 }, scene); ring.material = lamp; ring.rotation.x = Math.PI / 2; ring.bakeCurrentTransformIntoVertices(); add(1, place(ring, 1, 0, 4.6));
@@ -443,10 +404,7 @@ export function dressForest(kit: SpeedKit, models: SceneryModels, bright: PBRMat
   function createObstacle(o: Obstacle): Mesh {
     if (o.kind === 'pillar') { const model = props['bramble-pillar']!, tall = o.hi + .4, wide = o.half * 1.7 / (model.width * tall); return propObstacle(kit, 'speed-pillar', o.s, [{ model: model.place(0, 0, 0, tall, o.s, wide, wide), y: -.1 }]); }
     if (o.kind === 'spike') return propObstacle(kit, 'speed-spike', o.s, [{ model: props['bramble-spike']!.place(0, 0, 0, o.hi + .25, o.s), y: -.05 }]);
-    if (o.kind === 'low') {
-      const model = props['fallen-log']!, wide = o.half * 2 - .5, count = Math.max(1, Math.round(wide / (model.width * 1.2)));
-      return propObstacle(kit, 'speed-low', o.s, Array.from({ length: count }, (_, k) => ({ model: model.place(0, 0, 0, 1.2, k % 2 ? Math.PI : 0, wide / count / (model.width * 1.2) * 1.02), x: (k - (count - 1) / 2) * wide / count, y: -.05 })));
-    }
+    if (o.kind === 'low') return propRow(kit, 'speed-low', o.s, props['fallen-log']!, { wide: o.half * 2 - .5, tall: 1.2, y: -.05 });
     const holder = new Mesh(`speed-${o.kind}`, scene);
     const wide = o.half * 2 - .4, made: Mesh[] = [], put = (mesh: Mesh, x: number, y: number, z = 0) => { mesh.position.set(x, y, z); made.push(mesh); }, beam = drum(.5, .6, wide + 1, bark, 9);
     beam.rotation.z = Math.PI / 2; put(beam, 0, o.hi + .1);

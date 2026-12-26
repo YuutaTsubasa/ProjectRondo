@@ -18,7 +18,7 @@ import { createArch, createArchSpandrel, createDome } from '../palace/palaceArch
 import { createSpeedCoins } from './speedCoins';
 import { createSpeedGates } from './speedGates';
 import { createSpeedRooms } from './speedRooms';
-import { SPEED_SEA_Y, createSpeedKit, propObstacle, type SpeedKit } from './speedKit';
+import { SPEED_SEA_Y, createSpeedKit, propObstacle, propRow, type SpeedKit } from './speedKit';
 import type { TownModel } from '../city/townModels';
 import { dressOutdoors } from './speedOutdoors';
 import { merge } from './speedMerge';
@@ -48,28 +48,17 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: Scener
   const kit = createSpeedKit(scene, stage), { palace, receivers, casters, footings, place, box } = kit, bright = kit.paint('bright', '#ffb81c', .8);
   const obstacles = stage.theme === 'city' || stage.theme === 'dream' ? dressCity(kit, models, bright) : stage.theme === 'forest' ? dressForest(kit, models, bright) : dressOutdoors(kit, models, bright);
   if (stage.theme === 'dream') dressDream(kit, models);
-  for (const p of stage.pads) launcher(p.s, p.half, 5, .1);
-  for (const p of stage.springs) if (stage.theme === 'forest') forestLauncher(kit, models, p.s, p.half); else if (models.props?.['city-spring']) cityLauncher(models.props['city-spring'], p.s, p.half); else launcher(p.s, p.half, 2.4, .5);
-  /** A row of round marble springs, over the whole width of the road. */
-  function cityLauncher(model: TownModel, s: number, half: number): void {
-    const count = Math.max(1, Math.round((half * 2 - 1.2) / 3)), wide = (half * 2 - 1.2) / count, tall = .55, at = stage.at(s);
+  // Pads are plates laid edge to edge, 5 m along the road, and springs a row of round ones over its whole width.
+  for (const p of stage.pads) lay(models.props['boost-plate']!, p.s, p.half, 5, .16, 5);
+  for (const p of stage.springs) if (stage.theme === 'forest') forestLauncher(kit, models, p.s, p.half); else lay(models.props['city-spring']!, p.s, p.half, 3, .55);
+  /** Lays a row of flat models about `size` across over the road, tilted with it; round ones stay round unless `long` is given. */
+  function lay(model: TownModel, s: number, half: number, size: number, tall: number, long?: number): void {
+    const wide = half * 2 - 1.2, count = Math.max(1, Math.round(wide / size)), one = wide / count, at = stage.at(s);
     for (let i = 0; i < count; i++) {
-      const p = stage.position(s, -half + .6 + (i + .5) * wide, at.y - .04), across = Math.min(wide - .15, 3.2) / (model.width * tall);
-      const drum = model.place(p.x, p.y, p.z, tall, at.heading, across, across);
-      drum.unfreezeWorldMatrix(); drum.rotation.x = -Math.atan(at.slope); drum.freezeWorldMatrix();
+      const p = stage.position(s, -wide / 2 + (i + .5) * one, at.y - .04), across = (long ? one : Math.min(one - .15, 3.2)) / (model.width * tall);
+      const plate = model.place(p.x, p.y, p.z, tall, at.heading, across, long ? long / (model.depth * tall) : across);
+      plate.unfreezeWorldMatrix(); plate.rotation.x = -Math.atan(at.slope); plate.freezeWorldMatrix();
     }
-  }
-  function launcher(s: number, half: number, depth: number, height: number): void {
-    const width = half * 2 - 1.2, parts = [place(box(width, height, depth, bright), s, 0, height / 2)];
-    // Arrows pointing the way on.
-    for (let d = -width / 2 + 1.5; d <= width / 2 - 1.4; d += 2.4) for (const side of [-1, 1]) {
-      const arm = CreateBox('speed-arrow', { width: .3, height: .06, depth: Math.min(1.8, depth * .6) }, scene); arm.material = palace.banner;
-      place(arm, s, d + side * .5, height + .03); arm.rotation.y += side * .6; parts.push(arm);
-    }
-    // Tilted with the road, as the landing spot is.
-    const slope = -Math.atan(stage.at(s).slope);
-    for (const part of parts) part.rotation.x = slope;
-    for (const mesh of merge(`speed-launcher-${s}`, parts)) mesh.freezeWorldMatrix();
   }
 
   const hung = stage.targets.flatMap((t, i) => t.kind === 'crystal' ? [i] : []);
@@ -236,30 +225,17 @@ function dressCity(kit: SpeedKit, models: SceneryModels, bright: PBRMaterial): M
 
   return stage.obstacles.map(o => { const mesh = createObstacle(o); place(mesh, o.s, o.d, 0); casters.push({ s: o.s, mesh }); return mesh; });
   function createObstacle(o: Obstacle): Mesh {
-    const props = models.props, name = `speed-${o.kind}`;
-    if (props && o.kind === 'pillar') { const model = props['city-obelisk']!, tall = o.hi + 2.2, wide = o.half * 1.5 / (model.width * tall); return propObstacle(kit, name, o.s, [{ model: model.place(0, 0, 0, tall, 0, wide, wide) }]); }
-    if (props && o.kind === 'spike') return propObstacle(kit, name, o.s, [{ model: props['city-spike']!.place(0, 0, 0, o.hi + .2, o.s) }]);
-    if (props && o.kind === 'low') {
-      // Side by side they share a post, which is this much of one's length.
-      const model = props['city-hurdle']!, post = .23, wide = o.half * 2 - .9, one = model.width * o.hi, count = Math.max(1, Math.round((wide / one - post) / (1 - post))), long = wide / (count * (1 - post) + post), step = long * (1 - post);
-      return propObstacle(kit, name, o.s, Array.from({ length: count }, (_, k) => ({ model: model.place(0, 0, 0, o.hi, 0, long / one), x: (k - (count - 1) / 2) * step })));
+    const props = models.props, name = `speed-${o.kind}`, wide = o.half * 2 - .9;
+    if (o.kind === 'pillar') { const model = props['city-obelisk']!, tall = o.hi + 2.2, across = o.half * 1.5 / (model.width * tall); return propObstacle(kit, name, o.s, [{ model: model.place(0, 0, 0, tall, 0, across, across) }]); }
+    if (o.kind === 'spike') return propObstacle(kit, name, o.s, [{ model: props['city-spike']!.place(0, 0, 0, o.hi + .2, o.s) }]);
+    if (o.kind === 'low') return propRow(kit, name, o.s, props['city-hurdle']!, { wide, tall: o.hi, post: .23 });
+    // The bar hangs between two marble posts with gilt caps.
+    const holder = propRow(kit, name, o.s, props['city-bar']!, { wide: wide - .4, tall: o.hi - o.lo, y: o.lo, depth: .22 }), posts: Mesh[] = [];
+    for (const side of [-1, 1]) for (const [w, h, y, material] of [[.6, o.hi + .4, (o.hi + .4) / 2, palace.light], [.85, .5, .25, palace.light], [.78, .22, o.hi + .5, palace.gold]] as const) {
+      const part = box(w, h, w, material); part.position.set(side * (o.half - .7), y, 0); posts.push(part);
     }
-    let mesh: Mesh;
-    const trim: Mesh[] = [], gild = (part: Mesh, x: number, y: number, z = 0) => { part.material = palace.gold; part.position.set(x, y, z); trim.push(part); };
-    if (o.kind === 'pillar') { mesh = column(o.hi, o.half / 1.45, red); for (const y of [.3, .62]) gild(CreateCylinder('speed-band', { height: .12, diameter: o.half * 1.5, tessellation: 24 }, scene), 0, o.hi * y); }
-    else if (o.kind === 'spike') { mesh = CreateCylinder('speed-spike', { height: o.hi, diameterTop: 0, diameterBottom: 1.8, tessellation: 6 }, scene); mesh.position.y = o.hi / 2; mesh.bakeCurrentTransformIntoVertices(); }
-    else {
-      const width = o.half * 2 - .9, middle = (o.lo + o.hi) / 2, bar = box(width, o.hi - o.lo, 1.1, red); bar.position.y = middle;
-      // Gold rails above and below, and lozenges on both faces.
-      for (const y of [o.lo + .1, o.hi - .1]) gild(box(width, .12, 1.2, palace.gold), 0, y);
-      const size = (o.hi - o.lo) * .38, count = Math.max(1, Math.round(width / 2.4));
-      for (let i = 0; i < count; i++) { const gem = box(size, size, 1.2, palace.gold); gem.rotation.z = Math.PI / 4; gild(gem, (i - (count - 1) / 2) * width / count, middle); }
-      const posts = o.kind === 'high' ? [-1, 1].map(side => { const post = box(.5, o.hi + .4, 1.4, red); post.position.set(side * (o.half - .7), (o.hi + .4) / 2, 0); return post; }) : [];
-      mesh = Mesh.MergeMeshes([bar, ...posts], true, true)!;
-    }
-    mesh.name = `speed-${o.kind}`; mesh.material = o.kind === 'high' ? blue : red; mesh.isPickable = false;
-    if (trim.length) for (const part of merge(`speed-${o.kind}-trim`, trim)) part.parent = mesh;
-    return mesh;
+    for (const part of merge('speed-bar-posts', posts)) { part.parent = holder; casters.push({ s: o.s, mesh: part }); }
+    return holder;
   }
 }
 

@@ -99,6 +99,94 @@
       "triangles": 5000,
       "textureMaxSize": 1024,
       "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "meadow-stone",
+      "file": "meadow-stone.glb",
+      "creation": "01a2b430-31cf-7a7f-9104-b4ab18dedae6",
+      "sourceFile": "meadow-stone.glb",
+      "sourceSha256": "251edfa907adc8d91830acef756ebd02e1943b7946fd20771f423fc6f93bd9c9",
+      "sha256": "0499ea892d367877fdc9d4e40fab2f0dda1c9d8594030daa1b65580b659a7d5a",
+      "triangles": 5999,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "meadow-hurdle",
+      "file": "meadow-hurdle.glb",
+      "creation": "01a2b432-61e7-7307-bd29-a8e520ef36f9",
+      "sourceFile": "meadow-hurdle.glb",
+      "sourceSha256": "58e0734727fb87d350c28560e4b9e4995ba8c3454eccc0b919bf662756c2b5b7",
+      "sha256": "6fe523063fd072f7488d57dff5a9187af986f7d1e89cb306a55e09028b0f96e4",
+      "triangles": 5999,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "coast-post",
+      "file": "coast-post.glb",
+      "creation": "01a2b434-3836-7ada-9de4-a362985744a8",
+      "sourceFile": "coast-post.glb",
+      "sourceSha256": "50823d5fea5f9444c35d263688b8055f2496eb76a5da166632e3a7173f596160",
+      "sha256": "58fa50ea0e89055c4a9d361df057cc7f6bef26456eb68f938034f3b9cc1385f9",
+      "triangles": 5999,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "coast-hurdle",
+      "file": "coast-hurdle.glb",
+      "creation": "01a2b436-ad58-755c-901a-8b9f0c67225a",
+      "sourceFile": "coast-hurdle.glb",
+      "sourceSha256": "77f3d5b98ab928ad15b32d4f51678932a4a0fa54c64afe541748bb4a4205fb0e",
+      "sha256": "306dedba52cefaa9019f89ba656c2618b2ead13419440eeb3a254828c4a128d9",
+      "triangles": 5999,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "coast-urchin",
+      "file": "coast-urchin.glb",
+      "creation": "01a2b438-c92b-7cc6-a9f3-4304c54b72d5",
+      "sourceFile": "coast-urchin.glb",
+      "sourceSha256": "b9eb58c7e0cd4b7510a7c4109e1a23a74220adb3a42edca4e4708a80979a3a6b",
+      "sha256": "079cff6b274f13890a5038d582f3addf3028c2fcf938bf0744de4dedf525dc90",
+      "triangles": 4998,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "city-bar",
+      "file": "city-bar.glb",
+      "creation": "01a2b43b-e3c6-733d-95c7-bd0028a12e1a",
+      "sourceFile": "city-bar.glb",
+      "sourceSha256": "8b7828ed7c37a613c832e6e65b0179febb87c97dd3b9fd5014bedae140a57f8c",
+      "sha256": "7e4903ca6faac3946b5f04c19ca582a98e31b9f4325c2587e653ea6fa205fbe8",
+      "triangles": 4000,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "slide-banner",
+      "file": "slide-banner.glb",
+      "creation": "01a2b43e-d377-7726-9fbd-6f0a845dcc7a",
+      "sourceFile": "slide-banner.glb",
+      "sourceSha256": "4938259ec30a0f5674142ea74fbaa731e2dac75980145297c2b551a18c13e105",
+      "sha256": "63d266d1f837b56606cc9f7fc571a82e04e21daf9ebba8f8a9ed1de7b2e37504",
+      "triangles": 4999,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
+    },
+    {
+      "kind": "boost-plate",
+      "file": "boost-plate.glb",
+      "creation": "01a2b440-f6fd-76bf-add9-bd14eeba400b",
+      "sourceFile": "boost-plate.glb",
+      "sourceSha256": "366b531cc2ad192809d0938b5f4fc9e78e48e1ac8cd1320c9111d5fdecc448e9",
+      "sha256": "2d501531e0ef00585cbfed0d234315716bf8b78a96225fd69d2b046bb9dbb3b1",
+      "triangles": 3000,
+      "textureMaxSize": 1024,
+      "surfaceMapMaxSize": 512
     }
   ]
 }
