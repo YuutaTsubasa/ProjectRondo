@@ -1,5 +1,4 @@
-import type { StageId } from '../stage/stageIds';
-import { createSpeedStage, layOut, springUp, type DreamScene, type Piece, type SpeedStage } from './speedStage';
+import { createSpeedStage, layOut, sceneStarts, springUp, type Act, type Piece } from './speedStage';
 import { DREAM_ROOMS } from '../puzzle/pushRoom';
 import { ROOM_CELL } from '../puzzle/roomWalk';
 
@@ -11,19 +10,19 @@ import { ROOM_CELL } from '../puzzle/roomWalk';
 const subtitle = '白色王城 · 主關卡 第一幕';
 
 /** Side-on, a jump across open air up to the next ledge, 2.5 m higher: about 9 m across can be made at any speed. */
-const ledge = (more: Partial<Piece> = {}): Piece => ({ length: 9, climb: 2.5, gap: [0, 9], side: true, ...more });
+export const ledge = (more: Partial<Piece> = {}): Piece => ({ length: 9, climb: 2.5, gap: [0, 9], side: true, ...more });
 /** Side-on, a spring at the end of the road up to the next one 14 m higher. */
-const sideSpring = (more: Partial<Piece> = {}): Piece => ({ ...springUp, side: true, ...more });
+export const sideSpring = (more: Partial<Piece> = {}): Piece => ({ ...springUp, side: true, ...more });
 
 /** Round the tower, side-on, it on the left and the camera outside: a steady turn of 2.4° a metre, 24 m out. */
 const ROUND = -2.4;
-const round = (length: number, more: Partial<Piece> = {}): Piece => ({ length, turn: ROUND * length, steady: true, side: true, ...more });
+export const round = (length: number, more: Partial<Piece> = {}): Piece => ({ length, turn: ROUND * length, steady: true, side: true, ...more });
 /**
  * One turn round the tower, 150 m long, rising 14 m: four runs, each up a ledge to the next. The last run is long, so
  * its guard can stand beyond a homing dash from the ledge before it, whose bounce would carry on into the next gap.
  */
 const LAP = [24, 24, 24, 42] as const;
-const lap = (runs: readonly [Partial<Piece>, Partial<Piece>, Partial<Piece>, Partial<Piece>]): Piece[] => runs.flatMap((run, i) => [
+export const lap = (runs: readonly [Partial<Piece>, Partial<Piece>, Partial<Piece>, Partial<Piece>]): Piece[] => runs.flatMap((run, i) => [
   round(LAP[i], { climb: 1, ...run }), round(9, { climb: 2.5, gap: [0, 9] }),
 ]);
 /**
@@ -37,7 +36,7 @@ const door = (room: number, label: string, more: Partial<Piece> = {}): Piece => 
 };
 
 /** The long run's guard, and its gate. */
-const held: Partial<Piece> = { guards: [[27, 0]], gate: [33, 'lock'] };
+export const held: Partial<Piece> = { guards: [[27, 0]], gate: [33, 'lock'] };
 
 /** Act one: down the lower town's streets, between houses, over the market and side-on across its roofs. */
 const streets: Piece[] = [
@@ -92,9 +91,8 @@ const crown: Piece[] = [
   { length: 200, turn: 20, checkpoint: [10, '塔頂'], coins: [[20, 12, 0]] },
 ];
 
-const length = (pieces: readonly Piece[]) => pieces.reduce((sum, p) => sum + p.length, 0);
-const acts: readonly (readonly [DreamScene, readonly Piece[]])[] = [['street', streets], ['harbour', harbour], ['cliff', cliffs], ['tower', tower], ['street', crown]];
-const scenes = acts.map(([scene], i) => [length(acts.slice(0, i).flatMap(([, p]) => p)), scene] as const);
+const acts: readonly Act[] = [['street', streets], ['harbour', harbour], ['cliff', cliffs], ['tower', tower], ['street', crown]];
+const scenes = sceneStarts(acts);
 
 const dream = createSpeedStage({
   id: 'town-1', number: 'A1', title: '白城縱走', subtitle, theme: 'dream', scenes,
@@ -106,4 +104,4 @@ const dream = createSpeedStage({
   times: [160, 220, 300, 420],
 }, layOut(40, acts.flatMap(([, p]) => p)));
 
-export const TOWN_SPEED_STAGES: readonly (SpeedStage & { readonly id: StageId })[] = [dream];
+export const CITY_DREAM = dream;

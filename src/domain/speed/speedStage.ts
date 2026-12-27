@@ -18,8 +18,11 @@ export interface Rail { readonly from: number; readonly to: number; readonly d: 
 export interface Obstacle { readonly kind: 'pillar' | 'low' | 'high' | 'spike'; readonly s: number; readonly d: number; readonly half: number; readonly lo: number; readonly hi: number; readonly sweep?: number }
 /** Guards stand on the road; crystals hang over a gap. Both can be homed on. */
 export interface Target { readonly kind: 'guard' | 'crystal'; readonly s: number; readonly d: number; readonly y: number }
-/** A spring throws the knight on along the route: `up` and `forward` are the speeds it gives. */
-export interface Spring { readonly s: number; readonly half: number; readonly up: number; readonly forward: number }
+/**
+ * A spring throws the knight on along the route: `up` and `forward` are the speeds it gives. A `guided` one carries the
+ * knight to where it aims: neither the stick nor the boost changes how far it goes, though holding back lets go of it.
+ */
+export interface Spring { readonly s: number; readonly half: number; readonly up: number; readonly forward: number; readonly guided?: true }
 export interface Pad { readonly s: number; readonly half: number }
 /**
  * A portcullis across the road. A `lock` gate stays down until every guard it names is beaten; a `drop` gate falls and
@@ -46,11 +49,16 @@ export interface RoomDoor { readonly s: number; readonly length: number; readonl
 export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'homing' | 'rail' | 'lock' | 'drop';
 /**
  * Where a stage is set: the white city's marble causeways, the meadow outside the south gate, the sea cliffs and beach,
- * or a dream of the white city (`dream`): its streets, harbour, cliffs and tower, laid out along the route.
+ * a dream of the white city (`dream`): its streets, harbour, cliffs and tower, laid out along the route; or a dream of the
+ * fairy forest (`forest`), laid out the same way.
  */
-export type SpeedTheme = 'city' | 'meadow' | 'coast' | 'dream';
-/** What a dream stage shows from a distance along its route on: streets lined with houses, a harbour, cliffs, a tower. */
-export type DreamScene = 'street' | 'harbour' | 'cliff' | 'tower';
+export type SpeedTheme = 'city' | 'meadow' | 'coast' | 'dream' | 'forest';
+/**
+ * What a dream stage shows from a distance along its route on. The city's: streets lined with houses, a harbour, cliffs,
+ * a tower. The forest's: a path between great trees, a hollow of mushrooms, a misty lake, tree houses, the climb round
+ * the greatest tree, and out along its crown.
+ */
+export type DreamScene = 'street' | 'harbour' | 'cliff' | 'tower' | 'grove' | 'hollow' | 'lake' | 'canopy' | 'great-tree' | 'crown';
 /** A stretch played side-on: the camera stands to the right of the route and the knight keeps to its centre line. */
 export interface Side { readonly from: number; readonly to: number }
 /** The courses outside the city, which the world map and the stage list do not place yet. */
@@ -192,6 +200,8 @@ export interface Piece extends Section {
   readonly pad?: number; readonly spring?: number; readonly checkpoint?: readonly [at: number, label: string];
   /** The spring's speeds, up and on, where it is not the usual one that lifts 14 m. */
   readonly launch?: readonly [up: number, forward: number];
+  /** The spring carries the knight to where it aims; see `Spring`. */
+  readonly guided?: true;
   /** Played side-on; see `Side`. */
   readonly side?: true;
   /** A gate at `at`: a `lock` gate waits for this piece's guards. */
@@ -219,7 +229,7 @@ export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
   for (const p of pieces) {
     const s = (at: number) => start + at;
     half = p.half ?? half;
-    if (p.spring !== undefined) springs.push(p.launch ? { s: s(p.spring), half, up: p.launch[0], forward: p.launch[1] } : spring(s(p.spring), half));
+    if (p.spring !== undefined) springs.push({ ...spring(s(p.spring), half), ...p.launch && { up: p.launch[0], forward: p.launch[1] }, ...p.guided && { guided: true } });
     if (p.rails) railsFrom ??= start;
     else {
       // Rails start under the end of the road before them and stop 14 m short of the next.
@@ -250,6 +260,14 @@ export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
     start += p.length;
   }
   return { startY, sections: pieces, roads, rails, obstacles, targets, springs, pads, coins: picked, checkpoints, sides, gates, doors };
+}
+
+/** An act of a dream stage: what it shows, and its pieces. */
+export type Act = readonly [scene: DreamScene, pieces: readonly Piece[]];
+/** Where each act begins along the route. */
+export function sceneStarts(acts: readonly Act[]): (readonly [from: number, scene: DreamScene])[] {
+  let start = 0;
+  return acts.map(([scene, pieces]) => { const from = start; start += pieces.reduce((sum, p) => sum + p.length, 0); return [from, scene]; });
 }
 
 /** A point in the world, metres: east is -X, north is +Z. */

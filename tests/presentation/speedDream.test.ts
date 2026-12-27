@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { circledTower, fitCircle } from '../../src/presentation/speed/speedScenery';
-import { TOWN_SPEED_STAGES } from '../../src/domain/speed/townStages';
-import { SPEED_STAGES } from '../../src/domain/speed/speedStages';
+import { SPEED_STAGES, TOWN_SPEED_STAGES } from '../../src/domain/speed/speedStages';
 
 describe('the tower a stage climbs round', () => {
   it('finds the centre of part of a circle, which an average of its points would miss', () => {
@@ -9,8 +8,8 @@ describe('the tower a stage climbs round', () => {
     const { x, z } = fitCircle(arc);
     expect(x).toBeCloseTo(5, 6); expect(z).toBeCloseTo(-3, 6);
   });
-  it('stands inside the dream climb with room to spare, and the climb keeps one radius all the way up', () => {
-    const stage = TOWN_SPEED_STAGES[0], tower = circledTower(stage)!, [from, to] = stage.circled!;
+  it.each(TOWN_SPEED_STAGES.map(s => [s.id, s] as const))('stands inside the climb of %s with room to spare, and the climb keeps one radius all the way up', (_id, stage) => {
+    const tower = circledTower(stage)!, [from, to] = stage.circled!;
     expect(tower.radius).toBeGreaterThan(23); expect(tower.radius).toBeLessThan(25);
     for (let s = from; s <= to; s += 3) expect(Math.hypot(stage.at(s).x - tower.x, stage.at(s).z - tower.z), String(s)).toBeLessThan(tower.radius + .5);
     expect(tower.half).toBeGreaterThan(15);

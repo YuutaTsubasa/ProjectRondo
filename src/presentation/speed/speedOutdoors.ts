@@ -1,10 +1,9 @@
+import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreateCylinder } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
-import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
+import type { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -17,18 +16,19 @@ import { grassMaterial, grassMesh, rockMesh } from '../babylon/scatter';
 import { applyWind } from '../babylon/wind';
 import { createDome } from '../palace/palaceArchitecture';
 import { createBoats, createGulls, type Boat, type Flock } from '../city/seaLife';
-import { SPEED_SEA_Y, type SpeedKit } from './speedKit';
+import { SPEED_SEA_Y, propObstacle, propRow, type SpeedKit } from './speedKit';
 import { GROUND_UNDER_ROAD, createSpeedGround, type GroundSample, type SpeedGround } from './speedGround';
 import { merge } from './speedMerge';
-import { cityPlace, createSkyline, type SceneryModels } from './speedScenery';
+import { earthMaterial, planks } from './speedSurfaces';
+import { cityPlace, createSkyline, type SceneryModels, type SpeedProps } from './speedScenery';
 
 /** The country reaches this far past the route: inside the sky dome and the camera's far plane as speedScene sets them outdoors. */
 const CHUNK = 80, TILE = 80, GRID = 5, COARSE = 40, FAR = 2000;
 /** Scenery is drawn in stretches this long, so a stretch out of sight is not drawn at all. */
-const STRETCH = 250;
+export const STRETCH = 250;
 
 type Theme = 'meadow' | 'coast';
-type Place = readonly [x: number, y: number, z: number, yaw: number, scale: number, stretch?: number];
+export type Place = readonly [x: number, y: number, z: number, yaw: number, scale: number, stretch?: number];
 
 /**
  * Outside the city: a path laid on the meadow, or a boardwalk along the beach and cliffs, over ground built from
@@ -38,7 +38,6 @@ export function dressOutdoors(kit: SpeedKit, models: SceneryModels, bright: PBRM
   const { scene, stage, palace, centre } = kit, theme: Theme = stage.theme === 'coast' ? 'coast' : 'meadow';
   const city = cityPlace(centre), ground = createSpeedGround(stage, city);
   const wood = kit.paint(theme === 'coast' ? 'driftwood' : 'timber', theme === 'coast' ? '#a39580' : '#7a5a3c', .04);
-  const red = kit.paint('red', '#c8321f', .35), blue = kit.paint('blue', '#2258d8', .45);
   createGround(kit, ground, theme);
   layRoads(kit, theme, bright, wood);
   raiseRails(kit, ground, wood);
@@ -46,7 +45,7 @@ export function dressOutdoors(kit: SpeedKit, models: SceneryModels, bright: PBRM
   if (theme === 'meadow') dressMeadow(kit, ground); else dressCoast(kit, ground, wood);
   createSkyline(scene, palace, centre, models, SPEED_SEA_Y);
   createSeaLife(kit, ground);
-  return stage.obstacles.map(o => { const mesh = createObstacle(kit, o, theme, { red, blue, wood }); kit.place(mesh, o.s, o.d, 0); kit.casters.push({ s: o.s, mesh }); return mesh; });
+  return stage.obstacles.map(o => { const mesh = createObstacle(kit, models.props, o, theme, wood); kit.place(mesh, o.s, o.d, 0); kit.casters.push({ s: o.s, mesh }); return mesh; });
 }
 
 /** Grass, earth and rock, or sand, dune grass and cliff, by height and steepness. */
@@ -159,33 +158,11 @@ function createGround(kit: SpeedKit, ground: SpeedGround, theme: Theme): void {
   });
 }
 
-/** A boardwalk's planks, laid across the way: 16 to a 3 m repeat, butted at staggered joints. */
-function planks(kit: SpeedKit): PBRMaterial {
-  const size = 256, random = rng(5150), bytes = new Uint8Array(size * size * 4), rows = 16, tall = size / rows;
-  const tones = Array.from({ length: rows * 2 }, () => .82 + random() * .3), joints = Array.from({ length: rows }, () => Math.floor(random() * size));
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const row = Math.floor(y / tall), v = y - row * tall, u = (x - joints[row] + size) % size, piece = u < size / 2 ? 0 : 1;
-    const gap = v < 1.5 || Math.min(u, Math.abs(u - size / 2)) < 1.2;
-    const grain = .92 + .08 * Math.sin(x * .21 + Math.sin(y * .7 + row) * 2.5) + .04 * Math.sin(x * 1.3 + row * 7);
-    const tone = gap ? .32 : tones[row * 2 + piece] * grain;
-    bytes.set([Math.min(255, 178 * tone), Math.min(255, 146 * tone), Math.min(255, 104 * tone), 255], (y * size + x) * 4);
-  }
-  const texture = RawTexture.CreateRGBATexture(bytes, size, size, kit.scene, true, false, Texture.TRILINEAR_SAMPLINGMODE);
-  texture.wrapU = texture.wrapV = Texture.WRAP_ADDRESSMODE; texture.anisotropicFilteringLevel = 8;
-  const material = new PBRMaterial('speed-boards', kit.scene);
-  material.albedoTexture = texture; material.roughness = .8; material.metallic = 0; material.environmentIntensity = .3; material.metadata = { alongRoute: true };
-  return material;
-}
-
 /** An earth path edged with low white stones, or a boardwalk on posts with a rope along each side. */
 function layRoads(kit: SpeedKit, theme: Theme, bright: PBRMaterial, wood: PBRMaterial): void {
   const { stage, palace, strip, place, box } = kit, random = rng(stage.length);
-  let surface: PBRMaterial;
-  if (theme === 'meadow') {
-    surface = createMasonry(kit.scene, 'rock'); surface.name = 'speed-earth'; surface.metadata = { alongRoute: true };
-    surface.albedoColor = Color3.FromHexString('#c4a57a').toLinearSpace();
-  } else surface = planks(kit);
-  const verge = kit.paint('verge', theme === 'meadow' ? '#6f9c3e' : '#e8d6a8', .02), rut = kit.paint('rut', '#a88a62', 0), flag = kit.paint('flagstone', '#d9d3c4', .03);
+  const surface = theme === 'meadow' ? earthMaterial(kit) : planks(kit);
+  const verge = kit.paint('verge', theme === 'meadow' ? '#6f9c3e' : '#e8d6a8', .02), flags = ['#a99c82', '#978a72', '#b8ad96'].map((hex, i) => kit.paint(`flagstone-${i}`, hex, .02));
   const rope = kit.paint('rope', '#c9ad7c', .05), under = GROUND_UNDER_ROAD[theme];
   stage.roads.forEach((road, index) => {
     const { half } = road;
@@ -194,16 +171,19 @@ function layRoads(kit: SpeedKit, theme: Theme, bright: PBRMaterial, wood: PBRMat
       for (let s = from; s < end; s += 4) steps.push([s, Math.min(end, s + 4)]);
       parts.push(strip(surface, t => steps.forEach(([a, b]) => t.add(a, b, [-half, 0], [half, 0], 0, 1))));
       if (theme === 'meadow') {
-        // Grass verges over the kerb down to the ground, two worn ruts and a low kerb of white stone.
+        // Grass verges over the kerb down to the ground, and a low kerb of white stone.
         parts.push(strip(verge, t => steps.forEach(([a, b]) => { for (const side of [-1, 1]) t.add(a, b, [side * (half + .3), .16], [side * (half + 1.8), -under - .15], 0, 1); })));
-        parts.push(strip(rut, t => steps.forEach(([a, b]) => { for (const side of [-1, 1]) t.add(a, b, [side * 1.55, .012], [side * 1.95, .012], 0, 1); })));
         parts.push(strip(palace.light, t => steps.forEach(([a, b]) => {
           for (const side of [-1, 1]) { t.add(a, b, [side * (half - .25), .18], [side * (half + .3), .18], 0, 1); t.add(a, b, [side * (half - .25), 0], [side * (half - .25), .18], -side, 0); }
         })));
-        // Flat stones set in the earth, for the eye to read speed from.
-        for (let s = Math.ceil(from / 6) * 6 + 3; s < end - 1; s += 6) {
-          const d = (random() - .5) * (half - 2.5) * 1.6, w = .9 + random() * .7;
-          const slab = place(box(w, .1, .6 + random() * .4, flag), s, d, .02); slab.rotation.y += (random() - .5) * .5; parts.push(slab);
+        // Worn stones sunk in the earth in twos and threes, for the eye to read speed from.
+        for (let s = Math.ceil(from / 6) * 6 + 3; s < end - 2; s += 6) {
+          const middle = (random() - .5) * (half - 2.5) * 1.6;
+          for (let k = 0, n = 2 + Math.floor(random() * 2); k < n; k++) {
+            const width = .55 + random() * .6, slab = CreateCylinder('speed-flagstone', { diameterTop: width, diameterBottom: width * 1.12, height: .08, tessellation: 6 + k }, kit.scene);
+            slab.material = flags[Math.floor(random() * 3)]; slab.scaling.x = .75 + random() * .5; slab.rotation.y = random() * 6; slab.bakeCurrentTransformIntoVertices();
+            parts.push(place(slab, s + (random() - .5) * 1.8, middle + (k - 1) * 1.1 + random() * .3, -.012));
+          }
         }
       } else {
         // Deck edges, beams under it and posts down to the sand; a rope on short posts along each side.
@@ -276,46 +256,22 @@ function raiseGates(kit: SpeedKit, theme: Theme, bright: PBRMaterial, wood: PBRM
   }
 }
 
-/** The same hit and slide shapes as the city's, as standing stones, fallen logs and hung cloth, or driftwood. */
-function createObstacle(kit: SpeedKit, o: Obstacle, theme: Theme, paint: { red: PBRMaterial; blue: PBRMaterial; wood: PBRMaterial }): Mesh {
-  const { scene, box, palace } = kit, parts: Mesh[] = [];
-  const add = (mesh: Mesh, x: number, y: number, z = 0) => { mesh.position.set(x, y, z); parts.push(mesh); return mesh; };
-  const log = (length: number, diameter: number, material: PBRMaterial) => { const mesh = CreateCylinder('speed-log', { height: length, diameter, tessellation: 12 }, scene); mesh.material = material; mesh.rotation.z = Math.PI / 2; return mesh; };
-  if (o.kind === 'pillar') {
-    if (theme === 'meadow') {
-      const stone = add(box(o.half * 1.25, o.hi + .3, o.half * .8, palace.aged), 0, (o.hi + .3) / 2 - .15); stone.rotation.z = .04;
-      add(box(o.half * 1.3, .45, o.half * .85, paint.red), 0, o.hi * .62);
-      add(box(o.half * .9, .3, o.half * .6, palace.aged), 0, o.hi + .2);
-    } else {
-      const post = CreateCylinder('speed-post', { height: o.hi + .4, diameterTop: o.half * 1.1, diameterBottom: o.half * 1.35, tessellation: 12 }, scene); post.material = paint.wood;
-      add(post, 0, (o.hi + .4) / 2);
-      for (const [y, material] of [[o.hi * .45, paint.red], [o.hi * .7, palace.light], [o.hi * .95, paint.red]] as const) {
-        const band = CreateCylinder('speed-band', { height: .42, diameter: o.half * 1.32, tessellation: 12 }, scene); band.material = material; add(band, 0, y);
-      }
-    }
-  } else if (o.kind === 'spike') {
-    const spike = CreateCylinder('speed-spike', { height: o.hi, diameterTop: 0, diameterBottom: 1.8, tessellation: 6 }, scene); spike.material = paint.red; add(spike, 0, o.hi / 2);
-  } else if (o.kind === 'low') {
-    const width = o.half * 2 - .9;
-    add(log(width, o.hi, paint.wood), 0, o.hi / 2);
-    for (let k = 0, n = Math.max(2, Math.round(width / 3)); k < n; k++) { const band = log(.4, o.hi + .08, paint.red); add(band, (k - (n - 1) / 2) * width / n, o.hi / 2); }
-    for (const side of [-1, 1]) add(log(.2, o.hi * .9, theme === 'meadow' ? palace.aged : paint.wood), side * width / 2, o.hi / 2);
-  } else {
-    const width = o.half * 2 - .9, middle = (o.lo + o.hi) / 2;
-    // Cloth hung from a beam between two posts: a banner on the meadow, a sail on the coast.
-    add(box(width - .3, o.hi - o.lo - .2, .12, paint.blue), 0, middle - .1);
-    add(log(width + .6, .32, paint.wood), 0, o.hi + .05);
-    for (const side of [-1, 1]) { const post = CreateCylinder('speed-post', { height: o.hi + .5, diameter: .4, tessellation: 9 }, scene); post.material = paint.wood; add(post, side * (o.half - .45), (o.hi + .5) / 2); }
-    for (let k = 0, n = Math.max(2, Math.round(width / 2.6)); k < n; k++) add(box(.7, .7, .16, theme === 'meadow' ? palace.gold : palace.light), (k - (n - 1) / 2) * (width - 1) / n, middle);
-  }
-  const [mesh, ...rest] = merge(`speed-${o.kind}`, parts);
-  for (const part of rest) part.parent = mesh;
-  mesh.name = `speed-${o.kind}`;
-  return mesh;
+/** The same hit and slide shapes as the city's: standing stones, mooring posts and fences in red, and blue banners to slide under. */
+function createObstacle(kit: SpeedKit, props: SpeedProps, o: Obstacle, theme: Theme, wood: PBRMaterial): Mesh {
+  const name = `speed-${o.kind}`, meadow = theme === 'meadow', wide = o.half * 2 - .9;
+  if (o.kind === 'pillar') { const model = props[meadow ? 'meadow-stone' : 'coast-post']!, tall = o.hi + .4, across = o.half * 1.6 / (model.width * tall); return propObstacle(kit, name, o.s, [{ model: model.place(0, 0, 0, tall, Math.PI, across, across), y: -.08 }]); }
+  if (o.kind === 'spike') return propObstacle(kit, name, o.s, [{ model: props[meadow ? 'bramble-spike' : 'coast-urchin']!.place(0, 0, 0, o.hi + .25, o.s), y: -.05 }]);
+  if (o.kind === 'low') return propRow(kit, name, o.s, props[meadow ? 'meadow-hurdle' : 'coast-hurdle']!, { wide, tall: o.hi + .05, y: -.05, post: .12 });
+  const holder = propRow(kit, name, o.s, props['slide-banner']!, { wide: wide - .5, tall: o.hi - o.lo, y: o.lo }), frame: Mesh[] = [];
+  const log = (height: number, diameter: number, x: number, y: number, lying = false) => { const mesh = CreateCylinder('speed-log', { height, diameter, tessellation: 10 }, kit.scene); mesh.material = wood; if (lying) mesh.rotation.z = Math.PI / 2; mesh.position.set(x, y, 0); frame.push(mesh); };
+  log(wide + .6, .3, 0, o.hi + .08, true);
+  for (const side of [-1, 1]) log(o.hi + .5, .42, side * (o.half - .45), (o.hi + .5) / 2);
+  for (const part of merge('speed-banner-frame', frame)) { part.parent = holder; kit.casters.push({ s: o.s, mesh: part }); }
+  return holder;
 }
 
 /** One mesh per stretch of route, each drawing a copy of `template` at every place, so stretches out of sight cost nothing. */
-function scatter(kit: SpeedKit, template: Mesh, places: readonly Place[], cast: boolean): void {
+export function scatter(kit: SpeedKit, template: Mesh, places: readonly Place[], cast: boolean): void {
   const groups = new Map<number, Place[]>();
   for (const place of places) { const k = place[5] ?? 0; const list = groups.get(k); if (list) list.push(place); else groups.set(k, [place]); }
   const data = VertexData.ExtractFromMesh(template), size = new Vector3(), at = new Vector3(), turn = new Quaternion(), m = new Matrix();
@@ -344,22 +300,8 @@ function along(kit: SpeedKit, ground: SpeedGround, seed: number, every: number, 
   return places;
 }
 
-const lumps = (kit: SpeedKit, name: string, seed: number, low: Color3, high: Color3, count = 5): Mesh => {
-  const random = rng(seed), parts: Mesh[] = [];
-  for (let k = 0; k < count; k++) {
-    const lump = CreateSphere('lump', { diameter: 1, segments: 6 }, kit.scene), s = .7 + random() * .45, a = random() * Math.PI * 2, d = k ? .45 : 0;
-    lump.scaling.set(s, s * .8, s); lump.position.set(Math.cos(a) * d, .35 + random() * .2, Math.sin(a) * d); parts.push(lump);
-  }
-  const mesh = Mesh.MergeMeshes(parts, true)!, positions = mesh.getVerticesData('position')!, normals = mesh.getVerticesData('normal')!, colors: number[] = [];
-  for (let i = 0; i < positions.length; i += 3) { const t = Math.max(0, Math.min(1, normals[i + 1] * .55 + positions[i + 1] * .45)); colors.push(low.r + (high.r - low.r) * t, low.g + (high.g - low.g) * t, low.b + (high.b - low.b) * t, 1); }
-  mesh.setVerticesData('color', colors); mesh.name = name;
-  const material = new StandardMaterial(`${name}-material`, kit.scene); material.diffuseColor = Color3.White(); material.specularColor = Color3.Black(); material.emissiveColor.setAll(.08);
-  mesh.material = material;
-  return mesh;
-};
-
 /** A sprig of five small flowers on stems, in two colours: a ring of petals round a yellow eye. */
-function flowers(kit: SpeedKit, name: string, a: string, b: string): Mesh {
+export function flowers(kit: SpeedKit, name: string, a: string, b: string): Mesh {
   const random = rng(name.length * 97), positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
   const stem = new Color3(.36, .6, .22), eye = new Color3(1, .82, .3);
   const vertex = (x: number, y: number, z: number, c: Color3) => { positions.push(x, y, z); normals.push(0, 1, 0); colors.push(c.r, c.g, c.b, 1); return positions.length / 3 - 1; };
@@ -377,22 +319,30 @@ function flowers(kit: SpeedKit, name: string, a: string, b: string): Mesh {
   return mesh;
 }
 
-/** Leafy trees near the route, round picture-book ones further off, grass, flowers, stones, stone rings and a watchtower. */
+/** A leafy bush about two metres across, bright as new leaves. */
+export function bush(scene: Scene, name: string, seed: number, fullness = 1): Mesh {
+  const mesh = createNaturalFoliage(scene, name, [{ center: [0, .5, 0], radius: [.95, .6, .95], sprays: Math.round(44 * fullness) }, { center: [.5, .35, .3], radius: [.6, .45, .6], sprays: Math.round(20 * fullness) }], seed), leaves = mesh.material as StandardMaterial;
+  leaves.diffuseColor.set(1.4, 1.9, 1); leaves.emissiveColor.set(.18, .32, .08);
+  return mesh;
+}
+
+/** Leafy trees near the route, rounder ones in groves further off, grass, flowers, stones, stone rings and a watchtower. */
 function dressMeadow(kit: SpeedKit, ground: SpeedGround): void {
   const { scene, stage, palace } = kit, dry = (at: GroundSample) => at.height > SPEED_SEA_Y + 1.5, gentle = (at: GroundSample) => dry(at) && at.road;
   const random = rng(9091);
   // Trees: a lighter crown than the region's, as thin instances.
   const crown = createNaturalFoliage(scene, 'speed-crown', [
-    { center: [0, 4.5, 0], radius: [2.1, 2.2, 2], sprays: 60 }, { center: [1.2, 3.9, .5], radius: [1.4, 1.45, 1.4], sprays: 32 }, { center: [-1.1, 4, -.5], radius: [1.4, 1.7, 1.4], sprays: 32 },
+    { center: [0, 4.5, 0], radius: [2.1, 2.2, 2], sprays: 84 }, { center: [1.2, 3.9, .5], radius: [1.4, 1.45, 1.4], sprays: 40 }, { center: [-1.1, 4, -.5], radius: [1.4, 1.7, 1.4], sprays: 40 },
   ], 923);
   const leaves = crown.material as StandardMaterial;
-  leaves.diffuseColor.set(1.6, 1.75, 1.1); leaves.emissiveColor.set(.3, .46, .1); applyWind(leaves, 7, .13);
+  leaves.diffuseColor.set(1.6, 1.75, 1.1); leaves.emissiveColor.set(.42, .62, .16); applyWind(leaves, 7, .13);
   const trunk = CreateCylinder('speed-trunk', { diameterBottom: .65, diameterTop: .17, height: 4.8, tessellation: 8 }, scene);
   trunk.position.y = 2.4; trunk.bakeCurrentTransformIntoVertices();
   const bark = new StandardMaterial('speed-bark', scene); bark.diffuseColor = Color3.FromHexString('#a07a52'); bark.emissiveColor.set(.12, .08, .05); bark.specularColor = Color3.Black(); trunk.material = bark;
   const near = along(kit, ground, 11, 26, 7, 40, gentle, () => 1.1 + random() * .7);
   scatter(kit, crown, near, true); scatter(kit, trunk, near, true);
-  const round = lumps(kit, 'speed-round-tree', 5, new Color3(.18, .42, .2), new Color3(.52, .78, .3), 6);
+  const round = createNaturalFoliage(scene, 'speed-round-tree', [{ center: [0, .55, 0], radius: [.85, .7, .85], sprays: 36 }, { center: [.4, .35, .3], radius: [.55, .45, .55], sprays: 12 }], 5), far = round.material as StandardMaterial;
+  far.diffuseColor.set(1.35, 1.7, .95); far.emissiveColor.set(.22, .38, .1);
   const roundTrunk = CreateCylinder('speed-round-trunk', { diameterBottom: .4, diameterTop: .2, height: 2.4, tessellation: 6 }, scene); roundTrunk.position.y = -.9; roundTrunk.bakeCurrentTransformIntoVertices(); roundTrunk.material = bark;
   // Round trees stand in groves further off, their crowns about 4 m up at scale 1.
   const groves: Place[] = [];
@@ -404,10 +354,11 @@ function dressMeadow(kit: SpeedKit, ground: SpeedGround): void {
   // Grass and flowers along the verges, and drifts of flowers further out.
   const blades = grassMaterial(scene); blades.diffuseColor.set(1.12, 1.2, .86); blades.emissiveColor.set(.12, .16, .05); applyWind(blades, .43, .065);
   scatter(kit, grassMesh(scene, blades), along(kit, ground, 21, .45, 1.8, 24, gentle, () => 1.6 + random() * 1.4), false);
+  // Thicker beside the way, where it is seen from close by.
+  scatter(kit, grassMesh(scene, blades), along(kit, ground, 26, .16, 1.6, 8, gentle, () => 1.5 + random() * 1.3), false);
   scatter(kit, flowers(kit, 'speed-flowers-warm', '#fffdf4', '#ffd23f'), along(kit, ground, 22, 1.6, 2.2, 30, gentle, () => 1.4 + random()), false);
   scatter(kit, flowers(kit, 'speed-flowers-cool', '#ff79ae', '#5f9dff'), along(kit, ground, 23, 2, 2.2, 30, gentle, () => 1.4 + random()), false);
-  const bushes = lumps(kit, 'speed-bush', 7, new Color3(.2, .45, .22), new Color3(.55, .8, .3));
-  scatter(kit, bushes, along(kit, ground, 24, 9, 3, 26, gentle, () => .9 + random() * .9), true);
+  scatter(kit, bush(scene, 'speed-bush', 7, .55), along(kit, ground, 24, 9, 3, 26, gentle, () => .9 + random() * .9), true);
   const stone = rockMesh(scene); (stone.material as StandardMaterial).diffuseColor = new Color3(.82, .8, .74);
   stone.alwaysSelectAsActiveMesh = false;
   scatter(kit, stone, along(kit, ground, 25, 7, 3, 50, dry, () => .8 + random() * 3), true);
@@ -458,7 +409,8 @@ function dressCoast(kit: SpeedKit, ground: SpeedGround, wood: PBRMaterial): void
   scatter(kit, log, along(kit, ground, 43, 14, 3, 50, sand, () => .7 + random() * .8), false);
   const blades = grassMaterial(scene); blades.diffuseColor.set(1.25, 1.2, .8); blades.emissiveColor.set(.16, .15, .06); applyWind(blades, .43, .08);
   scatter(kit, grassMesh(scene, blades), along(kit, ground, 44, .7, 1.8, 22, dune, () => 1.8 + random() * 1.6), false);
-  scatter(kit, lumps(kit, 'speed-dune-bush', 8, new Color3(.38, .48, .26), new Color3(.7, .76, .44)), along(kit, ground, 45, 12, 3, 30, dune, () => .8 + random() * .8), true);
+  const scrub = bush(scene, 'speed-dune-bush', 8, .55); (scrub.material as StandardMaterial).diffuseColor.set(1.9, 1.75, 1.1); (scrub.material as StandardMaterial).emissiveColor.set(.3, .3, .12);
+  scatter(kit, scrub, along(kit, ground, 45, 12, 3, 30, dune, () => .8 + random() * .8), true);
   // The lighthouse, on a rock of its own past the end of the way.
   const end = stage.at(stage.length), x = end.x + Math.sin(end.heading) * 95 - Math.cos(end.heading) * 30, z = end.z + Math.cos(end.heading) * 95 + Math.sin(end.heading) * 30, top = end.y + 3;
   const parts: Mesh[] = [], add = (mesh: Mesh, y: number) => { mesh.position.set(x, y, z); parts.push(mesh); };

@@ -1,3 +1,4 @@
+import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
@@ -6,6 +7,7 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { SpeedStage } from '../../domain/speed/speedStage';
+import type { TownModel } from '../city/townModels';
 import type { Footing } from '../../domain/region/shoreMap';
 import { MASONRY_METRES } from '../babylon/masonry';
 import { createBeveledBox, createColumn } from '../palace/palaceArchitecture';
@@ -58,6 +60,23 @@ export interface SpeedKit {
   box(width: number, height: number, depth: number, material: PBRMaterial): Mesh;
   column(height: number, radius: number, material: PBRMaterial): Mesh;
   strip(material: PBRMaterial, fill: (strip: Strip) => void): Mesh;
+}
+
+/** An obstacle made of loaded models: an empty mesh carries them, so that a pillar that slides from side to side can be moved. */
+export function propObstacle(kit: SpeedKit, name: string, s: number, parts: readonly { readonly model: AbstractMesh; readonly x?: number; readonly y?: number }[]): Mesh {
+  const holder = new Mesh(name, kit.scene);
+  holder.isPickable = false;
+  for (const { model, x = 0, y = 0 } of parts) { model.unfreezeWorldMatrix(); model.parent = holder; model.position.set(x, y, 0); kit.casters.push({ s, mesh: model as Mesh }); }
+  return holder;
+}
+
+/**
+ * A row of one model side by side across the road, `wide` in all and `tall` high, as a `propObstacle`. Each is stretched
+ * a little to fit, and faces back along the road at the knight; models with a post at each end overlap by `post`, that much of one's length, so as to share it.
+ */
+export function propRow(kit: SpeedKit, name: string, s: number, model: TownModel, { wide, tall, y = 0, post = 0, depth = 1 }: { readonly wide: number; readonly tall: number; readonly y?: number; readonly post?: number; readonly depth?: number }): Mesh {
+  const one = model.width * tall, count = Math.max(1, Math.round((wide / one - post) / (1 - post))), long = wide / (count * (1 - post) + post), step = long * (1 - post);
+  return propObstacle(kit, name, s, Array.from({ length: count }, (_, k) => ({ model: model.place(0, 0, 0, tall, Math.PI, long / one, depth), x: (k - (count - 1) / 2) * step, y })));
 }
 
 export function createSpeedKit(scene: Scene, stage: SpeedStage): SpeedKit {

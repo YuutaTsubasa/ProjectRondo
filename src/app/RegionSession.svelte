@@ -2,7 +2,7 @@
  import {getActivityHost} from '../content/activityHosts';
  import {isDreamStage,isStageId,stageKind,type StageId} from '../domain/stage/stageIds';
  import DreamVeil from '../presentation/speed/DreamVeil.svelte';
- import {getStageInfo} from '../content/stageCatalog';
+ import {dreamMessage,getStageInfo} from '../content/stageCatalog';
  import {readStageBest} from './stageRecords';
  import UiViewport from '../presentation/layout/UiViewport.svelte';
  import {onDestroy,onMount,tick,untrack} from 'svelte';
@@ -332,7 +332,7 @@
 {/if}
 {#if loading&&readySent}
  <!-- A dream is entered and left through its veil rather than the loading page. -->
- {#if isDreamStage(mode)}<DreamVeil message="望著海面，白城的幻影浮了上來…"/>
+ {#if isDreamStage(mode)}<DreamVeil message={dreamMessage(mode)}/>
  {:else if mode==='world'&&waking}<DreamVeil message="從幻境裡醒來…"/>
  {:else}<LoadingPage message={mode==='world'?'正在返回白色王城…':'正在前往'+getStageInfo(mode).title+'…'}/>{/if}
 {:else if waking&&mode==='world'&&!error}<DreamVeil direction="out"/>{/if}

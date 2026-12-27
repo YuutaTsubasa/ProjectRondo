@@ -10,6 +10,7 @@
   import { createSpeedRun, viewSpeedRun } from '../domain/speed/speedRun';
   import CourseHud from '../presentation/course/CourseHud.svelte';
   import DreamVeil from '../presentation/speed/DreamVeil.svelte';
+  import { dreamMessage } from '../content/stageCatalog';
   import { isDreamStage } from '../domain/stage/stageIds';
 
   let { stageId = 'course', onReady, onFailure, onExit, onComplete, exitLabel = '返回主選單' }: {
@@ -115,7 +116,7 @@
 {/if}
 </UiViewport>
 {#if status === 'loading' && isDreamStage(stage.id)}
-  <DreamVeil message="望著海面，白城的幻影浮了上來…" />
+  <DreamVeil message={dreamMessage(stage.id)} />
 {:else if isDreamStage(stage.id) && veiled}
   <!-- The dream opens out of the veil through its ring of light, where the run begins. -->
   <DreamVeil direction="out" />

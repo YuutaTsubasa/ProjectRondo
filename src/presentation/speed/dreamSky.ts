@@ -5,18 +5,31 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
 import type { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
 
-/** Where a dream's sky meets its haze: a rosy lilac in place of the clear day's blue. */
-const DREAM_HORIZON = '#ead8ea';
-/** A dream of the city: a softer, warmer light, and a sky of rose and lilac whose haze swallows the distance. */
-export function dressDreamDay(scene: Scene): void {
-  scene.fogColor = Color3.FromHexString(DREAM_HORIZON);
-  scene.fogDensity = .0022;
+/** A dream's light: its haze, its sky from the horizon up, and what the sun and the shade are tinted. */
+interface DreamDay { readonly horizon: string; readonly density: number; readonly sky: readonly (readonly [at: number, color: string])[]; readonly ambient: Color3; readonly ground: Color3; readonly sun: Color3 }
+function dress(scene: Scene, day: DreamDay): void {
+  scene.fogColor = Color3.FromHexString(day.horizon);
+  scene.fogDensity = day.density;
   const sky = scene.getMaterialByName('skyMat') as StandardMaterial, gradient = new DynamicTexture('dreamSky', { width: 16, height: 512 }, scene, false), paint = gradient.getContext();
   const fill = paint.createLinearGradient(0, 0, 0, 512);
-  for (const [at, color] of [[0, DREAM_HORIZON], [.5, DREAM_HORIZON], [.56, '#d9c6ee'], [.66, '#a9b4f0'], [.82, '#6f82dc'], [1, '#4a58b8']] as const) fill.addColorStop(at, color);
+  for (const [at, color] of [[0, day.horizon], [.5, day.horizon], ...day.sky] as const) fill.addColorStop(at, color);
   paint.fillStyle = fill; paint.fillRect(0, 0, 16, 512); gradient.update();
   sky.emissiveTexture?.dispose(); sky.emissiveTexture = gradient; gradient.level = 1.1;
   const ambient = scene.getLightByName('ambient') as HemisphericLight, sun = scene.getLightByName('sun') as DirectionalLight;
-  ambient.diffuse = new Color3(.98, .92, 1); ambient.groundColor = new Color3(.7, .6, .72);
-  sun.diffuse = new Color3(1, .9, .82);
+  ambient.diffuse = day.ambient; ambient.groundColor = day.ground;
+  sun.diffuse = day.sun;
+}
+/** A dream of the city: a softer, warmer light, and a sky of rose and lilac whose haze swallows the distance. */
+export function dressDreamDay(scene: Scene): void {
+  dress(scene, {
+    horizon: '#ead8ea', density: .0022, sky: [[.56, '#d9c6ee'], [.66, '#a9b4f0'], [.82, '#6f82dc'], [1, '#4a58b8']],
+    ambient: new Color3(.98, .92, 1), ground: new Color3(.7, .6, .72), sun: new Color3(1, .9, .82),
+  });
+}
+/** A dream of the forest: morning mist the colour of new leaves, and gold light through it. */
+export function dressForestDay(scene: Scene): void {
+  dress(scene, {
+    horizon: '#d6ead0', density: .003, sky: [[.56, '#bfe3cf'], [.66, '#8fcfcf'], [.82, '#5aa6c4'], [1, '#3a78a8']],
+    ambient: new Color3(.94, 1, .9), ground: new Color3(.5, .62, .46), sun: new Color3(1, .93, .72),
+  });
 }
