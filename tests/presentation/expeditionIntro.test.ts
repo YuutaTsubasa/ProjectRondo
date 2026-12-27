@@ -14,7 +14,7 @@ it('uses actual stage data and completion state without fictional rewards',async
  await render('palace',true);expect(document.querySelector('h1')?.textContent).toBe('白宮引水道');
  const info=document.querySelector('[aria-label="關卡情報"]')!;expect(info.textContent).toContain(`${PALACE_LAYOUT.coins.length}枚`);
  expect(document.body.textContent).toContain('已完成 · 可再次挑戰');expect(document.body.textContent).not.toContain('可能獲得');
- expect(document.querySelector('img')?.getAttribute('src')).toBe('/stages/palace-aqueduct.webp');
+ expect(document.querySelector('img')?.getAttribute('src')).toBe('/stages/palace.webp');
 });
 it('opens settings and returns focus to the introduction without starting',async()=>{
  const {start,close}=await render();button('系統設定').click();await settle();expect(document.querySelector('.settings-screen')).not.toBeNull();

@@ -1,7 +1,7 @@
-# Stage preview captures
+# Stage pictures
 
-`palace-skyway.webp` and `palace-aqueduct.webp` are 1280×720 captures of the actual local Babylon stages with HUD hidden, the aqueduct from 2026-10-10 and the skyway from 2026-12-08. Encoded to WebP quality 88. They include the project's existing character/building assets; their original credits remain applicable. Recapture after material or level-layout changes. No new third-party art is used.
+One picture for each stage, `<stage id>.webp`, shown when the stage is picked in EXTRA and on its introduction page. A test checks that every stage has its own.
 
-`white-city-dream.webp` is a 1280×720 capture of 白城縱走 (the White City dream stage) on the rails over its harbour, HUD hidden, from 2026-12-16. Encoded to WebP quality 88. Same assets and credits as above.
+They are captures of the actual local Babylon stages with the HUD hidden, taken on 2026-12-28 at 1280×720 and encoded to WebP quality 84. The side-view stages (`palace*`) are cropped to the middle 928×522, so that the knight can still be seen in a small picture. They include the project's existing character, building and prop assets; their original credits remain applicable. No new third-party art is used.
 
-`forest-dream.webp` is a 1280×720 capture of 林夢縱走 (the fairy forest's dream stage) on its first path, HUD hidden, from 2026-12-26. Encoded to WebP quality 88. Same assets and credits as above, with the props in `public/parkour`.
+Recapture a stage's picture after changing its materials or layout.

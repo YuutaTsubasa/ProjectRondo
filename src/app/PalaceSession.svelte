@@ -68,7 +68,7 @@
   });
 </script>
 <svelte:window onkeydown={keydown}/>
-<canvas bind:this={canvas} tabindex="-1" data-game-entry aria-label={`白色宮殿 ${stage.number} ${stage.title} 遊戲畫面`} style="width:100vw;height:100vh;display:block"></canvas>
+<canvas bind:this={canvas} tabindex="-1" data-game-entry aria-label={`${stage.theme==='emerald-sanctuary'?'翠綠聖林':'白色宮殿'} ${stage.number} ${stage.title} 遊戲畫面`} style="width:100vw;height:100vh;display:block"></canvas>
 <UiViewport>
 <div bind:this={dialogHost}>
 {#if status!=='loading'}<PalaceHud {stage} {run} {status} onPause={pause} onResume={resume} onRestart={restart} onExit={leave} {exitLabel}/>{/if}

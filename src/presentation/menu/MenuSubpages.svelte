@@ -22,6 +22,11 @@
  const title=$derived(phase==='new-game'?'NEW GAME':phase==='load-game'?'LOAD GAME':'EXTRA');
  const subtitle=$derived(phase==='new-game'?'開始新旅程':phase==='load-game'?'繼續旅程':'額外內容');
  const selection=$derived(extras.find(item=>item.id===selected)!);
+ /** The stage's own picture; the painting of the city for the town and for saved journeys. */
+ const picture=$derived.by(()=>{
+  if(phase!=='extras'||selected==='town')return {src:'/title/white-palace-city-v1.png',alt:'白色王城景觀意象',caption:'WHITE PALACE · 景觀意象'};
+  const {preview,title,place}=getStageInfo(selected);return {src:preview,alt:title+'實景',caption:`${place.english} · 關卡實景`};
+ });
  const entries=$derived(extras.filter(item=>group==='all'||item.group===group).sort((a,b)=>(a.id==='course'?-2:a.id==='palace'?-1:0)-(b.id==='course'?-2:b.id==='palace'?-1:0)));
  const contentKey=$derived(phase==='new-game'?'knight':phase==='extras'?group:'save');
  onMount(()=>{root.querySelector<HTMLElement>(phase==='new-game'?'[data-game-entry]':'nav button')?.focus({preventScroll:true});});
@@ -72,7 +77,7 @@
     {#if saveAvailable}<div class="save-details"><h3>{explorationObjective.title}</h3><p>{explorationObjective.detail}</p>{#if saveProgress}<dl><div><dt>發現風景</dt><dd>{saveProgress.discoveries.length}<small> / {REGION_VISTAS.length}</small></dd></div><div><dt>完成遠征</dt><dd>{completedRegionExpeditions(saveProgress)}<small> / {REGION_EXPEDITIONS.length}</small></dd></div></dl>{/if}</div>{:else}<div class="empty-save"><span aria-hidden="true">◇</span><h3>旅程，還等著你開始。</h3><p>目前沒有可讀取的自動存檔。</p></div>{/if}
    {:else}<div class="extra-options" data-input-scroll aria-label="可遊玩內容">{#each entries as item}<button class="option-row" class:selected={selected===item.id} aria-pressed={selected===item.id} aria-label={item.label} onclick={()=>selected=item.id} onkeydown={rowKeys}><span class="diamond" aria-hidden="true">✧</span><span class="option-title">{item.title}<small>{item.en}</small></span><span class="option-description">{item.short}</span><b aria-hidden="true">›</b></button>{/each}</div><div class="extra-description"><span>{selection.tag}</span><p>{selection.description}</p></div>{/if}
    </div>{/key}
-   {#if phase!=='new-game'}<div class="journey-preview"><figure><img src="/title/white-palace-city-v1.png" alt="白色王城景觀意象"/><figcaption>WHITE PALACE · 景觀意象</figcaption></figure><div><small>{phase==='extras'?selection.en:'A JOURNEY BEYOND THE KNOWN.'}</small><i></i><p>{phase==='load-game'?'從上次停下的地方繼續。':phase==='extras'?'下一步，交給你的腳步。':'與悠太翼一起，走向更寬廣的明天。'}</p></div></div>{/if}
+   {#if phase!=='new-game'}<div class="journey-preview"><figure><img src={picture.src} alt={picture.alt}/><figcaption>{picture.caption}</figcaption></figure><div><small>{phase==='extras'?selection.en:'A JOURNEY BEYOND THE KNOWN.'}</small><i></i><p>{phase==='load-game'?'從上次停下的地方繼續。':phase==='extras'?'下一步，交給你的腳步。':'與悠太翼一起，走向更寬廣的明天。'}</p></div></div>{/if}
    {#if menuError}<p class="error" role="alert">{menuError}</p>{/if}
    {#if phase==='new-game'}<button class="primary" data-game-entry aria-label={`以${HERO_LABEL[picked].name}開始遊戲`} onclick={()=>{heroChoice.picked=picked;navigate('confirm-new');}}><span aria-hidden="true">✧</span><span>開始遊戲<small>START GAME</small></span><b aria-hidden="true">›</b></button>
    {:else if phase==='load-game'}<button class="primary" disabled={!saveAvailable} aria-label="繼續旅程" onclick={()=>navigate('continue')}><span aria-hidden="true">✧</span><span>繼續旅程<small>CONTINUE JOURNEY</small></span><b aria-hidden="true">›</b></button>

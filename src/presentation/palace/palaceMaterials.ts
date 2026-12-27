@@ -2,6 +2,10 @@ import type { Scene } from '@babylonjs/core/scene';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { grassMaterial } from '../babylon/scatter';
+import { barkMaterial, drawn, tiled } from '../speed/speedSurfaces';
 import { createStoneTextures, applyStoneUV } from './palaceStoneSurface';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { PalaceHeightMist } from './palaceLowMist';
@@ -9,7 +13,7 @@ import type { Shadows } from '../babylon/shadows';
 
 /** Linear colour the height mist fades building bases into, per theme. */
 export const PALACE_MIST_COLOR = '.49,.65,.76';
-export const SANCTUARY_MIST_COLOR = '.36,.5,.4';
+export const SANCTUARY_MIST_COLOR = '.4,.52,.37';
 
 function materialMaker(scene: Scene, mist = PALACE_MIST_COLOR) {
   const stoneTextures = createStoneTextures(scene);
@@ -54,7 +58,28 @@ export type PalaceMaterials = ReturnType<typeof createPalaceMaterials>;
  */
 export function createSanctuaryMaterials(scene: Scene) {
   const make = materialMaker(scene, SANCTUARY_MIST_COLOR);
-  return {
+  const broad = tiled(5, 311), tufty = tiled(48, 312), fine = tiled(96, 313);
+  const turf = drawn({ scene }, 'sanctuaryTurf', 256, (u, v) => {
+    const tone = .74 + broad(u * 5, v * 5) * .2 + tufty(u * 48, v * 48) * .2 + (fine(u * 96, v * 96) - .5) * .2;
+    return [205 * tone, 222 * tone, 168 * tone];
+  });
+  /** Gives a surface a drawn texture, `size` metres to a repeat; `applyStoneUV` makes one of 1.5 m. */
+  const drape = (material: PBRMaterial, from: PBRMaterial, size: number) => {
+    const texture = from.albedoTexture as Texture;
+    texture.uScale = texture.vScale = 1.5 / size; material.albedoTexture = texture;
+    return material;
+  };
+  const ridged = barkMaterial({ scene });
+  /** Leaves with colour of their own in each vertex. */
+  const leafy = (name: string, tint: readonly [number, number, number], glow: readonly [number, number, number]) => {
+    const material = new StandardMaterial(name, scene);
+    material.diffuseColor.set(...tint); material.emissiveColor.set(...glow); material.specularColor = Color3.Black();
+    material.backFaceCulling = false; material.twoSidedLighting = false;
+    return material;
+  };
+  const blade = grassMaterial(scene);
+  blade.name = 'sanctuaryBlades'; blade.diffuseColor.set(1, 1.2, .8); blade.emissiveColor.set(.1, .15, .05);
+  const made = {
     stone: make('sanctuaryMossStone', '#8c9a7e', .88),
     light: make('sanctuaryCutStone', '#a9b394', .8),
     aged: make('sanctuaryRootStone', '#6c7a5c', .93),
@@ -63,15 +88,20 @@ export function createSanctuaryMaterials(scene: Scene) {
     recess: make('sanctuaryHollow', '#22301f', .95),
     banner: make('sanctuaryPennant', '#3f6b3a', .94),
     foliage: make('sanctuaryLeaves', '#3e7134', .9),
-    grass: make('sanctuaryGrass', '#5f9440', .95),
-    moss: make('sanctuaryMoss', '#4c7a35', .97),
-    leavesLight: make('sanctuaryYoungLeaves', '#76a84a', .88),
-    bark: make('sanctuaryBark', '#5a4532', .95),
+    grass: drape(make('sanctuaryGrass', '#86bd58', .95), turf, 4),
+    moss: drape(make('sanctuaryMoss', '#6f9f4c', .97), turf, 4),
+    bark: drape(make('sanctuaryBark', '#f0e2cc', .95), ridged, 5),
     hill: make('sanctuaryHill', '#4f7d45', .97),
     bramble: make('sanctuaryBramble', '#4a5228', .9),
     thorn: make('sanctuaryThorn', '#7d3a22', .55),
-    bloom: make('sanctuaryBloom', '#e8d9a0', .8),
+    /** Leaves near the road, on the trees behind it, and in the haze beyond those. */
+    leaf: leafy('sanctuaryLeaf', [1.5, 2, 1], [.2, .34, .08]),
+    crown: leafy('sanctuaryCrown', [1.75, 2.15, 1.05], [.3, .46, .13]),
+    farCrown: leafy('sanctuaryFarCrown', [1.35, 1.75, 1.05], [.27, .4, .2]),
+    blade,
   };
+  turf.dispose(); ridged.dispose();
+  return made;
 }
 export type SanctuaryMaterials = ReturnType<typeof createSanctuaryMaterials>;
 
@@ -88,7 +118,7 @@ export function mergePalaceParts(name: string, parts: Mesh[], shadows: Shadows, 
     const mesh = Mesh.MergeMeshes(meshes, true, true, undefined, false, false)!;
     mesh.name = `${name}:${material.name}`;
     mesh.material = material; mesh.isPickable = false;
-    if (material instanceof PBRMaterial && material.bumpTexture) applyStoneUV(mesh);
+    if (material instanceof PBRMaterial && (material.bumpTexture || material.albedoTexture)) applyStoneUV(mesh);
     mesh.metadata = { palaceBuilding: building };
     mesh.freezeWorldMatrix();
     if (cast) shadows.cast(mesh);
