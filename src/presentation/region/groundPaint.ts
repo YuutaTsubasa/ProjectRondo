@@ -1,3 +1,4 @@
+import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { CITY_BOUNDS } from '../../domain/city/cityPlan';
 import { FIELD_EDGE_Z, MEADOW_BOUNDS } from '../../domain/region/meadow';
 import { regionPathDistance } from '../../domain/region/regionLayout';
@@ -9,6 +10,8 @@ import { noise } from '../city/cityCliffs';
  * functions, so that two meshes meeting at a border paint it the same colour and no line shows between them.
  */
 export type Rgb = readonly [number, number, number];
+/** Light that reaches the shade in the open land: a shaded thing is the same paint cooled toward teal, never grey or black. In the sun it changes nothing, since that is as bright as paint gets. */
+export const MEADOW_SHADE = new Color3(0, .07, .13);
 const ramp = (value: number) => Math.max(0, Math.min(1, value));
 const smooth = (value: number) => { const t = ramp(value); return t * t * (3 - 2 * t); };
 const mix = (a: Rgb, b: Rgb, t: number): Rgb => { const k = ramp(t); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };

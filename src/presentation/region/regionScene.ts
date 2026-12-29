@@ -306,6 +306,7 @@ export async function createRegionScene(
     scene.onBeforeRenderObservable.add(() => {
       const position = rig.player.capsulePosition();
       const dt = Math.min(.05, engine.getDeltaTime() / 1000);
+      scenery.partGrass(position.x, position.y - CAPSULE_HALF, position.z);
       playerY = position.y; seconds += dt; sinceFoothold += dt;
       playSeconds += Math.min(engine.getDeltaTime() / 1000, PLAYER_MAX_DT);
       if (!inParlor(position)) {

@@ -17,7 +17,7 @@ import { MEADOW_BOUNDS } from '../../domain/region/meadow';
 import { onDesertCourse } from '../../domain/minigames/desertBike';
 import { createGroundTileSteps } from './groundMesh';
 import { finish, runFor, type Steps } from './spreadWork';
-import { coreDistance } from './groundPaint';
+import { MEADOW_SHADE, coreDistance } from './groundPaint';
 import {
   CONTINENT_BOUNDS, TOWNS, VOLCANO, continentHeight, landWeights, nearestRoad,
 } from '../../domain/continent/continent';
@@ -173,7 +173,7 @@ export interface ContinentTerrain {
 
 export function createContinentTerrain(scene: Scene, start: { x: number; z: number }): ContinentTerrain {
   const material = new StandardMaterial('continent-ground', scene);
-  material.diffuseColor = new Color3(.7, .7, .7); material.ambientColor = material.diffuseColor; material.specularColor = Color3.Black();
+  material.diffuseColor = new Color3(.7, .7, .7); material.ambientColor = material.diffuseColor; material.specularColor = Color3.Black(); material.emissiveColor = MEADOW_SHADE;
   const detail = new Texture('/textures/meadow-detail.png', scene);
   detail.gammaSpace = false;
   material.detailMap.texture = detail; material.detailMap.isEnabled = true; material.detailMap.diffuseBlendLevel = 1.1; material.detailMap.bumpLevel = 0;
