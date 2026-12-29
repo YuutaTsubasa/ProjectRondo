@@ -15,11 +15,15 @@ export const CITY_PROPS = ['city-obelisk', 'city-hurdle', 'city-spring', 'city-s
 export const FOREST_PROPS = ['bounce-mushroom', 'fallen-log', 'bramble-pillar', 'bramble-spike', 'tree-house', 'boost-plate'] as const;
 export const MEADOW_PROPS = ['meadow-stone', 'meadow-hurdle', 'bramble-spike', 'slide-banner', 'city-spring', 'boost-plate'] as const;
 export const COAST_PROPS = ['coast-post', 'coast-hurdle', 'coast-urchin', 'slide-banner', 'city-spring', 'boost-plate'] as const;
-export const SPEED_PROPS = { city: CITY_PROPS, dream: CITY_PROPS, forest: FOREST_PROPS, meadow: MEADOW_PROPS, coast: COAST_PROPS } as const satisfies Record<SpeedTheme, readonly string[]>;
+/** The volcano's obstacles are built in code, of basalt, lacquer and cloth. */
+export const VOLCANO_PROPS = ['boost-plate'] as const;
+export const SPEED_PROPS = { city: CITY_PROPS, dream: CITY_PROPS, forest: FOREST_PROPS, volcano: VOLCANO_PROPS, meadow: MEADOW_PROPS, coast: COAST_PROPS } as const satisfies Record<SpeedTheme, readonly string[]>;
 export type SpeedPropKind = (typeof SPEED_PROPS)[SpeedTheme][number];
 export type SpeedProps = Partial<Readonly<Record<SpeedPropKind, TownModel>>>;
 export const FOREST_MODELS = ['great-tree', 'mushroom-house', 'glow-mushrooms'] as const;
 export type ForestModel = (typeof FOREST_MODELS)[number];
+export const VOLCANO_MODELS = ['timber-house', 'bathhouse'] as const;
+export type VolcanoModel = (typeof VOLCANO_MODELS)[number];
 
 /** The white city's buildings that dress a stage. */
 export interface SceneryModels {
@@ -33,6 +37,8 @@ export interface SceneryModels {
   readonly props: SpeedProps;
   /** The forest's own houses, trees and mushrooms. */
   readonly forest?: Readonly<Record<ForestModel, TownModel>>;
+  /** The hot-spring town's houses and bathhouse. */
+  readonly volcano?: Readonly<Record<VolcanoModel, TownModel>>;
 }
 type RoutePoint = { readonly x: number; readonly z: number; readonly heading: number };
 type Add = (mesh: Mesh, x: number, y: number, z: number, material: PBRMaterial, yaw?: number) => void;
