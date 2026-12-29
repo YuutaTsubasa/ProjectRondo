@@ -276,7 +276,7 @@ export function dressVolcano(kit: SpeedKit, models: SceneryModels, bright: PBRMa
         const reach = stage.laneHalf(s) + CAVE.out, at = stage.at(s);
         for (let k = 0; k < wide; k++) {
           // From the lava on one side, over, and down to the lava on the other.
-          const a = -.28 + k / CAVE.sides * (Math.PI + .56), rough = 1 + (hash(Math.round(s / 4) * 3.7 + k * 9.1) - .5) * .22, p = stage.position(s, -Math.cos(a) * reach * rough, at.y + Math.sin(a) * CAVE.roof * rough - (Math.sin(a) < 0 ? 0 : 0));
+          const a = -.28 + k / CAVE.sides * (Math.PI + .56), rough = 1 + (hash(Math.round(s / 4) * 3.7 + k * 9.1) - .5) * .22, p = stage.position(s, -Math.cos(a) * reach * rough, at.y + Math.sin(a) * CAVE.roof * rough);
           positions.push(p.x, p.y, p.z); uvs.push(k * 2.3 / 6, s / 9);
           const skylight = s > light + 14 && s < light + 66 && k > CAVE.sides * .33 && k <= CAVE.sides * .67 + 1;
           if (row && k && !skylight) { const i = row * wide + k; indices.push(i, i - 1, i - wide, i - 1, i - wide - 1, i - wide); }
