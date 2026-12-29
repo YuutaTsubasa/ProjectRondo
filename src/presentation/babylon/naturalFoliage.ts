@@ -17,6 +17,8 @@ export interface FoliagePatch {
  */
 export function createNaturalFoliage(
   scene: Scene, name: string, patches: readonly FoliagePatch[], seed = 2718,
+  /** Painted as in an anime background: bright leaves, each lit as the round mass it belongs to, with cool shade. */
+  painted = false,
 ): Mesh {
   let state = seed >>> 0;
   const random = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -64,14 +66,20 @@ export function createNaturalFoliage(
         const vertices = [base, mid.add(widthAxis.scale(halfWidth)), tip,
           mid.subtract(widthAxis.scale(halfWidth)), mid.add(new Vector3(0, leafLength * 0.12, 0))];
         const start = positions.length / 3;
-        const lightNormal = new Vector3(outward.x * 0.28, 0.92, outward.z * 0.28).normalize();
+        const lightNormal = painted
+          ? base.subtract(center).divideInPlace(radius).addInPlaceFromFloats(0, 0.35, 0).normalize()
+          : new Vector3(outward.x * 0.28, 0.92, outward.z * 0.28).normalize();
         const tone = tint * 0.065 + random() * 0.035;
         for (let vertex = 0; vertex < vertices.length; vertex++) {
           const p = vertices[vertex];
           positions.push(p.x, p.y, p.z);
           normals.push(lightNormal.x, lightNormal.y, lightNormal.z);
           const ridge = vertex === 4 ? 0.018 : 0;
-          colors.push(0.255 + tone + ridge, 0.385 + tone + ridge, 0.16 + tone * 0.8 + ridge, 1);
+          if (painted) {
+            // Yellower on top, bluer underneath, each spray a little of its own.
+            const sun = Math.max(0, Math.min(1, lightNormal.y * 0.5 + 0.35 + (tint - 0.5) * 0.5)) + ridge * 3;
+            colors.push(0.27 + sun * 0.35, 0.54 + sun * 0.27, 0.24 + sun * 0.06, 1);
+          } else colors.push(0.255 + tone + ridge, 0.385 + tone + ridge, 0.16 + tone * 0.8 + ridge, 1);
         }
         indices.push(start, start + 1, start + 4, start + 1, start + 2, start + 4,
           start + 2, start + 3, start + 4, start + 3, start, start + 4);
@@ -91,6 +99,7 @@ export function createNaturalFoliage(
   material.specularColor = new Color3(0.015, 0.02, 0.01);
   material.specularPower = 12;
   material.emissiveColor = new Color3(0.065, 0.082, 0.048);
+  if (painted) { material.diffuseColor.setAll(0.5); material.specularColor.setAll(0); material.emissiveColor.set(0.12, 0.24, 0.3); material.ambientColor.set(0.45, 0.6, 0.7); }
   material.backFaceCulling = false;
   // Keep both sides on the same upward-biased normal: flipping gives black underside cards.
   material.twoSidedLighting = false;

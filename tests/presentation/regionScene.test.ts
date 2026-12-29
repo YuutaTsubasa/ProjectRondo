@@ -21,7 +21,7 @@ vi.mock('../../src/presentation/city/cityDressing', () => ({ createCityDressing:
 vi.mock('../../src/presentation/babylon/clearDay', () => ({ applyClearDay: vi.fn() }));
 vi.mock('../../src/presentation/city/cityCamera', () => ({ keepCameraClear: vi.fn() }));
 vi.mock('../../src/presentation/region/regionTerrain', () => ({ createRegionTerrain: () => ({ ground: {} }) }));
-vi.mock('../../src/presentation/region/regionScenery', () => ({ createRegionScenery: () => ({ casters: [], receivers: [], cameraSolids: [] }) }));
+vi.mock('../../src/presentation/region/regionScenery', () => ({ createRegionScenery: () => ({ casters: [], receivers: [], cameraSolids: [], partGrass: () => {} }) }));
 vi.mock('../../src/presentation/region/stageHost', () => ({ createStageHosts: async () => ({ meshes: [], update() {} }) }));
 vi.mock('../../src/presentation/city/cityFolk', () => ({ createCityFolk: () => ({ meshes: [], update() {} }), createCityWalkGrid: () => ({}) }));
 vi.mock('../../src/presentation/town/postFrontage', () => ({ createPostFrontage: async () => ({ casters: [] }) }));
