@@ -45,6 +45,8 @@ import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongP
 import { createRegionTerrain } from './regionTerrain';
 import { createContinentTerrain } from './continentTerrain';
 import { createContinentTowns } from './continentTowns';
+import { createIslandRailway, type RideView } from '../railway/islandRailway';
+import { createSpeedStance } from '../speed/speedStance';
 import { onContinent } from '../../domain/continent/continent';
 import { createContinentSignposts } from './continentSignposts';
 import { createRegionScenery } from './regionScenery';
@@ -101,6 +103,9 @@ export interface RegionScene {
   sailIn(onSeconds: ((seconds: number) => void) | null): void;
   /** Reports what the knight does every frame of play, until called with null: the opening's lessons watch it. */
   watchKnight(onFrame: ((sample: KnightMotionSample, dt: number) => void) | null): void;
+  /** The player's ride on the island railway, or null; and sitting down on the seat at hand, or getting up. */
+  ride(): RideView | null;
+  useSeat(): void;
   /** Starts the town game being played over. */
   restartTownGame(): void;
   getLocationLabel(): string;
@@ -170,6 +175,7 @@ export async function createRegionScene(
     const continent = createContinentTerrain(scene, initial);
     createContinentTowns(scene);
     createContinentSignposts(scene);
+    const railway = createIslandRailway(scene, () => playCue('game.inn.bell'));
     const rig = await createCharacterRig(scene, {
       canvas,
       makeShadows: camera => createShadows(sun, camera, { maxZ: SHADOW_REACH, cascades: 3 }),
@@ -189,13 +195,13 @@ export async function createRegionScene(
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
     rig.shadows.cast(...parlorFrontage.casters, ...postFrontage.casters, ...parlor.casters, ...folk.meshes, ...volley.casters, ...fishing.casters); // These move, so they always cast; hidden ones draw nothing.
-    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes], 70);
-    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...parlor.receivers, ...volley.receivers, ...fishing.receivers);
+    const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes, ...railway.casters], 70);
+    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...railway.receivers, ...parlor.receivers, ...volley.receivers, ...fishing.receivers);
     createPigeons(scene, () => rig.player.capsulePosition());
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
     applyClearDay(scene, sun);
-    balanceLight(scene, [terrain.ground, ...city.receivers, ...dressing.casters, ...dressing.receivers, ...scenery.receivers]);
+    balanceLight(scene, [terrain.ground, ...city.receivers, ...dressing.casters, ...dressing.receivers, ...scenery.receivers, ...railway.receivers]);
     scene.fogDensity = .0013;
     const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:REGION_MUSIC});
     parts.audio = audio;
@@ -291,6 +297,7 @@ export async function createRegionScene(
     const teleport = (point: { x: number; y: number; z: number }, facing: { x: number; z: number }) => {
       if (disposed) return;
       const to = new Vector3(point.x, point.y, point.z);
+      if (railway.riding) { railway.leave(rig.player); showSeated(); }
       continent.update(to.x, to.z); // solid ground before the first step there
       rig.player.teleport(to); playerY = to.y;
       if (!inParlor(to)) footholds = [to, to];
@@ -300,6 +307,9 @@ export async function createRegionScene(
       rig.follow.snap(yaw); scene.resetLastAnimationTimeFrame();
     };
     const reset = () => teleport(REGION_SPAWN, REGION_SPAWN_FACING);
+    const stance = createSpeedStance(scene, rig.player.root, () => railway.seated ? 'sit' : null);
+    /** Sword and shield are put by, and the controls held, for as long as the player sits. */
+    const showSeated = () => { const { sword, shield } = rig.knight.equipment ?? {}; sword?.setEnabled(!railway.seated); shield?.setEnabled(!railway.seated); rig.holdMovement(railway.seated); };
     let seconds = 0, playSeconds = 0;
     // A dash widens the view a little, so the speed reads; it eases back when the dash ends.
     const followFov = rig.follow.camera.fov, DASH_FOV = 1.14, FOV_EASE = 5;
@@ -309,7 +319,8 @@ export async function createRegionScene(
       scenery.partGrass(position.x, position.y - CAPSULE_HALF, position.z);
       playerY = position.y; seconds += dt; sinceFoothold += dt;
       playSeconds += Math.min(engine.getDeltaTime() / 1000, PLAYER_MAX_DT);
-      if (!inParlor(position)) {
+      railway.after(rig.player, rig.follow); rig.player.root.position.y -= stance.drop();
+      if (!inParlor(position) && !railway.riding) {
         if (!isRegionPositionSafe(position)) { rig.player.teleport(footholds[0]); playerY = footholds[0].y; rig.follow.snap(); }
         else if (sinceFoothold > 1) {
           const ground = regionHeight(position.x, position.z, position.y);
@@ -333,13 +344,17 @@ export async function createRegionScene(
         audio.setMusicScene(musicScene);
       }
     });
+    // First in the frame, so the camera and the player both start from where the train has carried them.
+    scene.onBeforeRenderObservable.add(() => railway.before(Math.min(engine.getDeltaTime() / 1000, PLAYER_MAX_DT), rig.player, rig.follow), undefined, true);
     keepCameraClear(scene, rig.follow.camera, () => !view && !volley.playing && !fishing.playing && !townGame?.view && !harbour?.sailing);
     const region: RegionScene = {
       scene, player: rig.player, follow: rig.follow, audio, homes: dressing.homes, walkGrid, reset, teleport, lookThrough, playVolleyball, restartVolleyball: () => { if (volley.playing && volleyListener) volley.start(volleyListener); }, fish,
       playTownGame, restartTownGame: () => { if (townGame && townSession) townGame.start(townSession); },
+      ride: () => railway.view(rig.player),
+      useSeat: () => { if (!disposed && railway.useSeat(rig.player, rig.follow)) showSeated(); },
       sailIn, watchKnight: onFrame => { knightWatcher = onFrame; },
       revealContinent: () => continent.revealAll(),
-      getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
+      getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : railway.label(rig.player) ?? regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
       suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); fishing.suspend(on); for (const game of townGames) game.suspend(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
       playTime: () => playSeconds,
@@ -347,6 +362,7 @@ export async function createRegionScene(
       dispose: () => { if (disposed) return; disposed = true; disposeLevel(scene, parts); },
     };
     exposeDevHandle(scene, 'region', region);
+    exposeDevHandle(scene, 'railway', railway);
     exposeDevHandle(scene, 'shadows', rig.shadows);
     await waitForAudioReadiness(()=>audio.whenReady());
     releaseSceneVertexCaches(scene);

@@ -12,6 +12,7 @@ import { IDLE, type CharacterMotion } from '../../domain/hub/character/character
 import type { MovementInput } from '../../domain/hub/character/movementInput';
 import { planarDirectionFromInput } from './cameraRelativeDirection';
 import { exposeDevHandle } from './devHandles';
+import type { Vec3 } from '../../domain/math/vec3';
 import { toBabylon, toVec3 } from './vectorConversions';
 import { CAPSULE_RADIUS, CAPSULE_HEIGHT } from './capsule';
 import type { FollowCamera } from './followCamera';
@@ -43,6 +44,17 @@ const NO_GRAVITY = Vector3.Zero(); // gravity lives in the domain; Havok must no
  * smoothing brings the knight's descent judder back (~27 direction reversals vs 1, measured).
  */
 const VISUAL_Y_SMOOTHING = 14;
+
+/**
+ * Something moving that the player is inside of. It keeps its own floor and walls, which the physics know nothing of: it
+ * is asked where a step of walking about in it leads. Its own movement reaches the player through `Player.shift`.
+ */
+export interface Vehicle {
+  /** Whether the last step ended standing on something. */
+  grounded: boolean;
+  /** `from` and the answer are the capsule's centre in the world; `velocity` is over the vehicle's floor. */
+  move(from: Vec3, velocity: Vec3, dt: number): { readonly position: Vec3; readonly velocity: Vec3 };
+}
 
 export interface Player {
   readonly root: TransformNode;
@@ -138,6 +150,13 @@ export interface Player {
    * one-sided, and a capsule placed below a surface falls out of the world rather than landing on it.
    */
   teleport(to: Vector3): void;
+  /** What the player rides in, or null on their own feet. */
+  vehicle: Vehicle | null;
+  /**
+   * Moves the character along with what carries them, turning them, their speed and their heading by `turn` radians.
+   * Unlike `teleport`, nothing they are doing is cut short.
+   */
+  shift(to: Vector3, turn: number): void;
   /**
    * Releases what the character holds outside the scene, and stops its per-frame observer.
    *
@@ -195,7 +214,7 @@ export function createPlayer(
   let homingLock = NO_HOMING_LOCK;
 
   const player: Player = {
-    root, motion: IDLE, airborne: false, config, homingEntrySeconds: null, homingBounced: false, airJumped: false, swordSeconds: null, dashAllowed: true, dashing: false,
+    root, motion: IDLE, airborne: false, config, homingEntrySeconds: null, homingBounced: false, airJumped: false, swordSeconds: null, dashAllowed: true, dashing: false, vehicle: null,
     capsulePosition: () => controller.getPosition().clone(),
     teleport(to: Vector3): void {
       controller.setPosition(to);
@@ -228,6 +247,16 @@ export function createPlayer(
       // at the height of the fall (see this method's doc, point 4).
       root.position.copyFrom(to);
     },
+    shift(to: Vector3, turn: number): void {
+      const rise = to.y - controller.getPosition().y;
+      controller.setPosition(to);
+      visualY += rise;
+      root.position.set(to.x, root.position.y + rise, to.z);
+      if (!turn) return;
+      const { velocity: v, facing: f } = player.motion, sin = Math.sin(turn), cos = Math.cos(turn);
+      player.motion = { ...player.motion, velocity: { x: v.x * cos + v.z * sin, y: v.y, z: v.z * cos - v.x * sin }, facing: { x: f.x * cos + f.y * sin, y: f.y * cos - f.x * sin } };
+      root.rotation.y += turn;
+    },
     dispose(): void {
       // The observer first: `onFrame` calls `checkSupport` and `integrate` on the controller, and a
       // released controller integrated on a later frame is a use-after-free in the WASM heap. Today
@@ -253,7 +282,7 @@ export function createPlayer(
     const support = controller.checkSupport(dt, DOWN);
     const dashInFlight = player.motion.homing !== null;
     const jumpFrame = {
-      supported: support.supportedState === CharacterSupportedState.SUPPORTED,
+      supported: player.vehicle ? player.vehicle.grounded : support.supportedState === CharacterSupportedState.SUPPORTED,
       jumpPressed, dashInFlight, verticalSpeed: player.motion.velocity.y,
       bounced: player.homingBounced, delta: dt,
     };
@@ -303,7 +332,7 @@ export function createPlayer(
       // The character runs by default; holding Shift asks it to walk instead (`isWalkHeld`), so
       // `runRequested` — the domain's "run this frame" flag — is the negation of that.
       runRequested: !input.isWalkHeld(),
-      dashRequested: player.dashAllowed && input.isDashHeld() && !input.isWalkHeld(),
+      dashRequested: player.dashAllowed && !player.vehicle && input.isDashHeld() && !input.isWalkHeld(),
       homingTarget: lockResult.target,
     };
     // Asked of the domain before the step, not read back off the result: a dash whose crystal is
@@ -341,12 +370,17 @@ export function createPlayer(
 
     // Following the ground means adding the climb the surface demands — see slopeMotion, which also
     // says why a jump and a dash have to be kept away from it.
-    const forSolver = solverVelocity(next.velocity, toVec3(support.averageSurfaceNormal), {
-      grounded,
-      ownsClimb: jumpRequested || jumping.airJumped || dashRan,
-    });
-    controller.setVelocity(toBabylon(forSolver));
-    controller.integrate(dt, support, NO_GRAVITY);
+    if (player.vehicle) {
+      const moved = player.vehicle.move(toVec3(controller.getPosition()), next.velocity, dt);
+      controller.setPosition(toBabylon(moved.position)); controller.setVelocity(toBabylon(moved.velocity));
+    } else {
+      const forSolver = solverVelocity(next.velocity, toVec3(support.averageSurfaceNormal), {
+        grounded,
+        ownsClimb: jumpRequested || jumping.airJumped || dashRan,
+      });
+      controller.setVelocity(toBabylon(forSolver));
+      controller.integrate(dt, support, NO_GRAVITY);
+    }
     const solved = controller.getPosition();
     root.position.x = solved.x;
     root.position.z = solved.z;

@@ -220,6 +220,8 @@ export interface FollowCamera {
    * `tilt` likewise sets the pitch (same convention as `initialPitch`).
    */
   snap(heading?: number, tilt?: number): void;
+  /** Along with `Player.shift`: turns round the player by `turn` radians and rises with them, without easing. */
+  shift(turn: number, rise: number): void;
   /** Hands the camera to `view`, or back to following, where it left off, with null. */
   setView(view: CameraView | null): void;
   /** Removes the per-frame placement subscription and the canvas pointer listeners. The camera
@@ -381,6 +383,7 @@ export function createFollowCamera(
       lastTargetY = null;
       place(0);
     },
+    shift: (turn, rise) => { yaw += turn; if (smoothY !== null) smoothY += rise; if (lastTargetY !== null) lastTargetY += rise; },
     setView: next => { view = next; if (!next) { camera.fov = followFov; smoothY = null; lastTargetY = null; place(0); } },
     setEnabled: (value: boolean) => {
       enabled = value;

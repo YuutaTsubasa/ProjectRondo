@@ -12,6 +12,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { REGION_INTERACTION_PLACES, REGION_PLACES, regionHeight } from '../../domain/region/regionLayout';
+import { LINE_CLEAR, lineDistance } from '../../domain/railway/islandLine';
 import type { TownBounds } from '../town/townAssets';
 import { createNaturalFoliage } from '../babylon/naturalFoliage';
 import { createStoneTextures, applyStoneUV } from '../palace/palaceStoneSurface';
@@ -122,6 +123,7 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
   for (const [x, z] of spots) {
     if (!clear(x, z, 6) || planted >= 68) continue;
     const y = regionHeight(x, z), scale = .7 + random() * .6;
+    if (lineDistance(x, z) < LINE_CLEAR) continue; // the railway passes here
     const crown = canopy.clone('region-tree-' + planted)!; crown.position.set(x, y, z); crown.scaling.setAll(scale); crown.setEnabled(true);
     const bark = trunk.clone('region-trunk-' + planted)!; bark.position.set(x, y + 2.4 * scale, z); bark.scaling.setAll(scale); bark.setEnabled(true);
     crown.isPickable = bark.isPickable = false; casters.push(crown, bark); receivers.push(bark);

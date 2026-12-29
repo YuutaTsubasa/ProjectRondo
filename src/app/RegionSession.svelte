@@ -19,6 +19,7 @@
  import type {VolleyState} from '../presentation/region/beachVolleyball';
  import {nearBeachCourt} from '../domain/volleyball/beachCourt';
  import FishingOverlay from '../presentation/region/FishingOverlay.svelte';
+ import type {RideView} from '../presentation/railway/islandRailway';
  import type {FishingView} from '../presentation/region/coveFishing';
  import {nearFishingSpot} from '../domain/fishing/jetty';
  import {logCatch} from '../domain/fishing/fishing';
@@ -78,6 +79,7 @@
  const volleyAgain=createPlayAgainGate(),townAgain=createPlayAgainGate();
  let volleyball=$state(false),volleyState=$state<VolleyState|null>(null);
  /** Fishing off the cove's jetty, its gauges, and everything caught so far. */
+ let ride=$state<RideView|null>(null);
  let fishing=$state(false),fishView=$state<FishingView|null>(null),fishNews=$state(''),fishCatches=0;
  let fishLog=$state(untrack(()=>readFishingLog(freshStart?undefined:storage)));
  /** 白石郵政's letter round: the letters out and the clock, which reads the world's play time. Not a modal: the player walks the city with them. */
@@ -95,7 +97,7 @@
  let playerHeading=$state(180);
  let error=$state(''),locationLabel=$state('白色王城'),notice=$state(''),saveWarning=$state(false);
  let dialogueId=$state<ParlorTalkId|null>(null),dialogue=$state<DialogueSession>();
- let tracked=$state<RegionPlaceId|null>(null),world=$state<{reset:()=>void;playCue:(cue:SoundCue)=>void;teleport:(point:RegionPoint,facing:{x:number;z:number})=>void;restartVolleyball:()=>void;restartTownGame:()=>void;letterTown:()=>LetterTown|null;playTime:()=>number}>();
+ let tracked=$state<RegionPlaceId|null>(null),world=$state<{reset:()=>void;playCue:(cue:SoundCue)=>void;teleport:(point:RegionPoint,facing:{x:number;z:number})=>void;restartVolleyball:()=>void;restartTownGame:()=>void;useSeat:()=>void;letterTown:()=>LetterTown|null;playTime:()=>number}>();
  let parlorTalks=untrack(()=>readParlorTalks(freshStart?undefined:storage)),fading=$state(false),fadeTimer:ReturnType<typeof setTimeout>|undefined;
  let noticeTimer:ReturnType<typeof setTimeout>|undefined,lastSavedAt=0,live=true;
  // The parlor room is part of the region world; being inside it is a matter of position, not mode.
@@ -123,7 +125,7 @@
  const letterGuide=$derived(nextLetter?{name:nextLetter.name,x:nextLetter.x,z:nextLetter.z,instruction:'投遞信件'}:parcel?{name:officeById(parcel.to).name,x:officeById(parcel.to).counter.x,z:officeById(parcel.to).counter.z,instruction:'交付包裹'}:null);
  const parcelOffers=$derived(modal==='post'&&!parcel?parcelsAt(counter.id,mailLog.network,seededRandom(offerSeed)):[]);
  const postOffer=$derived(parcel?`你正帶著寄往${officeById(parcel.to).name}的包裹（${parcel.goods}）。送到那裡的櫃台才算完成；要退回的話，包裹不會計入紀錄。`:`今天有 ${lettersForRound(letterLog.rounds)} 封信要送到${counter.town}的人家。領信後先看路線單，按「出發」才開始計時；路線越順，評價和郵資越高。${parcelOffers.length?'　也有寄往其他城鎮郵局的包裹：領取後立即計時，走大路衝刺最快。':'　到過其他城鎮的郵局後，這裡也會有寄往那裡的包裹。'}${letterLog.rounds||mailLog.parcels?`　已送 ${letterLog.rounds} 輪信 · ${mailLog.parcels} 件包裹 · 累計郵資 ${letterLog.pay+mailLog.pay}`:''}`);
- const prompt=$derived(round&&letterHere!==undefined?`投遞信件 · ${round.addresses[letterHere].name}`:guideHere?`交談 · ${GUIDE_NAME}`:office?`${parcel?.to===office.id?'交付包裹':'郵局'} · ${office.name}`:gameSpot?`遊玩 · ${gameSpot.name}`:nearCourt?'打排球 · 潮音沙灘':nearJettyEnd?'釣魚 · 潮音海灣':parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:nearTelescope!==undefined?`觀看 · ${nearTelescope===2?'海上':'港口'}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
+ const prompt=$derived(ride?(ride.seat==='sit'?'坐下 · 看風景':ride.seat==='stand'?'起身':''):round&&letterHere!==undefined?`投遞信件 · ${round.addresses[letterHere].name}`:guideHere?`交談 · ${GUIDE_NAME}`:office?`${parcel?.to===office.id?'交付包裹':'郵局'} · ${office.name}`:gameSpot?`遊玩 · ${gameSpot.name}`:nearCourt?'打排球 · 潮音沙灘':nearJettyEnd?'釣魚 · 潮音海灣':parlorSpot==='host'?'交談 · 一目元':parlorSpot==='exit'?'離開 · 南門街':nearDoor?`進入 · ${PARLOR_NAME}`:nearTelescope!==undefined?`觀看 · ${nearTelescope===2?'海上':'港口'}`:!nearby?'':nearby.kind==='vista'?`記錄風景 · ${nearby.name}`:`交談 · ${getActivityHost(nearby.id)?.name??nearby.name} · ${nearby.name}`);
  // The talk count is saved with the region, so NEW GAME replaces it only when the new run first saves.
  function persist(){saveWarning=!writeRegionSave(storage,{progress,position:safePosition});writeParlorTalks(storage,parlorTalks);if(hadOpening)writeOpening(storage,opening?'started':'done');lastSavedAt=Date.now();}
  function inform(text:string){notice=text;if(noticeTimer)clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>notice='',5000);}
@@ -171,6 +173,7 @@
  }
  function interact(){
   if(paused||townGame)return; // a town game reads its own buttons
+  if(ride){if(ride.seat)world?.useSeat();return;} // what the train passes over is out of reach
   if(telescope!==null){telescope=null;return;}
   if(round&&letterHere!==undefined){deliver(letterHere);return;}
   if(guideHere){talkToGuide(opening==='report'?'farewell':'greeting');return;}
@@ -308,7 +311,7 @@
 <svelte:window onkeydown={keydown}/>
 {#if !error}
  {#key epoch}
-  {#if mode==='world'}<RegionWorld bind:this={world} {paused} {opening} onVoyage={underWay} onKnight={practise} dash={!round&&!townGame} townGame={townGame?.id??null} onTownHud={hud=>townHud=hud} onTownResult={finishTownGame} {telescope} {volleyball} onVolley={state=>{if(state.phase==='over'&&volleyState?.phase!=='over')volleyAgain.ended();volleyState=state;}} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
+  {#if mode==='world'}<RegionWorld bind:this={world} {paused} {opening} onVoyage={underWay} onKnight={practise} dash={!round&&!townGame} townGame={townGame?.id??null} onTownHud={hud=>townHud=hud} onTownResult={finishTownGame} {telescope} {volleyball} onVolley={state=>{if(state.phase==='over'&&volleyState?.phase!=='over')volleyAgain.ended();volleyState=state;}} {fishing} onFish={fished} letters={pendingDoors} {spawnFacing} targetId={round?null:tracked} {spawn} onReady={worldReady} onFailure={fail} onRide={value=>{if(value?.seat!==ride?.seat||!value!==!ride)ride=value;}} onPosition={updatePosition} onPause={pause} onHeading={value=>heading=value} onPlayerHeading={value=>playerHeading=value}/>
   {:else if stageKind(mode)==='course'}<CourseSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>
   {:else}<PalaceSession stageId={mode} onReady={stageReady} onFailure={fail} onExit={returnToWorld} onComplete={()=>stageComplete(mode as StageId)} exitLabel="返回白色王城"/>{/if}
  {/key}
