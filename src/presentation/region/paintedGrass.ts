@@ -22,7 +22,7 @@ import type { Rgb } from './groundPaint';
  * on and ends in a sunlit tip, gusts roll over the field and show the blades' pale side, and it parts round your feet.
  *
  * The idea of two small patches that slide along with the camera comes from Anime Meadow by Andrew DiZenzo
- * (MIT, https://github.com/andrewtdiz/anime-meadow). A tuft that leaves one side of a patch comes back on the other,
+ * (MIT, docs/third-party/anime-meadow.txt). A tuft that leaves one side of a patch comes back on the other,
  * always at the same spots in the world, so the whole field costs no more than what stands near the camera. The
  * shader reads where the ground is, and what grows there, from a map drawn once.
  */

@@ -84,7 +84,7 @@ export const BOULDER: StoneDetail = { round: 52, tall: 26, texels: 6 }, PEBBLE: 
  * An anime stone about a metre across: broad cut faces, ledges, pale worn edges, and moss on whatever faces up.
  * Its shape is a grid of points; its paint is a small texture on the same grid, several texels to a point, so cracks and
  * the moss's edge stay crisp where the points are far apart. The method follows the rocks of Anime Meadow
- * by Andrew DiZenzo (MIT, https://github.com/andrewtdiz/anime-meadow), in a form light enough to run while the level loads.
+ * by Andrew DiZenzo (MIT, docs/third-party/anime-meadow.txt), in a form light enough to run while the level loads.
  */
 export function createMeadowStone(scene: Scene, seed: number, squash: number, { round, tall, texels }: StoneDetail): Mesh {
   const width = round * texels, height = tall * texels, shape = stoneShape(seed, squash), random = rng(seed + 1), tones = Array.from({ length: 64 }, () => random());
