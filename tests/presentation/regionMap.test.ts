@@ -17,7 +17,7 @@ it('previews a keyboard-selected landmark before explicitly tracking it',async()
 it('selects from the location list and displays real progress without tracking',async()=>{
  const track=vi.fn();const app=mount(RegionMap,{target:document.body,props:{progress:{...createRegionProgress(),discoveries:['ridge'],completedExpeditions:['course']},position:{x:0,y:1.3,z:-35},onTrack:track,onClose:vi.fn()}});
  try{flushSync();const list=document.querySelector('[aria-label="地點導覽"]');expect(list).not.toBeNull();
- expect([...list!.querySelectorAll('[data-place]')].map(b=>b.getAttribute('data-place'))).toEqual(['homecoming','parlor','post','town-1','signal','ridge','cove','watch']);
+ expect([...list!.querySelectorAll('[data-place]')].map(b=>b.getAttribute('data-place'))).toEqual(['homecoming','parlor','post','gallery','town-1','signal','ridge','cove','watch']);
  list!.querySelector<HTMLButtonElement>('[data-place="town-1"]')!.click();flushSync();
  expect(document.querySelector('[data-location-detail]')?.textContent).toContain('接待員 · 港務官');expect(track).not.toHaveBeenCalled();
  expect(document.querySelector('[aria-label="探索紀錄"]')?.textContent).toContain('1 / 5');

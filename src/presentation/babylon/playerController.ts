@@ -139,6 +139,11 @@ export interface Player {
    */
   teleport(to: Vector3): void;
   /**
+   * Carries the character on somewhere that looks just like here, in mid-stride: only the place changes, and with
+   * `turned` everything about them is half a turn round, their speed too. Unlike `teleport`, nothing is cut short.
+   */
+  carry(to: Vector3, turned: boolean): void;
+  /**
    * Releases what the character holds outside the scene, and stops its per-frame observer.
    *
    * `scene.dispose()` is not enough and never was. It reaches the controller's `CCTransformNode` and
@@ -227,6 +232,16 @@ export function createPlayer(
       // drawn. `FollowCamera.snap()` re-seeds from exactly this, and seeded a frame late it re-seeded
       // at the height of the fall (see this method's doc, point 4).
       root.position.copyFrom(to);
+    },
+    carry(to: Vector3, turned: boolean): void {
+      const from = controller.getPosition(), rise = to.y - from.y;
+      controller.setPosition(to);
+      visualY += rise;
+      root.position.set(to.x, root.position.y + rise, to.z);
+      if (!turned) return;
+      const { velocity, facing } = player.motion;
+      player.motion = { ...player.motion, velocity: { x: -velocity.x, y: velocity.y, z: -velocity.z }, facing: { x: -facing.x, y: -facing.y } };
+      root.rotation.y += Math.PI;
     },
     dispose(): void {
       // The observer first: `onFrame` calls `checkSupport` and `integrate` on the controller, and a
