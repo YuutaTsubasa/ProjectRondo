@@ -1457,7 +1457,7 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
 What grows and stands in the lands, as seen on foot and from the island train.
 
 - `presentation/region/paintedShape.ts` builds a plant or stone from simple parts with their own vertex colours; `landPlants.ts` makes every kind with it. They share one material. Each kind has a full mesh and a light one with about the same outline.
-- `continentTerrain.ts` dresses each piece of ground: `dress` lays trees and boulders, drawn in full within `CLOSE` and lightly beyond; `undergrow` lays ferns, flowers, dry grass and pebbles, made only once the player is within `COVER`. Places come from the piece's own seed, so they never move. `kept` and `LINE_CLEAR` hold roads, towns, the bikes' course, the buttes and the railway clear.
+- `continentTerrain.ts` dresses each piece of ground: `dress` lays trees and boulders, drawn in full within `CLOSE` and lightly beyond; `undergrow` lays ferns, flowers, dry grass and pebbles, made only once the player is within `COVER`. Places come from the piece's own seed, so they never move. `kept` holds roads, towns, the bikes' course and the buttes clear, and `LINE_CLEAR` keeps trees and boulders off the railway; small plants may grow under it.
 - `groundPaint.ts` has one paint per land (`LAND_PAINT`) and one paving per town (`TOWN_PAVING`).
 - `domain/continent/landmarks.ts` places the desert's buttes and the volcano's lava streams; `landLandmarks.ts` draws them. The buttes are solid. The lava is only seen: it neither hurts nor stops anyone.
 - Trees, boulders, crystals and basalt are not solid, as before.

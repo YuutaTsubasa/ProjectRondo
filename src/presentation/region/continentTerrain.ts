@@ -84,7 +84,7 @@ function dice(chunk: Chunk, salt: number): () => number {
   let seed = (Math.abs(Math.floor(chunk.minX * 73856093) ^ Math.floor(chunk.minZ * 19349663)) + salt) || 1;
   return () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 }
-/** Whether nothing may grow here: the roads, the towns, the bikes' course, and all under the railway. */
+/** Whether nothing may grow here: the roads, the towns, the bikes' course and the buttes. Trees keep off the railway as well. */
 const kept = (x: number, z: number, road: number) => nearestRoad(x, z).distance < road || TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < t.radius + 6) || onDesertCourse(x, z, 1) || BUTTES.some(b => Math.hypot(x - b.x, z - b.z) < b.radius * 1.2);
 
 /** Which land's plants a spot gets: where two lands meet, some of each. */
