@@ -41,7 +41,11 @@ import { createParlorFrontage } from '../town/parlorFrontage';
 import { createPostFrontage } from '../town/postFrontage';
 import { createLetterMarkers } from './letterMarkers';
 import { createParlorInterior } from '../parlor/parlorInterior';
-import { inParlor, PARLOR_NAME, PARLOR_ORIGIN } from '../../domain/town/mahjongParlor';
+import { PARLOR_NAME } from '../../domain/town/mahjongParlor';
+import { GALLERY_NAME, indoorsAt } from '../../domain/town/gallery';
+import { createGalleryFrontage } from '../town/galleryFrontage';
+import { createGallery } from '../gallery/gallery';
+import type { Verdict } from '../../domain/minigames/inspection';
 import { createRegionTerrain } from './regionTerrain';
 import { createContinentTerrain } from './continentTerrain';
 import { createContinentTowns } from './continentTowns';
@@ -106,6 +110,10 @@ export interface RegionScene {
   /** The player's ride on the island railway, or null; and sitting down on the seat at hand, or getting up. */
   ride(): RideView | null;
   useSeat(): void;
+  /** Walks 白石藏品館's inspection in the gallery from its first room, reporting each room left, until called with null. */
+  inspect(onVerdict: ((verdict: Verdict) => void) | null): void;
+  /** Everything on show in the gallery has arrived. */
+  galleryReady(): boolean;
   /** Starts the town game being played over. */
   restartTownGame(): void;
   getLocationLabel(): string;
@@ -158,12 +166,14 @@ export async function createRegionScene(
     const dressing = await createCityDressing(scene);
     const parlorFrontage = await createParlorFrontage(scene);
     const postFrontage = await createPostFrontage(scene);
+    const galleryFrontage = await createGalleryFrontage(scene);
     const parlor = await createParlorInterior(scene);
     const terrain = createRegionTerrain(scene);
     createWind(scene);
     const scenery = createRegionScenery(scene);
     const stageHosts = await createStageHosts(scene);
     const folkModels = await loadFolkModels(scene);
+    const gallery = await createGallery(scene, folkModels[1]);
     const walkGrid = createCityWalkGrid(opening ? [[GUIDE_SPOT.x, GUIDE_SPOT.z, .6]] : []), folk = createCityFolk(scene, dressing.homes, folkModels, walkGrid, (x, z, near) => regionHeight(x, z, near + .6));
     let playCue: (cue: SoundCue) => void = () => {};
     const volley = createBeachVolleyball(scene, folkModels, cue => playCue(VOLLEY_SOUNDS[cue]));
@@ -179,7 +189,7 @@ export async function createRegionScene(
     const rig = await createCharacterRig(scene, {
       canvas,
       makeShadows: camera => createShadows(sun, camera, { maxZ: SHADOW_REACH, cascades: 3 }),
-      groundHeight: (x, z) => inParlor({ x, y: PARLOR_ORIGIN.y + 1.2, z }) ? PARLOR_ORIGIN.y : isRegionPositionSafe({ x, y: 1, z }) ? regionHeight(x, z, playerY + 1) : null,
+      groundHeight: (x, z) => indoorsAt({ x, y: 1.2, z }) ? 0 : isRegionPositionSafe({ x, y: 1, z }) ? regionHeight(x, z, playerY + 1) : null,
       spawn: new Vector3(initial.x, initial.y, initial.z),
       crystals: createCrystals(scene, []),
       initialYaw: arrivalYaw,
@@ -194,9 +204,10 @@ export async function createRegionScene(
     rig.shadows.generator.bias = .002; rig.shadows.generator.normalBias = .01;
     rig.player.motion = { ...rig.player.motion, facing: { x: arrival.x, y: arrival.z } };
     rig.player.root.rotation.y = arrivalYaw;
-    rig.shadows.cast(...parlorFrontage.casters, ...postFrontage.casters, ...parlor.casters, ...folk.meshes, ...volley.casters, ...fishing.casters); // These move, so they always cast; hidden ones draw nothing.
+    rig.shadows.cast(...parlorFrontage.casters, ...postFrontage.casters, ...galleryFrontage.casters, ...parlor.casters, ...gallery.casters, ...folk.meshes, ...volley.casters, ...fishing.casters); // These move, so they always cast; hidden ones draw nothing.
     const castNear = createNearCasters(rig.shadows, [...city.casters, ...dressing.casters, ...scenery.casters, ...stageHosts.meshes, ...railway.casters], 70);
-    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...railway.receivers, ...parlor.receivers, ...volley.receivers, ...fishing.receivers);
+    rig.shadows.receive(terrain.ground, ...city.receivers, ...dressing.receivers, ...scenery.receivers, ...stageHosts.meshes, ...railway.receivers, ...parlor.receivers, ...gallery.receivers, ...volley.receivers, ...fishing.receivers);
+    void gallery.late.then(models => { if (!scene.isDisposed) rig.shadows.cast(...models); }).catch(error => console.warn('Some of the gallery did not load; its inspection stays shut.', error));
     createPigeons(scene, () => rig.player.capsulePosition());
     createClouds(scene);
     createAtmosphere(scene, rig.follow.camera);
@@ -300,7 +311,7 @@ export async function createRegionScene(
       if (railway.riding) { railway.leave(rig.player); showSeated(); }
       continent.update(to.x, to.z); // solid ground before the first step there
       rig.player.teleport(to); playerY = to.y;
-      if (!inParlor(to)) footholds = [to, to];
+      if (!indoorsAt(to)) footholds = [to, to];
       rig.player.motion = { ...rig.player.motion, facing: { x: facing.x, y: facing.z } };
       const yaw = Math.atan2(-facing.x, -facing.z);
       rig.player.root.rotation.y = yaw;
@@ -320,7 +331,7 @@ export async function createRegionScene(
       playerY = position.y; seconds += dt; sinceFoothold += dt;
       playSeconds += Math.min(engine.getDeltaTime() / 1000, PLAYER_MAX_DT);
       railway.after(rig.player, rig.follow); rig.player.root.position.y -= stance.drop();
-      if (!inParlor(position) && !railway.riding) {
+      if (!indoorsAt(position) && !railway.riding) {
         if (!isRegionPositionSafe(position)) { rig.player.teleport(footholds[0]); playerY = footholds[0].y; rig.follow.snap(); }
         else if (sinceFoothold > 1) {
           const ground = regionHeight(position.x, position.z, position.y);
@@ -335,10 +346,11 @@ export async function createRegionScene(
       knightWatcher?.(rig.readMotion(), dt);
       for (const game of townGames) game.update(dt);
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
-      const indoors = inParlor(position);
-      // The room sits far outside the city, so its own z says nothing about the zone.
+      gallery.update(rig.player, rig.follow);
+      const indoors = indoorsAt(position);
+      // The rooms sit far outside the city, so their own z says nothing about the zone.
       if (!indoors) musicZone = onContinent(rig.player.root.position.x, rig.player.root.position.z) ? 'meadow' : regionMusicScene(rig.player.root.position.z, musicZone); // the wilds beyond take the meadow's music until they have their own
-      const nextMusicScene = indoors ? 'parlor' : musicZone;
+      const nextMusicScene = indoors === 'parlor' ? 'parlor' : musicZone;
       if (nextMusicScene !== musicScene) {
         musicScene = nextMusicScene;
         audio.setMusicScene(musicScene);
@@ -352,9 +364,10 @@ export async function createRegionScene(
       playTownGame, restartTownGame: () => { if (townGame && townSession) townGame.start(townSession); },
       ride: () => railway.view(rig.player),
       useSeat: () => { if (!disposed && railway.useSeat(rig.player, rig.follow)) showSeated(); },
+      inspect: onVerdict => { if (!disposed) gallery.inspect(onVerdict); }, galleryReady: gallery.isReady,
       sailIn, watchKnight: onFrame => { knightWatcher = onFrame; },
       revealContinent: () => continent.revealAll(),
-      getLocationLabel: () => inParlor(rig.player.root.position) ? `${PARLOR_NAME} · MAHJONG PARLOR` : railway.label(rig.player) ?? regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
+      getLocationLabel: () => ({ parlor: `${PARLOR_NAME} · MAHJONG PARLOR`, lobby: `${GALLERY_NAME} · WHITE STONE COLLECTION`, cellar: '地下藏品廊 · WHITE STONE COLLECTION' })[indoorsAt(rig.player.root.position)!] ?? railway.label(rig.player) ?? regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
       suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); fishing.suspend(on); for (const game of townGames) game.suspend(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
       playTime: () => playSeconds,
@@ -363,6 +376,7 @@ export async function createRegionScene(
     };
     exposeDevHandle(scene, 'region', region);
     exposeDevHandle(scene, 'railway', railway);
+    exposeDevHandle(scene, 'gallery', gallery);
     exposeDevHandle(scene, 'shadows', rig.shadows);
     await waitForAudioReadiness(()=>audio.whenReady());
     releaseSceneVertexCaches(scene);

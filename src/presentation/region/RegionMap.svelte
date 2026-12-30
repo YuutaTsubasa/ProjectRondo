@@ -19,8 +19,8 @@
  const exit=createExitMotion(320),titleId=$props.id();
  const selected=$derived(REGION_MAP_PLACES.find(p=>p.id===(selectedId??initialPlace??'homecoming'))!);
  const distance=$derived(Math.round(Math.hypot(selected.x-position.x,selected.z-position.z)));
- const order:RegionPlaceId[]=['homecoming','parlor','post','town-1','signal','ridge','cove','watch'];
- const names:Partial<Record<RegionPlaceId,string>>={homecoming:'WHITE TOWER SQUARE',parlor:'MAHJONG PARLOR',post:'WHITE STONE POST','town-1':'WHITE CITY TRAVERSE',signal:'WHITE STONE RING',ridge:'WESTWIND RIDGE',cove:'TIDAL COVE',watch:'SOUTHERN WATCH',...Object.fromEntries(STATIONS.map(s=>[`station-${s.id}`,`${s.english} STATION`]))};
+ const order:RegionPlaceId[]=['homecoming','parlor','post','gallery','town-1','signal','ridge','cove','watch'];
+ const names:Partial<Record<RegionPlaceId,string>>={homecoming:'WHITE TOWER SQUARE',parlor:'MAHJONG PARLOR',post:'WHITE STONE POST',gallery:'WHITE STONE COLLECTION','town-1':'WHITE CITY TRAVERSE',signal:'WHITE STONE RING',ridge:'WESTWIND RIDGE',cove:'TIDAL COVE',watch:'SOUTHERN WATCH',...Object.fromEntries(STATIONS.map(s=>[`station-${s.id}`,`${s.english} STATION`]))};
  const done=(id:string)=>progress.discoveries.includes(id)||(isStageId(id)&&readStageBest(id)!==null)||regionExpeditionDone(progress,id);
  const recordTotal=REGION_PLACES.length;
  const expeditionTotal=REGION_PLACES.filter(p=>p.kind==='expedition').length;
@@ -28,6 +28,7 @@
  const records=$derived(REGION_PLACES.filter(p=>done(p.id)).length);
  function status(place:RegionPlace){
   if(place.kind==='parlor')return '營業中 · 隨時歡迎';
+  if(place.kind==='gallery')return '開館中 · 歡迎幫忙巡檢';
   if(place.kind==='post')return '櫃台受理 · 隨時可送信';
   if(place.kind==='station')return '營運中 · 內回與外回隨時有車';
   if(place.kind==='vista')return done(place.id)?'已記錄的風景':'尚未記錄';
@@ -54,7 +55,7 @@
   <nav aria-label="地點導覽" data-input-scroll>
    {#each order as id}{@const place=REGION_MAP_PLACES.find(p=>p.id===id)!}
     <button onkeydown={listKey} data-place={id} class:selected={selected.id===id} aria-pressed={selected.id===id} onclick={()=>choose(id,true)}>
-     <svg viewBox="0 0 40 40" aria-hidden="true"><path class="diamond" d="M20 3 37 20 20 37 3 20Z"/>{#if place.kind==='expedition'}<path d="M13 28V16q7-10 14 0v12M10 28h20"/>{:else if place.kind==='parlor'}<path d="M14 10H26V30H14ZM20 15v10M17 20h6"/>{:else if place.kind==='post'}<path d="M11 14H29V27H11ZM11 14l9 7 9-7"/>{:else}<path d="m9 27 8-15 6 10 5-8 6 13Z"/>{/if}</svg>
+     <svg viewBox="0 0 40 40" aria-hidden="true"><path class="diamond" d="M20 3 37 20 20 37 3 20Z"/>{#if place.kind==='expedition'}<path d="M13 28V16q7-10 14 0v12M10 28h20"/>{:else if place.kind==='parlor'}<path d="M14 10H26V30H14ZM20 15v10M17 20h6"/>{:else if place.kind==='post'}<path d="M11 14H29V27H11ZM11 14l9 7 9-7"/>{:else if place.kind==='gallery'}<path d="M10 16l10-6 10 6ZM13 16v11M20 16v11M27 16v11M10 28h20"/>{:else}<path d="m9 27 8-15 6 10 5-8 6 13Z"/>{/if}</svg>
      <span>{place.name}<small>{names[id]??'WHITE PALACE'}</small></span>{#if done(id)}<span class="visited" aria-label="已完成">✓</span>{/if}
     </button>
    {/each}
@@ -68,7 +69,7 @@
    <p class="description">{selected.description}</p>
    {#if getActivityHost(selected.id)}<p class="description">接待員 · {getActivityHost(selected.id)!.name}（{getActivityHost(selected.id)!.role}）<br/>靠近後交談，即可查看關卡並出發。</p>{/if}
    <h3><span aria-hidden="true">▸</span> 地點資訊</h3>
-   <dl><div><dt>類型</dt><dd>{selected.kind==='vista'?'風景紀錄':selected.kind==='parlor'?'店家':selected.kind==='post'?'郵局 · 送信':selected.kind==='station'?'環島線車站':'NPC 關卡接待'}</dd></div><div><dt>狀態</dt><dd>{status(selected)}</dd></div><div><dt>距離</dt><dd>{distance} m</dd></div></dl>
+   <dl><div><dt>類型</dt><dd>{selected.kind==='vista'?'風景紀錄':selected.kind==='parlor'?'店家':selected.kind==='gallery'?'收藏館 · 找不同':selected.kind==='post'?'郵局 · 送信':selected.kind==='station'?'環島線車站':'NPC 關卡接待'}</dd></div><div><dt>狀態</dt><dd>{status(selected)}</dd></div><div><dt>距離</dt><dd>{distance} m</dd></div></dl>
    <button class="track" onclick={track} aria-label={`追蹤${selected.name}`}><span aria-hidden="true">◇</span>追蹤目的地<span aria-hidden="true">›</span></button>
   </section>{/key}
   <section class="records" aria-label="探索紀錄"><div class="record-heading"><h3>探索紀錄</h3><span>{Math.round(records/recordTotal*100)}<small>%</small></span></div><div class="progress" role="progressbar" aria-label="景點與遠征完成度" aria-valuenow={records} aria-valuemin={0} aria-valuemax={recordTotal}><span style:width={`${records/recordTotal*100}%`}></span></div><dl><div><dt>◇ 風景紀錄</dt><dd>{progress.discoveries.length} / {REGION_VISTAS.length}</dd></div><div><dt>◇ 遠征完成</dt><dd>{expeditionsDone} / {expeditionTotal}</dd></div></dl><p>自由探索 · 景點與遠征合計</p></section>

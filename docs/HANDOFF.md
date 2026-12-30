@@ -3,6 +3,14 @@
 Last updated: 2026-12-11. Purpose: everything the next machine / developer / Claude session needs to
 pick this up cold. The repo is the source of truth; this file is the map.
 
+## 白石藏品館 (2026-12-30)
+
+South Street's first museum: a front room and a gallery in the basement, where six rooms in a row are checked for
+differences. The rules, the seamless loop and what is still open are in `docs/design/white-stone-collection.md`.
+`domain/town/gallery.ts` places the rooms (inside the region world, far to the west like the parlor),
+`presentation/gallery/` builds them, and `RegionSession.svelte` runs the visit. `loadUnitModel` now loads each file once
+per scene, so the gallery's pieces share the city's models.
+
 ## EXTRA > 白色王城 keeps an unreadable slot (2026-12-11)
 
 The `town` entry resumes the current slot without `freshStart`, so a slot that exists but won't load would be

@@ -153,7 +153,8 @@ export interface Player {
   /** What the player rides in, or null on their own feet. */
   vehicle: Vehicle | null;
   /**
-   * Moves the character along with what carries them, turning them, their speed and their heading by `turn` radians.
+   * Moves the character along with what carries them, or on to somewhere that looks just like here, turning
+   * them, their speed and their heading by `turn` radians.
    * Unlike `teleport`, nothing they are doing is cut short.
    */
   shift(to: Vector3, turn: number): void;

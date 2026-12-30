@@ -8,6 +8,7 @@
   import PauseScreen from '../menu/PauseScreen.svelte';
   import SpeedHint from '../speed/SpeedHint.svelte';
   import StageResults from './StageResults.svelte';
+  import LavaWarning from '../speed/LavaWarning.svelte';
 
   let { stage, view, status, onPause, onResume, onRestart, onExit, exitLabel = '返回主選單' }: {
     stage: SpeedStage; view: SpeedView; status: 'playing' | 'paused' | 'finished';
@@ -32,6 +33,7 @@
     stats={[{ label: '金幣', value: `${view.coins} / ${stage.coins.length}`, icon: 'coin' }, { label: '紀錄點', value: `${view.checkpoint} / ${last}`, icon: 'gate' }, { label: '守衛', value: `${view.guards} / ${stage.guards}`, icon: 'guard' }]}
     player={onMap(view.s, view.d)} {facing} target={onMap(next.s)} {route} statusLabel="衝刺能量" statusValue={Math.round(view.energy * 100)} statusMax={100} {onPause} />
   <div class="speed" aria-hidden="true">{Math.round(Math.abs(view.v))}<small>m/s</small></div>
+  {#if view.lava !== null && status === 'playing'}<LavaWarning distance={view.lava} lead={stage.surges.reduce((most, p) => Math.max(most, p.lead), 1)} />{/if}
   <!-- A dream is played without move hints: what to do there shows for itself. -->
   {#if status === 'playing' && !isDreamStage(stage.id)}<SpeedHint {stage} s={view.s} />{/if}
 </div>

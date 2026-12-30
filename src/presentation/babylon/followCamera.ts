@@ -222,6 +222,8 @@ export interface FollowCamera {
   snap(heading?: number, tilt?: number): void;
   /** Along with `Player.shift`: turns round the player by `turn` radians and rises with them, without easing. */
   shift(turn: number, rise: number): void;
+  /** After a `Player.shift` to somewhere that looks just like here: puts the camera where it was round the player, or with `turned` half a turn round them. */
+  carry(turned: boolean): void;
   /** Hands the camera to `view`, or back to following, where it left off, with null. */
   setView(view: CameraView | null): void;
   /** Removes the per-frame placement subscription and the canvas pointer listeners. The camera
@@ -384,6 +386,11 @@ export function createFollowCamera(
       place(0);
     },
     shift: (turn, rise) => { yaw += turn; if (smoothY !== null) smoothY += rise; if (lastTargetY !== null) lastTargetY += rise; },
+    carry: turned => {
+      if (turned) yaw += Math.PI;
+      target.computeWorldMatrix(true);
+      place(0);
+    },
     setView: next => { view = next; if (!next) { camera.fov = followFov; smoothY = null; lastTargetY = null; place(0); } },
     setEnabled: (value: boolean) => {
       enabled = value;

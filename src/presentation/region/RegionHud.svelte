@@ -20,7 +20,7 @@
  // A guide (the next letter) takes over from a tracked place while it lasts.
  const place=$derived(REGION_TARGETS.find(p=>p.id===navigationId));
  const target=$derived(guide??(objective?undefined:place));
- const copy=$derived(!guide&&objective?objective:guide?{title:`前往${guide.name}`,instruction:guide.instruction}:place?{title:`前往${place.name}`,instruction:place.kind==='expedition'?'和接待員交談':place.kind==='parlor'?'推門進去坐坐':place.kind==='post'?'到櫃台領信':place.kind==='station'?'從樓梯上月台':'探索這處風景'}:{title:explorationObjective.title,instruction:''});
+ const copy=$derived(!guide&&objective?objective:guide?{title:`前往${guide.name}`,instruction:guide.instruction}:place?{title:`前往${place.name}`,instruction:place.kind==='expedition'?'和接待員交談':place.kind==='parlor'?'推門進去坐坐':place.kind==='post'?'到櫃台領信':place.kind==='gallery'?'進館找館員':place.kind==='station'?'從樓梯上月台':'探索這處風景'}:{title:explorationObjective.title,instruction:''});
  const distance=$derived(target?Math.round(Math.hypot(target.x-position.x,target.z-position.z)):0);
  const location=$derived(locationLabel.split('·')[0].trim());
  const area=$derived(position.z>=REGION_TOWN_EDGE_Z?'白色王城':location);
