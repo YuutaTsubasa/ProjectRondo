@@ -1333,7 +1333,7 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
 
 - `domain/continent/continent.ts` holds `LANDS`, `TOWNS`, `CONTINENT_ROADS` and `CONTINENT_BOUNDS` (x −200..800, z −900..720), plus `continentHeight`, `landAt`/`landWeights` and `continentLocation`.
 - Terrain:
-  - Each land has its own relief (desert base 15 with an oasis hollow; a volcano cone with a crater; an ice plateau with a frozen lake).
+  - Each land has its own relief (desert base 15 with an oasis hollow; a volcano cone with a crater; an ice plateau; its sheet of old ice is painted on the ground, which slopes too much there for a flat lake).
   - 32 m ridges part the lands and are cut where roads and towns are.
   - Walling mountains crest about 75 m inside the edge and fall to the sea beyond.
   - Roads are levelled within 9 m, and towns are flattened.
@@ -1444,7 +1444,6 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
 
 **Not done**
 
-- The continent atlas (map and letter sheet backdrop) still shows the old small towns. Re-bake it with `tools/maps/bake-region.html` → 生成大陸地圖 after the models load, and install it with `--continent`.
 - The games are first versions:
   - no NPC hosts;
   - no rewards beyond the score book;
@@ -1452,3 +1451,14 @@ The user's plan for after the White City is in `docs/design/continent-plan.md`. 
   - the knight on the bike uses the jump pose.
 - Parcels are carried on foot; the plan's idea of speed courses between towns is open.
 - Houses are one model per town, in regular rings; streets are not paved.
+
+## The four lands' scenery
+
+What grows and stands in the lands, as seen on foot and from the island train.
+
+- `presentation/region/paintedShape.ts` builds a plant or stone from simple parts with their own vertex colours; `landPlants.ts` makes every kind with it. They share one material. Each kind has a full mesh and a light one with about the same outline.
+- `continentTerrain.ts` dresses each piece of ground: `dress` lays trees and boulders, drawn in full within `CLOSE` and lightly beyond; `undergrow` lays ferns, flowers, dry grass and pebbles, made only once the player is within `COVER`. Places come from the piece's own seed, so they never move. `kept` and `LINE_CLEAR` hold roads, towns, the bikes' course, the buttes and the railway clear.
+- `groundPaint.ts` has one paint per land (`LAND_PAINT`) and one paving per town (`TOWN_PAVING`).
+- `domain/continent/landmarks.ts` places the desert's buttes and the volcano's lava streams; `landLandmarks.ts` draws them. The buttes are solid. The lava is only seen: it neither hurts nor stops anyone.
+- Trees, boulders, crystals and basalt are not solid, as before.
+- After changing any of this, bake the continent map again (`tools/maps/README.md`).
