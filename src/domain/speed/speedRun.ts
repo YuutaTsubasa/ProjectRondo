@@ -54,6 +54,8 @@ export interface SpeedRun {
   readonly roomStates: RoomState[];
   /** Rooms walked out of by their exit. */
   readonly rooms: Set<number>;
+  /** The lava behind the knight: which of the stage's surges it is, and how far along the route it has come. */
+  lava: { readonly surge: number; front: number } | null;
 }
 export function createSpeedRun(stage: SpeedStage): SpeedRun {
   const { s } = stage.checkpoints[0];
@@ -61,7 +63,7 @@ export function createSpeedRun(stage: SpeedStage): SpeedRun {
     stage, s, d: 0, y: stage.at(s).y, v: 0, side: 0, up: 0, dir: 1, turned: false, mode: 'ground',
     sliding: false, stomping: false, boosting: false, shedding: false, energy: 1, rail: null, hop: null, railCool: 0, target: null, dashed: false,
     padTime: 0, invulnerable: 0, coyote: 0, buffer: 0, slideTime: 0, homingTime: 0,
-    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, guided: false, held: NO_INPUT, stuck: 0, room: null, walker: null, roomStates: stage.doors.map(d => startState(d.room)), rooms: new Set(),
+    downTargets: new Set(), takenCoins: new Set(), hits: 0, falls: 0, checkpoint: 0, time: 0, clock: 0, finished: false, guided: false, held: NO_INPUT, stuck: 0, room: null, walker: null, roomStates: stage.doors.map(d => startState(d.room)), rooms: new Set(), lava: null,
   };
 }
 const toward = (a: number, b: number, by: number) => Math.abs(b - a) <= by ? b : a + Math.sign(b - a) * by;
@@ -108,7 +110,7 @@ export function restartAt(run: SpeedRun, checkpoint: number): void {
   for (const i of run.downTargets) if (run.stage.targets[i].s > s) run.downTargets.delete(i);
   for (const i of run.takenCoins) if (run.stage.coins[i].s > s) run.takenCoins.delete(i);
   run.stage.doors.forEach((door, i) => { if (door.s > s) { run.rooms.delete(i); run.roomStates[i] = startState(door.room); } });
-  run.room = null; run.walker = null;
+  run.room = null; run.walker = null; run.lava = null;
 }
 
 /** Walks the knight into a room by its entrance or its exit. */
@@ -182,8 +184,19 @@ function step(run: SpeedRun, raw: SpeedInput, dt: number, events: SpeedEvent[]):
     else if (run.mode === 'air') fly(run, input, dt, events);
   }
   touch(run, events);
+  if (flood(run, dt)) { run.falls++; events.push('fall'); restartAt(run, run.checkpoint); return; }
   run.stuck = trapped(run) ? run.stuck + dt : 0;
   if (run.y < run.stage.at(run.s).y - FALL || run.stuck > TRAPPED) { run.falls++; events.push('fall'); restartAt(run, run.checkpoint); }
+}
+
+/** Brings the lava on behind the knight; true once it reaches it. */
+function flood(run: SpeedRun, dt: number): boolean {
+  const i = run.stage.surges.findIndex(p => run.s >= p.from && run.s < p.to);
+  if (i >= 0 && run.lava?.surge !== i) run.lava = { surge: i, front: run.s - run.stage.surges[i].lead };
+  if (!run.lava) return false;
+  const { to, speed, lead } = run.stage.surges[run.lava.surge];
+  run.lava.front = Math.min(to, Math.max(run.lava.front + speed * dt, run.s - lead));
+  return !run.finished && run.s < run.lava.front;
 }
 
 /** In a room the knight walks wherever the stick points; out of its entrance or exit it is back on the road. */
@@ -449,8 +462,11 @@ function hurt(run: SpeedRun, events: SpeedEvent[]): void {
 }
 
 /** What the screen shows of a run: a fresh value each frame, since the run itself is changed in place. */
-export interface SpeedView { readonly s: number; readonly d: number; readonly v: number; readonly energy: number; readonly time: number; readonly checkpoint: number; readonly coins: number; readonly guards: number; readonly hits: number; readonly falls: number }
+export interface SpeedView { readonly s: number; readonly d: number; readonly v: number; readonly energy: number; readonly time: number; readonly checkpoint: number; readonly coins: number; readonly guards: number; readonly hits: number; readonly falls: number;
+  /** Metres from the knight back to the lava while it is being chased, or null. */
+  readonly lava: number | null;
+}
 export function viewSpeedRun(run: SpeedRun): SpeedView {
   const { s, d, v, energy, time, checkpoint, hits, falls, stage } = run;
-  return { s, d, v, energy, time, checkpoint, hits, falls, coins: run.takenCoins.size, guards: [...run.downTargets].filter(i => stage.targets[i].kind === 'guard').length };
+  return { s, d, v, energy, time, checkpoint, hits, falls, lava: run.lava && s < stage.surges[run.lava.surge].to ? s - run.lava.front : null, coins: run.takenCoins.size, guards: [...run.downTargets].filter(i => stage.targets[i].kind === 'guard').length };
 }

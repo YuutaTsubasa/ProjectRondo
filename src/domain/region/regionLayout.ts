@@ -1,20 +1,23 @@
+import { STATIONS, type StationId } from '../railway/islandLine';
+import { stationFoot } from '../railway/stationPlan';
 import type { CityStageId } from '../stage/stageIds';
 import { CITY_BOUNDS, CITY_MARKERS, cityLocation, citySurfaceHeight, cityTerrainHeight, outsideCity } from '../city/cityPlan';
 import { FIELD_EDGE_Z, MEADOW_BOUNDS, MEADOW_SITES, meadowHeight } from './meadow';
 import { JETTY_DECK_Y, onJetty } from '../fishing/jetty';
 import { continentHeight, continentLocation, onContinent } from '../continent/continent';
 import { POST_OFFICE, POST_OFFICE_NAME } from '../post/postOffice';
+import { GALLERY_ENTRANCE, GALLERY_NAME } from '../town/gallery';
 
 /** The city's southern edge: north of it is the city, south of it is the meadow. */
 export const REGION_TOWN_EDGE_Z = FIELD_EDGE_Z;
 
-export type RegionPlaceId = 'signal' | 'homecoming' | 'ridge' | 'cove' | 'watch' | 'parlor' | 'post' | OverworldStageId;
+export type RegionPlaceId = 'signal' | 'homecoming' | 'ridge' | 'cove' | 'watch' | 'parlor' | 'post' | 'gallery' | `station-${StationId}` | OverworldStageId;
 export interface RegionPlace {
   readonly id: RegionPlaceId;
   readonly name: string;
   readonly x: number;
   readonly z: number;
-  readonly kind: 'expedition' | 'vista' | 'parlor' | 'post';
+  readonly kind: 'expedition' | 'vista' | 'parlor' | 'post' | 'gallery' | 'station';
   readonly description: string;
 }
 export const REGION_BOUNDS = { minX: CITY_BOUNDS.minX, maxX: CITY_BOUNDS.maxX, minZ: MEADOW_BOUNDS.minZ, maxZ: CITY_BOUNDS.maxZ } as const;
@@ -48,10 +51,14 @@ export const REGION_INTERACTION_PLACES: readonly RegionPlace[] = REGION_PLACES.m
 const PARLOR_PLACE: RegionPlace = { ...CITY_MARKERS.filter(m => m.id === 'parlor').map(({ name, x, z }) => ({ name, x, z }))[0], id: 'parlor', kind: 'parlor', description: '南門街上的台灣麻將館。想歇腳或打一圈，推門進去就好。' };
 /** Like the parlor, the post office is served at its door and is only on the maps. */
 const POST_PLACE: RegionPlace = { id: 'post', name: POST_OFFICE_NAME, x: POST_OFFICE.x, z: POST_OFFICE.z, kind: 'post', description: '南門街坡頂的轉角郵局，再往前就是白塔廣場。在櫃台領信，送到城裡的人家，送得越順郵資越多。' };
+/** The island railway's stations, by the foot of their stairs. */
+const STATION_PLACES: readonly RegionPlace[] = STATIONS.map(station => ({ id: `station-${station.id}` as const, name: `${station.name}站`, ...stationFoot(station), kind: 'station', description: '環島線的高架車站。從樓梯上月台，內回與外回的列車各停一側，門開了就能上車。' }));
+/** The museum is entered by its door too. */
+const GALLERY_PLACE: RegionPlace = { id: 'gallery', name: GALLERY_NAME, x: GALLERY_ENTRANCE.x, z: GALLERY_ENTRANCE.z, kind: 'gallery', description: '進南門後右手邊的小型收藏館。跟櫃台的館員說一聲，就能到地下藏品廊幫忙巡檢，找出和原本不一樣的地方。' };
 /** What the maps show and can track. */
-export const REGION_MAP_PLACES: readonly RegionPlace[] = [...REGION_PLACES, PARLOR_PLACE, POST_PLACE];
+export const REGION_MAP_PLACES: readonly RegionPlace[] = [...REGION_PLACES, PARLOR_PLACE, POST_PLACE, GALLERY_PLACE, ...STATION_PLACES];
 /** Where guidance to a tracked place leads. */
-export const REGION_TARGETS: readonly RegionPlace[] = [...REGION_INTERACTION_PLACES, PARLOR_PLACE, POST_PLACE];
+export const REGION_TARGETS: readonly RegionPlace[] = [...REGION_INTERACTION_PLACES, PARLOR_PLACE, POST_PLACE, GALLERY_PLACE, ...STATION_PLACES];
 /** Every branch connects to the main southern road. */
 export const REGION_TRAILS: readonly (readonly (readonly [number, number])[])[] = [
   [[0, REGION_TOWN_EDGE_Z], [0, -82], [0, -118], [18, -145], [64, -170], [62, -208], [50, -250]],

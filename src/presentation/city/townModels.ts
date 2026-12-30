@@ -26,8 +26,16 @@ export interface TownModel {
 export function loadTownModel(scene: Scene, kind: TownModelKind): Promise<TownModel> {
   return loadUnitModel(scene, `/town/${kind}.glb`, kind);
 }
-/** Loads a one-mesh GLB (with an optional `-far` copy) packed by the Tripo importers, as a model a metre tall. */
-export async function loadUnitModel(scene: Scene, url: string, kind: string): Promise<TownModel> {
+const loaded = new WeakMap<Scene, Map<string, Promise<TownModel>>>();
+/** Loads a one-mesh GLB (with an optional `-far` copy) packed by the Tripo importers, as a model a metre tall. A scene loads each file once. */
+export function loadUnitModel(scene: Scene, url: string, kind: string): Promise<TownModel> {
+  let models = loaded.get(scene);
+  if (!models) loaded.set(scene, models = new Map());
+  let model = models.get(url);
+  if (!model) models.set(url, model = buildUnitModel(scene, url, kind));
+  return model;
+}
+async function buildUnitModel(scene: Scene, url: string, kind: string): Promise<TownModel> {
   const container = await loadModelContainer(url, scene);
   container.addAllToScene();
   for (const material of container.materials) if (material instanceof PBRMaterial) { material.environmentIntensity = .3; material.directIntensity = .9; material.specularIntensity = .35; material.backFaceCulling = false; }

@@ -6,6 +6,7 @@ import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { MEADOW_BOUNDS } from '../../domain/region/meadow';
 import { createGroundTile } from './groundMesh';
+import { MEADOW_SHADE } from './groundPaint';
 import { createShoreMap } from '../../domain/region/shoreMap';
 import { createTownSea } from '../town/townSea';
 
@@ -13,7 +14,7 @@ import { createTownSea } from '../town/townSea';
 export function createRegionTerrain(scene: Scene) {
   const material = new StandardMaterial('region-meadow', scene);
   material.diffuseColor = new Color3(.70, .70, .70);
-  material.specularColor = Color3.Black();
+  material.specularColor = Color3.Black(); material.emissiveColor = MEADOW_SHADE;
   const detail = new Texture('/textures/meadow-detail.png', scene);
   detail.gammaSpace = false;
   material.detailMap.texture = detail; material.detailMap.isEnabled = true;

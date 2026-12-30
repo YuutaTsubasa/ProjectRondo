@@ -14,10 +14,11 @@ import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { CITY_BOUNDS, SEA_Y } from '../../domain/city/cityPlan';
 import { MEADOW_BOUNDS } from '../../domain/region/meadow';
+import { LINE_CLEAR, lineDistance } from '../../domain/railway/islandLine';
 import { onDesertCourse } from '../../domain/minigames/desertBike';
 import { createGroundTileSteps } from './groundMesh';
 import { finish, runFor, type Steps } from './spreadWork';
-import { coreDistance } from './groundPaint';
+import { MEADOW_SHADE, coreDistance } from './groundPaint';
 import {
   CONTINENT_BOUNDS, TOWNS, VOLCANO, continentHeight, landWeights, nearestRoad,
 } from '../../domain/continent/continent';
@@ -120,7 +121,7 @@ function* dress(chunk: Chunk, props: Props): Steps {
   let seed = Math.abs(Math.floor(chunk.minX * 73856093) ^ Math.floor(chunk.minZ * 19349663)) || 1;
   const random = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
   const placed = new Map<Mesh, number[]>();
-  const put = (mesh: Mesh, x: number, y: number, z: number, scale: number) => {
+  const plant = (mesh: Mesh, x: number, y: number, z: number, scale: number) => {
     const m = Matrix.Compose(new Vector3(scale, scale, scale), Quaternion.RotationAxis(Vector3.Up(), random() * Math.PI * 2), new Vector3(x, y, z));
     let list = placed.get(mesh); if (!list) placed.set(mesh, list = []);
     m.copyToArray(list, list.length);
@@ -130,6 +131,8 @@ function* dress(chunk: Chunk, props: Props): Steps {
     if (n % 32 === 0) yield;
     const x = chunk.minX + random() * (chunk.maxX - chunk.minX), z = chunk.minZ + random() * (chunk.maxZ - chunk.minZ);
     if (nearestRoad(x, z).distance < 6 || TOWNS.some(t => Math.hypot(x - t.x, z - t.z) < t.radius + 6) || onDesertCourse(x, z, 1)) continue;
+    // Clear under the railway. The dice are thrown all the same, so everything else stays where it always was.
+    const clear = lineDistance(x, z) < LINE_CLEAR, put = clear ? () => void random() : plant;
     const y = continentHeight(x, z), w = landWeights(x, z), roll = random(), size = .75 + random() * .6;
     if (y < 2.5) continue; // the sea and its sand
     // By the meadow and the city the ground is still their grass: their trees, not the desert's or the ice's.
@@ -173,7 +176,7 @@ export interface ContinentTerrain {
 
 export function createContinentTerrain(scene: Scene, start: { x: number; z: number }): ContinentTerrain {
   const material = new StandardMaterial('continent-ground', scene);
-  material.diffuseColor = new Color3(.7, .7, .7); material.ambientColor = material.diffuseColor; material.specularColor = Color3.Black();
+  material.diffuseColor = new Color3(.7, .7, .7); material.ambientColor = material.diffuseColor; material.specularColor = Color3.Black(); material.emissiveColor = MEADOW_SHADE;
   const detail = new Texture('/textures/meadow-detail.png', scene);
   detail.gammaSpace = false;
   material.detailMap.texture = detail; material.detailMap.isEnabled = true; material.detailMap.diffuseBlendLevel = 1.1; material.detailMap.bumpLevel = 0;

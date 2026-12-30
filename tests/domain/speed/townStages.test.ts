@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CITY_DREAM } from '../../../src/domain/speed/townStages';
 import { FOREST_DREAM } from '../../../src/domain/speed/forestStage';
+import { VOLCANO_DREAM } from '../../../src/domain/speed/volcanoStage';
 import { TOWN_SPEED_STAGES } from '../../../src/domain/speed/speedStages';
 import { SPEED, createSpeedRun, homingTarget, restartAt, skipRoom, stepSpeedRun, type SpeedEvent, type SpeedInput, type SpeedRun } from '../../../src/domain/speed/speedRun';
 import { pilot } from '../../../src/domain/speed/speedPilot';
@@ -203,5 +204,57 @@ describe('the forest\'s dream', () => {
     for (let i = 0; i < 12; i++) stepSpeedRun(run, { x: 0, y: -1, jump: false, attack: false, slide: false, boost: false }, 1 / 60);
     expect(run.guided).toBe(false);
     expect(run.v).toBeLessThan(hop.forward);
+  });
+});
+
+describe('the volcano\'s dream', () => {
+  const stage = VOLCANO_DREAM, still = { x: 0, y: 0, jump: false, attack: false, slide: false, boost: false };
+  const enter = (surge: number) => { const run = createSpeedRun(stage), { from } = stage.surges[surge]; Object.assign(run, { s: from + 1, y: stage.at(from + 1).y, v: 20, checkpoint: stage.checkpoints.findLastIndex(c => c.s <= from) }); return run; };
+  it('is longer than the city\'s and goes through its six acts', () => {
+    expect(stage.length).toBeGreaterThan(CITY_DREAM.length);
+    expect(stage.scenes?.map(([, scene]) => scene)).toEqual(['spa', 'terrace', 'river', 'cave', 'crater', 'rim']);
+  });
+  it('brings lava on through the cave and up the crater, and nowhere else', () => {
+    const at = (scene: string) => stage.scenes!.find(([, name]) => name === scene)![0];
+    expect(stage.surges).toHaveLength(2);
+    expect(stage.surges[0].from).toBeGreaterThan(at('cave')); expect(stage.surges[0].to).toBe(at('crater'));
+    expect(stage.surges[1].from).toBeGreaterThan(at('crater')); expect(stage.surges[1].to).toBeLessThan(at('rim'));
+  });
+  it('starts each chase just past a checkpoint, with the lava behind it', () => {
+    for (const surge of stage.surges) {
+      const back = stage.checkpoints.findLast(c => c.s <= surge.from)!;
+      expect(surge.from - back.s).toBeLessThan(80);
+    }
+  });
+  it.each([0, 1])('sends a knight who stands still in chase %i back to a checkpoint once the lava reaches it', surge => {
+    const run = enter(surge), { speed, lead } = stage.surges[surge];
+    let seconds = 0;
+    for (; seconds < 20 && !run.falls; seconds += 1 / 60) stepSpeedRun(run, still, 1 / 60);
+    expect(run.falls).toBe(1);
+    expect(seconds).toBeGreaterThan(lead / speed);
+    expect(run.s).toBe(stage.checkpoints[run.checkpoint].s);
+    expect(run.lava).toBeNull();
+  });
+  it('gives a restart inside a chase the whole lead again', () => {
+    const inside = stage.checkpoints.findIndex(c => c.label === '洞中天光'), run = enter(0);
+    restartAt(run, inside); stepSpeedRun(run, still, 1 / 60);
+    expect(run.s - run.lava!.front).toBeCloseTo(stage.surges[0].lead, 0);
+  });
+  it('keeps the lava no further back than its lead, however fast the knight is, and lets a stumble pass', () => {
+    const run = enter(0), { lead } = stage.surges[0];
+    let stumbled = false;
+    for (let i = 0; i < 60 * 60 && run.s < stage.surges[0].to && !run.falls; i++) {
+      if (!stumbled && run.s > stage.surges[0].from + 150) { stumbled = true; run.v = SPEED.hurt; run.boosting = false; }
+      stepSpeedRun(run, pilot(run, false), 1 / 60);
+      if (run.lava) expect(run.s - run.lava.front).toBeLessThanOrEqual(lead + 1e-6);
+    }
+    expect([stumbled, run.falls]).toEqual([true, 0]);
+  });
+  it('stops the lava at the end of the chase, and leaves the knight alone past it', () => {
+    const run = enter(0), { to } = stage.surges[0];
+    Object.assign(run, { s: to - 2, y: stage.at(to - 2).y, v: 30 });
+    for (let i = 0; i < 60 * 12; i++) stepSpeedRun(run, run.s < to + 6 ? { ...still, y: 1 } : still, 1 / 60);
+    expect(run.falls).toBe(0);
+    expect(run.lava!.front).toBeLessThanOrEqual(to);
   });
 });

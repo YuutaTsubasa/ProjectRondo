@@ -54,7 +54,7 @@ function sandBed(scene: Scene): Mesh {
 }
 
 /** A beach ball: six coloured gores meeting at white caps. */
-function beachBall(scene: Scene): Mesh {
+export function beachBall(scene: Scene): Mesh {
   const r = COURT.ballRadius / PX_PER_METRE, ball = CreateSphere('beach-ball', { diameter: r * 2, segments: 16 }, scene);
   const p = ball.getVerticesData(VertexBuffer.PositionKind)!, colors: number[] = [];
   const gores = ['#ff5a5a', '#ffd23f', '#4fa3ff', '#ffffff', '#43c46b', '#ff8a3d'].map(h => Color3.FromHexString(h));

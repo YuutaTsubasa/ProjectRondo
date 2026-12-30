@@ -4,7 +4,6 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder';
-import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -13,6 +12,8 @@ import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugi
 import { regionHeight } from '../../domain/region/regionLayout';
 import type { TownBounds } from '../town/townAssets';
 import { applyWind } from '../babylon/wind';
+import { createNaturalFoliage, type FoliagePatch } from '../babylon/naturalFoliage';
+import { BOULDER, PEBBLE, createMeadowStone } from './meadowStone';
 import { rng } from '../../domain/math/rng';
 import { FIELD, FIELD_DEPTH, FIELD_WIDTH, plantTiles, thinning, type Sprout } from './fieldTiles';
 
@@ -26,52 +27,10 @@ const flat = (scene: Scene, name: string, emissive: number) => {
   return m;
 };
 
-/**
- * A stone of its own shape: a squashed sphere bent by a few seeded swells, pale grey and warm,
- * with moss on whatever faces up. Seam copies share positions, and normals are welded so it stays round.
- */
-function stone(scene: Scene, seed: number, squash: number): Mesh {
-  const random = rng(seed), mesh = CreateSphere('meadow-stone-' + seed, { diameter: 1, segments: 12 }, scene);
-  const waves = Array.from({ length: 4 }, () => [random() * 6 - 3, random() * 6 - 3, random() * 6 - 3, random() * 6, .05 + random() * .09]);
-  const stretch = [.85 + random() * .5, squash, .8 + random() * .4];
-  const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!;
-  for (let i = 0; i < positions.length; i += 3) {
-    const [x, y, z] = [positions[i], positions[i + 1], positions[i + 2]];
-    let f = 1;
-    for (const [a, b, c, phase, amount] of waves) f += amount * Math.sin(a * x + b * y + c * z + phase);
-    // A flatter underside sits on the grass.
-    const under = y < 0 ? .7 : 1;
-    positions[i] = x * f * stretch[0]; positions[i + 1] = y * f * stretch[1] * under; positions[i + 2] = z * f * stretch[2];
-  }
-  const normals: number[] = [];
-  VertexData.ComputeNormals(positions, mesh.getIndices()!, normals);
-  const sums = new Map<string, Vector3>(), keys: string[] = [];
-  for (let i = 0; i < positions.length; i += 3) {
-    const key = [positions[i], positions[i + 1], positions[i + 2]].map(n => Math.round(n * 1e5)).join(',');
-    keys.push(key);
-    const n = new Vector3(normals[i], normals[i + 1], normals[i + 2]);
-    if (sums.has(key)) sums.get(key)!.addInPlace(n); else sums.set(key, n);
-  }
-  for (const n of sums.values()) n.normalize();
-  const colors: number[] = [], base = new Color3(.8, .77, .7), shade = new Color3(.42, .43, .46), moss = new Color3(.47, .66, .27);
-  keys.forEach((key, i) => {
-    const n = sums.get(key)!; n.toArray(normals, i * 3);
-    let c = Color3.Lerp(shade, base, Math.max(0, Math.min(1, n.y * .5 + .5)));
-    const top = Math.max(0, Math.min(1, (n.y - .55) / .3 + Math.sin(positions[i * 3] * 9 + positions[i * 3 + 2] * 7) * .3));
-    c = Color3.Lerp(c, moss, top * .85);
-    colors.push(c.r, c.g, c.b, 1);
-  });
-  mesh.setVerticesData(VertexBuffer.PositionKind, positions);
-  mesh.setVerticesData(VertexBuffer.NormalKind, normals);
-  mesh.setVerticesData(VertexBuffer.ColorKind, colors);
-  mesh.refreshBoundingInfo();
-  return mesh;
-}
-
 /** A sprig of three small flowers on stems: five round petals and a yellow eye each. */
 function flowerSprig(scene: Scene, petal: Color3, seed: number): Mesh {
   const random = rng(seed), positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
-  const stem = new Color3(.36, .6, .22), eye = new Color3(1, .82, .3);
+  const stem = new Color3(.46, .72, .28), eye = new Color3(1, .82, .3);
   const vertex = (x: number, y: number, z: number, c: Color3) => { positions.push(x, y, z); normals.push(0, 1, 0); colors.push(c.r, c.g, c.b, 1); return positions.length / 3 - 1; };
   for (let k = 0; k < 3; k++) {
     const ox = (random() - .5) * .34, oz = (random() - .5) * .34, h = .22 + random() * .2, r = .045 + random() * .025;
@@ -94,24 +53,14 @@ function flowerSprig(scene: Scene, petal: Color3, seed: number): Mesh {
   return mesh;
 }
 
-/** A low round bush of overlapping leafy lumps, lit from above. */
+/** A low round bush: a few leafy mounds, sunlit on top and cool underneath. */
 function bush(scene: Scene, seed: number): Mesh {
-  const random = rng(seed), parts: Mesh[] = [];
-  for (let k = 0; k < 5; k++) {
-    const lump = CreateSphere('bush-lump', { diameter: 1, segments: 7 }, scene), s = .7 + random() * .45, a = random() * Math.PI * 2, d = k ? .45 : 0;
-    lump.scaling.set(s, s * .78, s); lump.position.set(Math.cos(a) * d, .35 + random() * .15, Math.sin(a) * d);
-    parts.push(lump);
+  const random = rng(seed), mounds: FoliagePatch[] = [{ center: [0, .42, 0], radius: [.62, .5, .62], sprays: 26 }];
+  for (let k = 0; k < 4; k++) {
+    const a = (k + random() * .6) / 4 * Math.PI * 2, r = .34 + random() * .12;
+    mounds.push({ center: [Math.cos(a) * .48, .26 + random() * .08, Math.sin(a) * .48], radius: [r, r * .85, r], sprays: 10 });
   }
-  const mesh = Mesh.MergeMeshes(parts, true)!;
-  const positions = mesh.getVerticesData(VertexBuffer.PositionKind)!, normals = mesh.getVerticesData(VertexBuffer.NormalKind)!, colors: number[] = [];
-  const low = new Color3(.2, .45, .22), high = new Color3(.55, .8, .3);
-  for (let i = 0; i < positions.length; i += 3) {
-    const c = Color3.Lerp(low, high, Math.max(0, Math.min(1, normals[i + 1] * .55 + positions[i + 1] * .45)));
-    colors.push(c.r, c.g, c.b, 1);
-  }
-  mesh.setVerticesData(VertexBuffer.ColorKind, colors);
-  mesh.name = 'meadow-bush-' + seed;
-  return mesh;
+  return createNaturalFoliage(scene, 'meadow-bush-' + seed, mounds, seed, true);
 }
 
 /** Thin instances of `mesh` at each [x, z, yaw, scale, sink]. */
@@ -150,8 +99,7 @@ export function createMeadowDressing(scene: Scene, clear: Clear, groves: readonl
   });
 
   // Stones: a handful of outcrops, each one large stone and a few smaller ones of other shapes, half sunk.
-  const stoneMaterial = flat(scene, 'meadow-stone', .16);
-  const shapes = [stone(scene, 11, .85), stone(scene, 23, 1), stone(scene, 37, .72), stone(scene, 51, 1.15), stone(scene, 64, .8)];
+  const shapes = [[11, 1], [23, 1.2], [37, .85], [51, 1.35], [64, .95]].map(([seed, squash]) => createMeadowStone(scene, seed, squash, BOULDER));
   const placed = shapes.map(() => [] as [number, number, number, number, number][]);
   const solid = (x: number, z: number, size: number, yaw: number, shape: number) => {
     const y = regionHeight(x, z), half = size * .5;
@@ -172,12 +120,14 @@ export function createMeadowDressing(scene: Scene, clear: Clear, groves: readonl
     outcrops++;
   }
   // Pebbles in the grass, too small to stop anyone.
+  const pebbles = [71, 83, 97].map(seed => createMeadowStone(scene, seed, .9, PEBBLE)), strewn = pebbles.map(() => [] as [number, number, number, number, number][]);
   for (let i = 0; i < 100; i++) {
     const x = 194 - random() * 270, z = -70 - random() * 214;
-    if (clear(x, z, 2.5)) placed[i % shapes.length].push([x, z, random() * Math.PI * 2, .25 + random() * .35, .15]);
+    if (clear(x, z, 2.5)) strewn[i % pebbles.length].push([x, z, random() * Math.PI * 2, .25 + random() * .35, .1]);
   }
+  pebbles.forEach((mesh, k) => { scatter(mesh, strewn[k]); out.receivers.push(mesh); });
   shapes.forEach((mesh, k) => {
-    mesh.material = stoneMaterial; mesh.useVertexColors = true; scatter(mesh, placed[k]);
+    scatter(mesh, placed[k]);
     out.casters.push(mesh); out.receivers.push(mesh);
     // Big stones are solid; a sphere each is close enough for something this round.
     for (const [x, z, , size, sink] of placed[k]) if (size > 1) {
@@ -188,16 +138,14 @@ export function createMeadowDressing(scene: Scene, clear: Clear, groves: readonl
   });
 
   // Bushes round each grove and here and there along the paths.
-  const bushMaterial = flat(scene, 'meadow-bush', .1);
-  applyWind(bushMaterial, 2, .04);
-  const kinds = [bush(scene, 7), bush(scene, 19)], bushes: [number, number, number, number, number][][] = [[], []];
+  const kinds = [bush(scene, 7), bush(scene, 19)], bushes: Sprout[][] = [[], []];
   for (const [gx, gz] of groves) for (let k = 0; k < 7; k++) {
     const a = random() * Math.PI * 2, d = 7 + random() * 8, x = gx + Math.cos(a) * d, z = gz + Math.sin(a) * d;
-    if (clear(x, z, 3)) bushes[k % 2].push([x, z, random() * Math.PI * 2, .8 + random() * .9, .1]);
+    if (clear(x, z, 3)) bushes[k % 2].push({ x, z, yaw: random() * Math.PI * 2, scale: .9 + random() * .9 });
   }
   for (let i = 0; i < 110; i++) {
     const x = 194 - random() * 270, z = -70 - random() * 214;
-    if (clear(x, z, 3.2) && !clear(x, z, 6)) bushes[i % 2].push([x, z, random() * Math.PI * 2, .7 + random() * .6, .1]);
+    if (clear(x, z, 3.2) && !clear(x, z, 6)) bushes[i % 2].push({ x, z, yaw: random() * Math.PI * 2, scale: .8 + random() * .6 });
   }
-  kinds.forEach((mesh, k) => { mesh.material = bushMaterial; mesh.useVertexColors = true; scatter(mesh, bushes[k]); out.casters.push(mesh); out.receivers.push(mesh); });
+  kinds.forEach((mesh, k) => { applyWind(mesh.material!, 1, .03); const tiles = plantTiles(scene, mesh, bushes[k], 170); out.casters.push(...tiles); out.receivers.push(...tiles); });
 }

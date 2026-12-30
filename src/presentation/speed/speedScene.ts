@@ -19,7 +19,7 @@ import { createAtmosphere } from '../babylon/postProcessing';
 import { createShadows } from '../babylon/shadows';
 import { exposeDevHandle } from '../babylon/devHandles';
 import { loadTownModel, loadUnitModel, type TownModel } from '../city/townModels';
-import { FOREST_MODELS, SPEED_PROPS, type ForestModel, type SpeedProps } from './speedScenery';
+import { FOREST_MODELS, SPEED_PROPS, VOLCANO_MODELS, type ForestModel, type SpeedProps, type VolcanoModel } from './speedScenery';
 import { createFootingMap } from '../../domain/region/shoreMap';
 import { createTownSea } from '../town/townSea';
 import { createHubAudio } from '../audio/hubAudio';
@@ -33,7 +33,7 @@ import { loadSpeedGuards } from './speedGuards';
 import { createSpeedInput } from './speedInput';
 import { createSpeedStance } from './speedStance';
 import { SPEED_SEA_Y, createSpeedWorld } from './speedWorld';
-import { dressDreamDay, dressForestDay } from './dreamSky';
+import { dressDreamDay, dressForestDay, dressVolcanoDay } from './dreamSky';
 import { ROOM_CELL } from '../../domain/puzzle/roomWalk';
 
 /** Metres behind and above the feet. The height clears the top of a high beam, which the camera passes straight over. */
@@ -102,19 +102,24 @@ export async function createSpeedScene(engine: Engine, stage: SpeedStage): Promi
     const load = async <K extends string>(folder: string, kinds: readonly K[]) => Object.fromEntries(await Promise.all(kinds.map(async kind => [kind, await loadUnitModel(scene, `/${folder}/${kind}.glb`, kind)] as const)));
     const props: SpeedProps = await load('parkour', SPEED_PROPS[stage.theme]);
     const forest = stage.theme === 'forest' ? await load('continent', FOREST_MODELS) as Record<ForestModel, TownModel> : undefined;
-    const shadows = createShadows(sun, camera, { maxZ: 90, cascades: 2 }), world = createSpeedWorld(scene, stage, { tower, townhouse, villa, wing, street, props, forest });
+    const volcano = stage.theme === 'volcano' ? await load('continent', VOLCANO_MODELS) as Record<VolcanoModel, TownModel> : undefined;
+    const shadows = createShadows(sun, camera, { maxZ: 90, cascades: 2 }), world = createSpeedWorld(scene, stage, { tower, townhouse, villa, wing, street, props, forest, volcano });
     const sound = createSpeedAudio(), music = sound.prepare();
     // A failed download is reported at the readiness wait below.
     owned.push(sound); music.catch(() => {});
     // As in the region: clears the stripes the shared bias leaves on stone.
     shadows.generator.bias = .002; shadows.generator.normalBias = .01;
     shadows.receive(...world.receivers);
-    const middle = stage.at(stage.length / 2), sea = createTownSea(scene, world.footings.length ? createFootingMap(world.footings) : undefined);
-    sea.position.set(middle.x, SPEED_SEA_Y, middle.z); sea.scaling.set(3, 1, 3);
+    // Under the volcano's dream lies lava, not the sea.
+    if (!volcano) {
+      const middle = stage.at(stage.length / 2), sea = createTownSea(scene, world.footings.length ? createFootingMap(world.footings) : undefined);
+      sea.position.set(middle.x, SPEED_SEA_Y, middle.z); sea.scaling.set(3, 1, 3);
+    }
     createClouds(scene); createAtmosphere(scene, camera); applyClearDay(scene, sun); scene.fogDensity = .0014;
     if (stage.theme === 'meadow' || stage.theme === 'coast') dressOutdoorDay(scene, camera, stage.theme);
     if (stage.theme === 'dream') dressDreamDay(scene);
     if (stage.theme === 'forest') { createWind(scene); dressForestDay(scene); }
+    if (volcano) { createWind(scene); dressVolcanoDay(scene); }
 
     let run = createSpeedRun(stage);
     const root = new TransformNode('player', scene), aim = createAim(scene);

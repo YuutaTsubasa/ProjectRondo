@@ -12,16 +12,16 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { REGION_INTERACTION_PLACES, REGION_PLACES, regionHeight } from '../../domain/region/regionLayout';
+import { LINE_CLEAR, lineDistance } from '../../domain/railway/islandLine';
 import type { TownBounds } from '../town/townAssets';
 import { createNaturalFoliage } from '../babylon/naturalFoliage';
-import { grassMesh, grassMaterial } from '../babylon/scatter';
-import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { createStoneTextures, applyStoneUV } from '../palace/palaceStoneSurface';
 import { applyWind } from '../babylon/wind';
 import { rng } from '../../domain/math/rng';
 import { createMeadowDressing } from './meadowDressing';
-import { FIELD, FIELD_DEPTH, FIELD_WIDTH, plantTiles, thinning, type Sprout } from './fieldTiles';
-import { groundColor, roadDistance } from './groundPaint';
+import { FIELD, thinning } from './fieldTiles';
+import { createPaintedGrass, groundMap, type PaintedGrass } from './paintedGrass';
+import { MEADOW_SHADE, groundColor, roadDistance } from './groundPaint';
 import { landHeight } from '../../domain/continent/continent';
 import { SIGNPOSTS } from '../../domain/continent/signposts';
 import { onBeachCourt } from '../../domain/volleyball/beachCourt';
@@ -84,7 +84,7 @@ export function createRegionScenery(scene: Scene) {
   // Cove fishing shelter and shoreline boulders sit north of the arrival clearing.
   for (const x of [-59, -69]) post('cove-mooring', x, -188, 1.8, .4, wood);
   box('cove-bench', -63, regionHeight(-63, -188) + .5, -188, 4, .25, .8, wood);
-  createVegetation(scene, casters, receivers, cameraSolids, wood);
+  const grass = createVegetation(scene, casters, receivers, cameraSolids, wood);
   const current = material('aqueduct-current', '#65cedc'); current.emissiveColor = new Color3(.06, .35, .39);
   // Decorative outflow down the quay wall beside the aqueduct host; the wall leans 17 degrees off north.
   const water = box('aqueduct-water', -51.7, -1.1, 5, .32, 5, 2.2, current, false);
@@ -94,10 +94,10 @@ export function createRegionScenery(scene: Scene) {
     time += Math.min(.05, scene.getEngine().getDeltaTime() / 1000);
     water.scaling.z = .94 + Math.sin(time * 3) * .06;
   });
-  return { casters, receivers, cameraSolids };
+  return { casters, receivers, cameraSolids, partGrass: grass.part };
 }
 
-function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: AbstractMesh[], cameraSolids: TownBounds[], wood: StandardMaterial): void {
+function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: AbstractMesh[], cameraSolids: TownBounds[], wood: StandardMaterial): PaintedGrass {
   const random = rng(81723);
   const clear = (x: number, z: number, road = 4) => z < FIELD.maxZ && x > -70 && x < FIELD.maxX && z > FIELD.minZ && !onBeachCourt(x, z, 4)
     && roadDistance(x, z) > road && SIGNPOSTS.every(p => Math.hypot(x - p.x, z - p.z) > Math.min(road, 4)) && REGION_PLACES.every(p => Math.hypot(x - p.x, z - p.z) > 11);
@@ -105,10 +105,7 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
     { center: [0, 4.5, 0], radius: [2.1, 2.2, 2], sprays: 180 },
     { center: [1.2, 3.9, .5], radius: [1.4, 1.45, 1.4], sprays: 110 },
     { center: [-1.1, 4, -.5], radius: [1.4, 1.7, 1.4], sprays: 110 },
-  ], 923);
-  // Bright, sunlit crowns, as in a picture book.
-  (canopy.material as StandardMaterial).diffuseColor.set(1.6, 1.75, 1.1);
-  (canopy.material as StandardMaterial).emissiveColor.set(.5, .72, .2);
+  ], 923, true);
   applyWind(canopy.material!, 7, .13); canopy.setEnabled(false);
   const trunk = CreateCylinder('region-trunk-template', { diameterBottom: .65, diameterTop: .17, height: 4.8, tessellation: 9 }, scene);
   const barkMaterial = new StandardMaterial('region-bark', scene); barkMaterial.diffuseColor = Color3.FromHexString('#a07a52'); barkMaterial.emissiveColor.set(.12, .08, .05); barkMaterial.specularColor = Color3.Black();
@@ -126,6 +123,7 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
   for (const [x, z] of spots) {
     if (!clear(x, z, 6) || planted >= 68) continue;
     const y = regionHeight(x, z), scale = .7 + random() * .6;
+    if (lineDistance(x, z) < LINE_CLEAR) continue; // the railway passes here
     const crown = canopy.clone('region-tree-' + planted)!; crown.position.set(x, y, z); crown.scaling.setAll(scale); crown.setEnabled(true);
     const bark = trunk.clone('region-trunk-' + planted)!; bark.position.set(x, y + 2.4 * scale, z); bark.scaling.setAll(scale); bark.setEnabled(true);
     crown.isPickable = bark.isPickable = false; casters.push(crown, bark); receivers.push(bark);
@@ -134,20 +132,13 @@ function createVegetation(scene: Scene, casters: AbstractMesh[], receivers: Abst
     planted++;
   }
   createMeadowDressing(scene, clear, groves, { casters, receivers, cameraSolids });
-  // Reuse the meadow's slim, curved blades, rather than broad triangular cards.
-  const mat=grassMaterial(scene);mat.diffuseColor.set(1.12,1.2,.86);mat.emissiveColor.set(.46,.5,.34);
-  // Three tufts to a clump, so the turf looks thick underfoot and not like single blades stuck in a lawn.
-  const tufts=[[0,0,1],[.42,.2,.8],[-.14,.46,.7]].map(([x,z,size],i)=>{const tuft=grassMesh(scene,mat);tuft.position.set(x,0,z);tuft.rotation.y=i*1.9;tuft.scaling.setAll(size);return tuft;});
-  const grass=Mesh.MergeMeshes(tufts,true)!;grass.name='region-grass';applyWind(mat,.43,.065);
-  // Each tuft is tinted from the ground it stands on, so at its root it is the turf and only its tips catch the light.
-  const sprouts: Sprout[] = [];
-  for (let i = 0; i < 120000; i++) {
-    const x = FIELD.maxX - random() * FIELD_WIDTH, z = FIELD.maxZ - random() * FIELD_DEPTH;
-    if (!clear(x, z, 3.3)) continue;
-    const patch=(Math.sin(-x*.10+Math.cos(z*.04)*2)*Math.cos(z*.065)+1)/2;
-    if(random()>(.28+patch*.72)*thinning(x,z))continue;
-    const [r, g, b] = groundColor(x, z, landHeight(x, z)), light = .92 + random() * .22;
-    sprouts.push({ x, z, yaw: random() * Math.PI * 2, scale: .85 + random() * 1.1, tint: [r * 2.03 * light, g * 1.42 * light, b * 2.6 * light] });
-  }
-  receivers.push(...plantTiles(scene, grass, sprouts, 95));
+  // Grass thins out towards roads, the court and the field's edges, and stands taller in some patches than in others.
+  const growth = (x: number, z: number) => {
+    if (!clear(x, z, 2.4)) return 0;
+    const patch = (Math.sin(-x * .10 + Math.cos(z * .04) * 2) * Math.cos(z * .065) + 1) / 2;
+    return (.55 + patch * .45) * thinning(x, z) * Math.min(1, (roadDistance(x, z) - 2.4) / 1.8);
+  };
+  const grass = createPaintedGrass(scene, groundMap(landHeight, groundColor, growth), MEADOW_SHADE);
+  receivers.push(...grass.meshes);
+  return grass;
 }

@@ -13,8 +13,10 @@
  import type {OpeningPhase,LessonSample} from '../domain/story/opening';
  import type {LetterTown} from '../domain/post/letterRound';
  import type {MinigameId,MinigameResult} from '../domain/minigames/minigame';
+ import type {RideView} from '../presentation/railway/islandRailway';
+ import type {Verdict} from '../domain/minigames/inspection';
  import type {TownGameHud} from '../presentation/region/townGames/townGame';
- let {paused,dash=true,telescope=null,volleyball=false,onVolley,fishing=false,onFish,townGame=null,onTownHud,onTownResult,letters=[],targetId=null,spawn,spawnFacing,opening=null,onVoyage,onKnight,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading}:{paused:boolean;/** The overworld dash; off during a timed letter round, whose par is a run. */dash?:boolean;telescope?:number|null;volleyball?:boolean;onVolley?:(state:VolleyState)=>void;fishing?:boolean;onFish?:(view:FishingView)=>void;/** A town's game being played in its arena. */townGame?:MinigameId|null;onTownHud?:(hud:TownGameHud)=>void;onTownResult?:(result:MinigameResult)=>void;letters?:readonly RegionPoint[];targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};/** Where the journey's opening is, while it is being played. */opening?:OpeningPhase|null;onVoyage?:(seconds:number)=>void;onKnight?:(sample:LessonSample,dt:number)=>void;onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
+ let {paused,dash=true,telescope=null,volleyball=false,onVolley,fishing=false,onFish,inspecting=false,onVerdict,townGame=null,onTownHud,onTownResult,letters=[],targetId=null,spawn,spawnFacing,opening=null,onVoyage,onKnight,onReady,onFailure,onPosition,onPause,onHeading,onPlayerHeading,onRide}:{/** What the player is doing on the island railway; null off it. */onRide?:(ride:RideView|null)=>void;paused:boolean;/** The overworld dash; off during a timed letter round, whose par is a run. */dash?:boolean;telescope?:number|null;volleyball?:boolean;onVolley?:(state:VolleyState)=>void;fishing?:boolean;onFish?:(view:FishingView)=>void;/** The inspection in 白石藏品館's gallery is being walked. */inspecting?:boolean;onVerdict?:(verdict:Verdict)=>void;/** A town's game being played in its arena. */townGame?:MinigameId|null;onTownHud?:(hud:TownGameHud)=>void;onTownResult?:(result:MinigameResult)=>void;letters?:readonly RegionPoint[];targetId?:string|null;spawn?:RegionPoint;spawnFacing?:{x:number;z:number};/** Where the journey's opening is, while it is being played. */opening?:OpeningPhase|null;onVoyage?:(seconds:number)=>void;onKnight?:(sample:LessonSample,dt:number)=>void;onReady:()=>void;onFailure:(error:unknown)=>void;onPosition:(position:RegionPoint,label:string)=>void;onPause:()=>void;onHeading?:(heading:number)=>void;onPlayerHeading?:(heading:number)=>void}=$props();
  let canvas:HTMLCanvasElement;
  let region:RegionScene|undefined;
  let lastPaused:boolean|undefined,discardNextFrame=true;
@@ -34,6 +36,7 @@
  $effect(()=>{const through=telescope;region?.lookThrough(through);});
  $effect(()=>{const on=volleyball;region?.playVolleyball(on&&onVolley?onVolley:null);});
  $effect(()=>{const on=fishing;region?.fish(on&&onFish?onFish:null);});
+ $effect(()=>{const on=inspecting;region?.inspect(on&&onVerdict?onVerdict:null);});
  $effect(()=>{const doors=letters;region?.showLetters(doors);});
  $effect(()=>{const id=townGame;region?.playTownGame(id,id?{hud:hud=>onTownHud?.(hud),finish:result=>onTownResult?.(result)}:null);});
  const sail=(phase:OpeningPhase|null)=>region?.sailIn(phase==='voyage'?seconds=>onVoyage?.(seconds):null);
@@ -44,7 +47,10 @@
  export function letterTown():LetterTown|null{return region?{homes:region.homes,grid:region.walkGrid}:null;}
  /** Seconds of play, which stop while the world is paused. */
  export function playTime():number{return region?.playTime()??0;}
+ export function galleryReady():boolean{return region?.galleryReady()??false;}
  export function restartVolleyball(){region?.restartVolleyball();}
+ /** Sits down on the train's seat at hand, or gets up. */
+ export function useSeat(){region?.useSeat();if(region)onRide?.(region.ride());}
  export function restartTownGame(){region?.restartTownGame();}
  export function reset(){region?.reset();region?.scene.resetLastAnimationTimeFrame();discardNextFrame=true;}
  export function playCue(cue:SoundCue){region?.audio.play(cue);}
@@ -62,7 +68,7 @@
    if(resizePending){engine.resize();resizePending=false;}
    if(discardNextFrame){discardNextFrame=false;region.scene.resetLastAnimationTimeFrame();return;}
    region.scene.render();reportSeconds+=engine.getDeltaTime()/1000;
-   if(reportSeconds>=.1){reportSeconds=0;const p=region.player.capsulePosition();onPosition({x:p.x,y:p.y,z:p.z},region.getLocationLabel());reportPlayerHeading();if(onHeading){const f=region.follow.planarBasis().forward;onHeading(compassHeading(f.x,f.z));}}
+   if(reportSeconds>=.1){reportSeconds=0;const p=region.player.capsulePosition();onRide?.(region.ride());onPosition({x:p.x,y:p.y,z:p.z},region.getLocationLabel());reportPlayerHeading();if(onHeading){const f=region.follow.planarBasis().forward;onHeading(compassHeading(f.x,f.z));}}
   });
   // Resizing the WebGL backing buffer clears its frozen pixels. During AVG/modals, let CSS
   // stretch that frame; resize the buffer on resume without taking a paused physics step.

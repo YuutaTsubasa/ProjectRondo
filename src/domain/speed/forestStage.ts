@@ -12,7 +12,7 @@ import { held, lap, ledge, round, sideSpring } from './townStages';
  * cap, before that one's own spring, whatever the player does with the stick or the boost on the way. Jumping over a
  * spring still leaves an ordinary jump to the next.
  */
-const mushroom = (more: Partial<Piece> = {}): Piece => ({ length: 40, climb: 2, gap: [24, 40], spring: 20, launch: [24, 26], guided: true, ...more });
+export const mushroom = (more: Partial<Piece> = {}): Piece => ({ length: 40, climb: 2, gap: [24, 40], spring: 20, launch: [24, 26], guided: true, ...more });
 const sideMushroom = (more: Partial<Piece> = {}): Piece => mushroom({ side: true, ...more });
 
 /** Act one: a wide path between the great trees, over roots and streams and through a village of mushrooms. */
