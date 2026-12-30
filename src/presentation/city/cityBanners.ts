@@ -80,11 +80,15 @@ export function createWallBanners(scene: Scene, into: Triangles, hangings: reado
 /** Canvas size of the cloth: the hem's notch is at NOTCH of the height, the tails reach the bottom. */
 const W = 256, H = Math.round(W * (LENGTH + TAIL) / WIDTH), NOTCH = LENGTH / (LENGTH + TAIL);
 
-function bannerMaterial(scene: Scene): PBRMaterial {
-  const texture = new DynamicTexture('city-banner-cloth', { width: W, height: H }, scene, true);
-  paint(texture.getContext() as unknown as CanvasRenderingContext2D);
+/** How large the cloth hangs, its tails included, when nothing stirs it. */
+export const BANNER_SIZE = { width: WIDTH, length: LENGTH + TAIL } as const;
+/** The cloth's shades, at its edges and down its middle. */
+const BLUE_CLOTH = ['#244c86', '#2f5f9e'] as const;
+export function bannerMaterial(scene: Scene, name = 'city-banner', cloth: readonly [string, string] = BLUE_CLOTH): PBRMaterial {
+  const texture = new DynamicTexture(`${name}-cloth`, { width: W, height: H }, scene, true);
+  paint(texture.getContext() as unknown as CanvasRenderingContext2D, cloth);
   texture.update(true); texture.hasAlpha = true;
-  const material = new PBRMaterial('city-banner', scene);
+  const material = new PBRMaterial(name, scene);
   material.albedoTexture = texture; material.useAlphaFromAlbedoTexture = true;
   material.transparencyMode = PBRMaterial.PBRMATERIAL_ALPHATEST; material.alphaCutOff = .5;
   material.metallic = 0; material.roughness = .86; material.environmentIntensity = .3; material.backFaceCulling = false;
@@ -102,13 +106,13 @@ function outline(ctx: CanvasRenderingContext2D, inset: number): void {
 /** Rondo's crown star, the emblem on the menu's dialogs, in a 48-unit box. */
 const STAR = 'M24 0 27 17 35 9 31 21 48 24 31 27 39 39 27 31 24 48 21 31 9 39 17 27 0 24 17 21 13 9 21 17Z';
 
-function paint(ctx: CanvasRenderingContext2D): void {
-  const GOLD = '#d2ab5c', GOLD_DARK = '#9a7432', BLUE = '#2f5f9e';
+function paint(ctx: CanvasRenderingContext2D, [edge, middle]: readonly [string, string]): void {
+  const GOLD = '#d2ab5c', GOLD_DARK = '#9a7432';
   ctx.clearRect(0, 0, W, H);
-  // Cloth: blue with a soft fall of light and a faint vertical weave.
+  // Cloth: one colour with a soft fall of light and a faint vertical weave.
   outline(ctx, 0);
   const fall = ctx.createLinearGradient(0, 0, W, 0);
-  fall.addColorStop(0, '#244c86'); fall.addColorStop(.5, BLUE); fall.addColorStop(1, '#244c86');
+  fall.addColorStop(0, edge); fall.addColorStop(.5, middle); fall.addColorStop(1, edge);
   ctx.fillStyle = fall; ctx.fill();
   ctx.save(); ctx.clip();
   ctx.globalAlpha = .07; ctx.fillStyle = '#ffffff';
