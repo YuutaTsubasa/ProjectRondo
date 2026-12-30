@@ -303,3 +303,18 @@ describe('a checkpoint respawn', () => {
     expect(settled - respawnFrame).toBeGreaterThan(12);
   });
 });
+
+describe('a jump of the target within a frame', () => {
+  it.each([
+    ['carry', (follow: FollowCamera) => follow.carry(false)],
+    ['snap', (follow: FollowCamera) => follow.snap()],
+  ])('%s leaves the aim at the new place for whatever runs later in the frame', (_, jump) => {
+    const { root, follow, frame } = mount(false);
+    frame(); follow.camera.getViewMatrix(true);
+    root.position.x += 12; root.position.z -= 31.6;
+    jump(follow);
+    const aim = follow.camera.getTarget();
+    expect(aim.x).toBeCloseTo(root.position.x, 3);
+    expect(aim.z).toBeCloseTo(root.position.z, 3);
+  });
+});

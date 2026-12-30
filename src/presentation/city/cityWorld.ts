@@ -14,7 +14,7 @@ import { buildCliffs, noise } from './cityCliffs';
 import { cityGrass } from '../region/groundPaint';
 import { COLORS, PAVING, PIER, PLANKS, buildCityGeometry, shade, triangles, type Rgb, type Triangles } from './cityGeometry';
 
-function toMesh(scene: Scene, name: string, source: Triangles): Mesh {
+export function toMesh(scene: Scene, name: string, source: Triangles): Mesh {
   const mesh = new Mesh(name, scene), data = new VertexData();
   data.positions = source.positions; data.normals = source.normals; data.colors = source.colors;
   data.indices = Array.from({ length: source.positions.length / 3 }, (_, i) => i);
@@ -23,6 +23,8 @@ function toMesh(scene: Scene, name: string, source: Triangles): Mesh {
   return mesh;
 }
 const collide = (scene: Scene, mesh: Mesh) => new PhysicsAggregate(mesh, PhysicsShapeType.MESH, { mass: 0, friction: .8 }, scene);
+/** Something to bump into that is not drawn. */
+export function solidMesh(scene: Scene, name: string, source: Triangles): PhysicsAggregate { const mesh = toMesh(scene, name, source); mesh.isVisible = false; return collide(scene, mesh); }
 
 /** Courses run level along walls and up the pitch of roofs; paving lies square to the map. */
 function masonryUVs({ positions, normals }: Triangles): number[] {

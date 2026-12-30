@@ -66,7 +66,7 @@ export async function createGallery(scene: Scene, keeper: FolkModel): Promise<Ga
       const across = entered ? crossing(here) : null;
       if (!across || state.right >= ROOMS_TO_PASS) return;
       const to = fromCellar(across.to);
-      player.carry(new Vector3(to.x, to.y, to.z), across.turned); follow.carry(across.turned);
+      player.shift(new Vector3(to.x, to.y, to.z), across.turned ? Math.PI : 0); follow.carry(across.turned);
       const verdict = leaveRoom(state, across.way, draw);
       enter(verdict.next); if (verdict.outcome === 'done') cellar.show(null);
       listener(verdict);

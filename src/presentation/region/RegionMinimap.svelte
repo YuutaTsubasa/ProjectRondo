@@ -1,5 +1,6 @@
 <script lang="ts">
  import {REGION_TRAILS,REGION_MAP_PLACES,REGION_TARGETS} from '../../domain/region/regionLayout';
+ import {LINE_MAP} from '../../domain/railway/islandLine';
  import {CITY_LOTS,CITY_STREETS,CITY_TERRACES} from '../../domain/city/cityPlan';
  import type {RegionPoint} from '../../domain/region/regionObjectives';
  import {minimapOffset} from '../hud/hudNavigation';
@@ -35,6 +36,7 @@
    </g>
    <circle r="76" fill="#142137" opacity=".2"/>
    <g transform={`scale(${zoom}) translate(${position.x} ${position.z})`}>
+    <polygon points={LINE_MAP.map(([x,z])=>`${-x},${-z}`).join(' ')} class="rail"/>
     {#each REGION_MAP_PLACES.filter(p=>p.id!==navigationId) as p}<circle cx={-p.x} cy={-p.z} r="1.7" class="place"/>{/each}
     {#each letters as p}<rect x={-p.x-1.6} y={-p.z-1.1} width="3.2" height="2.2" class="letter"/>{/each}
    </g>
@@ -49,6 +51,7 @@
 
 </div>
 <style>
+ .rail{fill:none;stroke:#e9c46a;stroke-width:1.6;opacity:.85}
  .atlas-photo{filter:grayscale(.9) brightness(.58)}
  .minimap{width:170px;position:relative;filter:drop-shadow(0 2px 8px #132e4240)}svg{display:block;width:100%;overflow:visible}.outer{fill:#172d4018;stroke:#effaff70;stroke-width:.6}.ring{fill:none;stroke:#f3f9ffd9;stroke-width:.7}.water{fill:#142a42c9}.land{fill:#344557;stroke:#758aa1;stroke-width:1.3}.town{fill:#273543}.road{fill:none;stroke:#b0b8bd;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}.building{fill:#81909c;stroke:#b6c2cb;stroke-width:.6}.place{fill:#cad9e4}.letter{fill:#f2c64a;stroke:#fff6d8;stroke-width:.4}.letter.far{stroke:#23406e;stroke-width:.7}.vision{fill:#64a4ff20;stroke:none}.player{fill:#c5eeff;stroke:#448cff;stroke-width:1.5;filter:drop-shadow(0 0 4px #508cff)}.target{fill:#3c73ff;stroke:#d2efff;stroke-width:1.3}.ticks{stroke:#e5f3ff;stroke-width:.6}.north{fill:white;font:400 11px var(--font-body);text-anchor:middle}
 </style>
