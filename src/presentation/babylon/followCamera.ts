@@ -350,6 +350,11 @@ export function createFollowCamera(
     camera.position.copyFrom(position);
     camera.setTarget(anchor.add(new Vector3(0, config.aimHeight, 0)));
   };
+  /**
+   * Places the camera after its target has jumped. `getTarget()` only follows with the view matrix, so what runs
+   * later in this frame, such as keeping walls out of the way, would still look from where the target was.
+   */
+  const placeAfterJump = () => { place(0); camera.getViewMatrix(true); };
   // Kept so `dispose` can take it off. `place` reads the target's absolute position and the ground
   // field, both of which outlive this camera by less than a frame during a level swap: `releaseRig`
   // takes the frame-loop subscriptions off before releasing what they read, and this is one of them.
@@ -383,13 +388,13 @@ export function createFollowCamera(
       target.computeWorldMatrix(true);
       smoothY = null;
       lastTargetY = null;
-      place(0);
+      placeAfterJump();
     },
     shift: (turn, rise) => { yaw += turn; if (smoothY !== null) smoothY += rise; if (lastTargetY !== null) lastTargetY += rise; },
     carry: turned => {
       if (turned) yaw += Math.PI;
       target.computeWorldMatrix(true);
-      place(0);
+      placeAfterJump();
     },
     setView: next => { view = next; if (!next) { camera.fov = followFov; smoothY = null; lastTargetY = null; place(0); } },
     setEnabled: (value: boolean) => {
