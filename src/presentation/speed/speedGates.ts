@@ -16,7 +16,9 @@ const HOUSE = GATE.top + .4;
 export function createSpeedGates(kit: SpeedKit): { update(run: SpeedRun): void } {
   const { scene, stage, palace, place, box, casters } = kit, red = kit.paint('gate-red', '#c8323c', .6);
   // In the forest, a frame of squared timber with a mossy lintel, and bars of dark thorn.
-  const forest = stage.theme === 'forest', stone = forest ? kit.paint('gate-timber', '#8a623f', .03) : palace.light, gilt = forest ? kit.paint('gate-moss', '#7fae4a', .06) : palace.gold;
+  const forest = stage.theme === 'forest', volcano = stage.theme === 'volcano';
+  // By the volcano, dark timber banded with copper.
+  const stone = forest ? kit.paint('gate-timber', '#8a623f', .03) : volcano ? kit.paint('gate-timber', '#6a4630', .04) : palace.light, gilt = forest ? kit.paint('gate-moss', '#7fae4a', .06) : palace.gold;
   const iron = forest ? kit.paint('gate-thorn', '#5a2436', .08) : kit.paint('gate-iron', '#30333b', .05);
   const gates = stage.gates.map((gate, n) => {
     const width = gate.half * 2 + .3, frame: Mesh[] = [];

@@ -33,3 +33,10 @@ export function dressForestDay(scene: Scene): void {
     ambient: new Color3(.94, 1, .9), ground: new Color3(.5, .62, .46), sun: new Color3(1, .93, .72),
   });
 }
+/** A dream of the volcano: the last of the evening, rose and amber low down and violet overhead. */
+export function dressVolcanoDay(scene: Scene): void {
+  dress(scene, {
+    horizon: '#eebfa4', density: .0021, sky: [[.55, '#e79a8c'], [.64, '#b9789c'], [.8, '#6a5a9c'], [1, '#33366e']],
+    ambient: new Color3(1, .9, .88), ground: new Color3(.74, .5, .44), sun: new Color3(1, .82, .62),
+  });
+}

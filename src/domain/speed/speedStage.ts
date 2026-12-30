@@ -50,17 +50,25 @@ export type Move = 'run' | 'boost' | 'dodge' | 'jump' | 'slide' | 'smash' | 'hom
 /**
  * Where a stage is set: the white city's marble causeways, the meadow outside the south gate, the sea cliffs and beach,
  * a dream of the white city (`dream`): its streets, harbour, cliffs and tower, laid out along the route; or a dream of the
- * fairy forest (`forest`), laid out the same way.
+ * fairy forest (`forest`) or of the volcanic lands (`volcano`), laid out the same way.
  */
-export type SpeedTheme = 'city' | 'meadow' | 'coast' | 'dream' | 'forest';
+export type SpeedTheme = 'city' | 'meadow' | 'coast' | 'dream' | 'forest' | 'volcano';
 /**
  * What a dream stage shows from a distance along its route on. The city's: streets lined with houses, a harbour, cliffs,
  * a tower. The forest's: a path between great trees, a hollow of mushrooms, a misty lake, tree houses, the climb round
- * the greatest tree, and out along its crown.
+ * the greatest tree, and out along its crown. The volcano's: the hot-spring town's street, terraces of pools and geysers,
+ * a river of lava, the cave it once ran through, the crater climbed round its spire, and out over the rim.
  */
-export type DreamScene = 'street' | 'harbour' | 'cliff' | 'tower' | 'grove' | 'hollow' | 'lake' | 'canopy' | 'great-tree' | 'crown';
+export type DreamScene = 'street' | 'harbour' | 'cliff' | 'tower' | 'grove' | 'hollow' | 'lake' | 'canopy' | 'great-tree' | 'crown'
+  | 'spa' | 'terrace' | 'river' | 'cave' | 'crater' | 'rim';
 /** A stretch played side-on: the camera stands to the right of the route and the knight keeps to its centre line. */
 export interface Side { readonly from: number; readonly to: number }
+/**
+ * A stretch where lava comes on along the route behind the knight: it starts `lead` metres back as the knight enters at
+ * `from`, comes on at `speed`, and never falls further back than `lead`, so that a fast knight still feels it. Whoever it
+ * reaches goes back to the last checkpoint. It stops at `to`.
+ */
+export interface Surge { readonly from: number; readonly to: number; readonly speed: number; readonly lead: number }
 /** The courses outside the city, which the world map and the stage list do not place yet. */
 export const OUTDOOR_COURSE_IDS = ['course-2-1', 'course-2-2', 'course-2-3', 'course-2-4', 'course-2-5'] as const;
 export type OutdoorCourseId = typeof OUTDOOR_COURSE_IDS[number];
@@ -72,6 +80,7 @@ export interface SpeedLayout {
   readonly sides?: readonly Side[];
   readonly gates?: readonly Gate[];
   readonly doors?: readonly RoomDoor[];
+  readonly surges?: readonly Surge[];
   /** The route every metre, when it is drawn through given points rather than built from `sections`. */
   readonly samples?: readonly RoutePoint[];
 }
@@ -86,9 +95,9 @@ export interface SpeedStageText {
   /** In a dream, where each of its scenes begins, in order along the route. */
   readonly scenes?: readonly (readonly [from: number, scene: DreamScene])[];
 }
-export interface SpeedStage extends SpeedStageText, Omit<SpeedLayout, 'startY' | 'sections' | 'samples' | 'sides' | 'gates' | 'doors'> {
+export interface SpeedStage extends SpeedStageText, Omit<SpeedLayout, 'startY' | 'sections' | 'samples' | 'sides' | 'gates' | 'doors' | 'surges'> {
   readonly length: number; readonly goal: number; readonly guards: number; readonly theme: SpeedTheme;
-  readonly sides: readonly Side[]; readonly gates: readonly Gate[]; readonly doors: readonly RoomDoor[];
+  readonly sides: readonly Side[]; readonly gates: readonly Gate[]; readonly doors: readonly RoomDoor[]; readonly surges: readonly Surge[];
   /** Whether `s` is in a side-on stretch. */
   side(s: number): boolean;
   /** One per move, at the place the stage first needs it. */
@@ -159,7 +168,7 @@ export function createSpeedStage<T extends SpeedStageText>(text: T, layout: Spee
   const gaps = roads.slice(0, -1).filter((r, i) => roads[i + 1].from - r.to < 40 && !springs.some(p => Math.abs(p.s - r.to) < 10)).map(r => ({ s: r.to }));
   return {
     ...text, theme: text.theme ?? 'city', length, goal: length - 70, guards: targets.filter(t => t.kind === 'guard').length,
-    roads, rails, obstacles, targets, springs, pads: layout.pads, coins: layout.coins, checkpoints: layout.checkpoints, sides, gates, doors: layout.doors ?? [],
+    roads, rails, obstacles, targets, springs, pads: layout.pads, coins: layout.coins, checkpoints: layout.checkpoints, sides, gates, doors: layout.doors ?? [], surges: layout.surges ?? [],
     side: s => sides.some(p => s >= p.from && s <= p.to),
     hints: [
       { move: 'run' as const, s: 0 }, { move: 'boost' as const, s: 80 }, ...first('dodge', obstacles.filter(o => o.kind === 'pillar')),
@@ -206,6 +215,8 @@ export interface Piece extends Section {
   readonly side?: true;
   /** A gate at `at`: a `lock` gate waits for this piece's guards. */
   readonly gate?: readonly [at: number, kind: 'lock' | 'drop', phase?: number];
+  /** Lava comes on behind the knight all along this piece; see `Surge`. Neighbouring pieces with the same speed and lead join up. */
+  readonly surge?: readonly [speed: number, lead: number];
   /** A push-block room laid on the route at `at`: the road stops at its entrance and goes on past its exit. */
   readonly room?: readonly [at: number, plan: RoomPlan];
 }
@@ -218,7 +229,7 @@ export const crossing = (offsets: readonly number[], section: Omit<Section, 'len
 export const springUp: Piece = { length: 50, climb: 14, gap: [4, 38], spring: 0 };
 
 export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
-  const roads: Road[] = [], rails: Rail[] = [], obstacles: Obstacle[] = [], targets: Target[] = [], springs: Spring[] = [], pads: Pad[] = [], picked: Coin[] = [], checkpoints: Checkpoint[] = [], sides: Side[] = [], gates: Gate[] = [], doors: RoomDoor[] = [];
+  const roads: Road[] = [], rails: Rail[] = [], obstacles: Obstacle[] = [], targets: Target[] = [], springs: Spring[] = [], pads: Pad[] = [], picked: Coin[] = [], checkpoints: Checkpoint[] = [], sides: Side[] = [], gates: Gate[] = [], doors: RoomDoor[] = [], surges: Surge[] = [];
   let start = 0, half = 7, railsFrom: number | null = null;
   const road = (from: number, to: number) => {
     const last = roads.at(-1);
@@ -257,9 +268,14 @@ export function layOut(startY: number, pieces: readonly Piece[]): SpeedLayout {
       if (last?.to === start) sides[sides.length - 1] = { ...last, to: start + p.length };
       else sides.push({ from: start, to: start + p.length });
     }
+    if (p.surge) {
+      const [speed, lead] = p.surge, last = surges.at(-1);
+      if (last?.to === start && last.speed === speed && last.lead === lead) surges[surges.length - 1] = { ...last, to: start + p.length };
+      else surges.push({ from: start, to: start + p.length, speed, lead });
+    }
     start += p.length;
   }
-  return { startY, sections: pieces, roads, rails, obstacles, targets, springs, pads, coins: picked, checkpoints, sides, gates, doors };
+  return { startY, sections: pieces, roads, rails, obstacles, targets, springs, pads, coins: picked, checkpoints, sides, gates, doors, surges };
 }
 
 /** An act of a dream stage: what it shows, and its pieces. */

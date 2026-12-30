@@ -25,6 +25,7 @@ import { createSkyline, createTowers, type SceneryModels } from './speedScenery'
 import { createBoats, createGulls, type Boat, type Flock } from '../city/seaLife';
 import { dressDream } from './speedDream';
 import { dressForest, forestLauncher } from './speedForest';
+import { dressVolcano } from './speedVolcano';
 
 const THICKNESS = 1.6, CHUNK = 80, BAY = 40, FOOTING = -20;
 export { SPEED_SEA_Y };
@@ -45,11 +46,13 @@ export interface SpeedWorld {
 /** The course as a race: red is hit, blue is slid under, bright gold launches. Each theme dresses it its own way. */
 export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: SceneryModels): SpeedWorld {
   const kit = createSpeedKit(scene, stage), { receivers, casters, footings, place } = kit, bright = kit.paint('bright', '#ffb81c', .8);
-  const obstacles = stage.theme === 'city' || stage.theme === 'dream' ? dressCity(kit, models, bright) : stage.theme === 'forest' ? dressForest(kit, models, bright) : dressOutdoors(kit, models, bright);
+  const volcano = stage.theme === 'volcano' ? dressVolcano(kit, models, bright) : undefined;
+  const obstacles = volcano ? volcano.obstacles : stage.theme === 'city' || stage.theme === 'dream' ? dressCity(kit, models, bright) : stage.theme === 'forest' ? dressForest(kit, models, bright) : dressOutdoors(kit, models, bright);
   if (stage.theme === 'dream') dressDream(kit, models);
   // Pads are plates laid edge to edge, 5 m along the road, and springs a row of round ones over its whole width.
   for (const p of stage.pads) lay(models.props['boost-plate']!, p.s, p.half, 5, .16, 5);
-  for (const p of stage.springs) if (stage.theme === 'forest') forestLauncher(kit, models, p.s, p.half); else lay(models.props['city-spring']!, p.s, p.half, 3, .55);
+  // The volcano's springs are its geysers, which its dressing raises.
+  if (!volcano) for (const p of stage.springs) if (stage.theme === 'forest') forestLauncher(kit, models, p.s, p.half); else lay(models.props['city-spring']!, p.s, p.half, 3, .55);
   /** Lays a row of flat models about `size` across over the road, tilted with it; round ones stay round unless `long` is given. */
   function lay(model: TownModel, s: number, half: number, size: number, tall: number, long?: number): void {
     const wide = half * 2 - 1.2, count = Math.max(1, Math.round(wide / size)), one = wide / count, at = stage.at(s);
@@ -76,7 +79,7 @@ export function createSpeedWorld(scene: Scene, stage: SpeedStage, models: Scener
       shade.alpha = run.mode === 'ground' ? .12 : .42; spot.setEnabled(run.mode !== 'rail' && !!stage.roadAt(run.s)); place(spot, run.s, run.d, .05); spot.rotation.x = -Math.atan(stage.at(run.s).slope);
       stage.obstacles.forEach((o, i) => { if (o.sweep) place(obstacles[i], o.s, obstacleOffset(o, run.time), 0); });
       for (const { target, meshes } of jewels) for (const mesh of meshes) mesh.setEnabled(!run.downTargets.has(target));
-      coins.update(run); gates.update(run); doors.update(run);
+      coins.update(run); gates.update(run); doors.update(run); volcano?.update(run);
     },
   };
 }
