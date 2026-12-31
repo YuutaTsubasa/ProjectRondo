@@ -164,3 +164,7 @@ ElevenLabs Sound Effects (`/v1/sound-generation`) from short text prompts, under
 ElevenLabs account; usage terms are that account plan's. Each was trimmed of leading silence, made mono,
 peak-normalised to −3 dBFS and encoded with libvorbis `-q:a 4`. The prompts are kept in the commit that
 added them.
+
+## Fireworks
+
+`sfx/firework-01.ogg` to `-03.ogg` are synthesised by `tools/audio/firework-sfx.py` in this repository; no outside source.

@@ -42,6 +42,7 @@ export type SoundCue =
   | 'game.bike.land'
   | 'game.bike.crash'
   | 'game.bike.lap'
+  | 'sky.firework'
   | 'music.result'
   | 'music.palace'
   | 'music.course'

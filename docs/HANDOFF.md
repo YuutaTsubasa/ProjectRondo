@@ -1462,3 +1462,19 @@ What grows and stands in the lands, as seen on foot and from the island train.
 - `domain/continent/landmarks.ts` places the desert's buttes and the volcano's lava streams; `landLandmarks.ts` draws them. The buttes are solid. The lava is only seen: it neither hurts nor stops anyone.
 - Trees, boulders, crystals and basalt are not solid, as before.
 - After changing any of this, bake the continent map again (`tools/maps/README.md`).
+
+## Day, night and the fireworks (2027-01-01)
+
+- **The clock.** `src/domain/sky/dayCycle.ts` holds the hours, their colours and the world's clock: an hour a minute of play,
+  so a day is 24 minutes. It starts at 9:00 with the page and outlives the region scene, so a stage does not turn it back; it is not saved.
+  Settings > display > sky (`displayPreferences.sky`) holds it at day, dusk or night. Midday is exactly what `applyClearDay` and `balanceLight` make.
+- **The light.** `src/presentation/sky/daySky.ts` moves the one shadow light, the ambient, fog, sky gradient, clouds and sea. Sun and moon
+  swap direction at 5:18 and 18:54, when the light is too faint for its shadows to be seen jumping. Many materials carry a painted-in
+  `emissiveColor` as fill light: it is found once and scaled down at night. A material that is a light itself must have a name `OWN_LIGHT` matches.
+- **Rooms** (`indoorsAt`) and the baked map always get midday light.
+- **Lamps and windows** (`nightLights.ts`) are a material plugin, not lights: the 8 lamps nearest the view warm the stone, and dark blue
+  upright panes glow. Which model shines how is in `MODELS`. The trains' panes glow unless the player is aboard.
+- **Fireworks** (`fireworks.ts`, `fireworksShow.ts`) run 20:00 to 23:00 off the harbour, in rounds of 28 s, the same every night. Each spark's
+  flight is worked out in the vertex shader from the burst's age. The four brightest bursts are mirrored in the sea's shader, and they tint the
+  ambient light. The sound comes late, by the distance (`tools/audio/firework-sfx.py` synthesises it).
+- Cost on tailsmachine at the quay, 1600x900: day 22.8 to 23.7 ms, night with fireworks 23.2 to 24.2 ms. Android is not measured.

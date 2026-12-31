@@ -3,6 +3,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PhysicsAggregate } from '@babylonjs/core/Physics/v2/physicsAggregate';
 import { PhysicsShapeType } from '@babylonjs/core/Physics/v2/IPhysicsEnginePlugin';
 import { CITY_DECKS, CITY_LOTS, CITY_TOWERS, SEA_Y, circle, citySurfaceHeight, cityTerrainHeight, type PlanPoint } from '../../domain/city/cityPlan';
@@ -75,7 +76,7 @@ export function citySpots(): Spot[] {
 export const CITY_MODELS = ['house', 'shop', 'tower', 'gate', 'harbour-house', 'townhouse', 'villa', 'palace-wing'] as const;
 export const STREET_PROPS = ['street-lamp', 'stone-planter', 'market-stall-blue', 'market-stall-gold', 'cafe-table', 'cafe-chair', 'park-bench', 'cargo-crate', 'cargo-barrel'] as const;
 
-export async function createCityDressing(scene: Scene): Promise<{ casters: AbstractMesh[]; receivers: AbstractMesh[]; homes: Home[] }> {
+export async function createCityDressing(scene: Scene): Promise<{ casters: AbstractMesh[]; receivers: AbstractMesh[]; homes: Home[]; /** The middles of the street lamps' lanterns. */ lanterns: Vector3[] }> {
   const all = await Promise.all(CITY_MODELS.map(kind => loadTownModel(scene, kind)));
   const [house, shop, tower, gate, harbour, townhouse, villa, wing] = all;
   const [lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel, crateModel, barrelModel] = await Promise.all(STREET_PROPS.map(kind => loadUnitModel(scene, `/continent/${kind}.glb`, kind)));
@@ -200,7 +201,8 @@ export async function createCityDressing(scene: Scene): Promise<{ casters: Abstr
   ], C.iron, C.gold);
   const meshes = [...createOverlook(scene), ...createFinishMeshes(scene, 'city-props', finish, 100), ...createFinishMeshes(scene, 'city-cores', cores, 100)];
   createBoats(scene, BOATS, SEA_Y); createGulls(scene, GULLS);
-  return { homes, casters: [...models, ...props, ...meshes, ...foliage, ...woods, bunting, ...poles, ...bollards], receivers: [...[...all, lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel, crateModel, barrelModel].flatMap(model => model.drawn), ...meshes, crown, trunk, banners, bunting] };
+  const lanterns = LAMPS.map(([x, z]) => new Vector3(x, ground(x, z) + 3.75, z));
+  return { homes, lanterns, casters: [...models, ...props, ...meshes, ...foliage, ...woods, bunting, ...poles, ...bollards], receivers: [...[...all, lamp, planterModel, stallBlue, stallGold, tableModel, chairModel, benchModel, crateModel, barrelModel].flatMap(model => model.drawn), ...meshes, crown, trunk, banners, bunting] };
 }
 
 /**
