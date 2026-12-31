@@ -3,6 +3,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { createContinentTerrain } from '../../src/presentation/region/continentTerrain';
 import { TOWNS } from '../../src/domain/continent/continent';
+import { BUTTES } from '../../src/domain/continent/landmarks';
 const bodies = vi.hoisted(() => ({ made: 0 }));
 vi.mock('@babylonjs/core/Physics/v2/physicsAggregate', () => ({ PhysicsAggregate: class { constructor() { bodies.made++; } dispose() {} } }));
 
@@ -15,7 +16,7 @@ const town = TOWNS.find(t => t.id === 'oasis')!, far = TOWNS.find(t => t.id === 
 
 it('has solid ground round the player at once and builds the rest over many frames', () => {
   const land = createContinentTerrain(scene, town), first = tiles().length;
-  expect(first).toBeGreaterThan(0); expect(bodies.made).toBe(first); expect(first).toBeLessThan(land.chunkCount / 2);
+  expect(first).toBeGreaterThan(0); expect(bodies.made - BUTTES.length).toBe(first); expect(first).toBeLessThan(land.chunkCount / 2);
   land.update(town.x, town.z); expect(tiles()).toHaveLength(first);
   let frames = 1;
   while (tiles().length === first && frames < 500) { land.update(town.x, town.z); frames++; }

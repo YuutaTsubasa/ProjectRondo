@@ -6,9 +6,9 @@
     "minZ": -1112,
     "maxZ": 912
   },
-  "generatedAt": "2026-12-22T19:52:28.225Z",
+  "generatedAt": "2026-12-30T21:55:41.228Z",
   "orientation": "north:+Z,east:-X",
   "source": "createRegionScene",
   "image": "/maps/continent-atlas.png",
-  "sha256": "09ee9f7b203ba3faf41e9cd453ac939d316197c77e082b30944e3b5383895921"
+  "sha256": "459f99174d69cdbb1b6b29e5a20841c2abdc094b41287965cb6ba1a966659dda"
 }
