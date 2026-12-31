@@ -41,6 +41,7 @@ it.each(STAGE_CATALOG)('launches the actual selected $id definition from EXTRA',
  app=mount(MenuSubpages,{target:document.body,props:{phase:'extras',onAction:action,onStageSelect:choose}});await settle();
  const rows=[...document.querySelectorAll<HTMLButtonElement>('.extra-options button')];
  rows.find(row=>row.textContent?.includes(stage.title))!.click();await settle();
+ expect(document.querySelector('.journey-preview img')?.getAttribute('src')).toBe(stage.preview);
  expect(choose).not.toHaveBeenCalled();button('進入選擇內容').click();await settle();
  expect(choose).toHaveBeenCalledExactlyOnceWith(stage.id);expect(action).not.toHaveBeenCalled();
 });

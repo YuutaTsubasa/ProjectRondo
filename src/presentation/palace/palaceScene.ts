@@ -23,6 +23,10 @@ import { createPalaceRun, stepPalaceRun, selectPalaceTarget, type PalaceRun } fr
 import { createPalaceScenery } from './palaceScenery';
 import { loadPalaceGuards } from './palaceGuards';
 import { createPalaceAudio } from './palaceAudio';
+import { createWind } from '../babylon/wind';
+import { loadUnitModel } from '../city/townModels';
+import { FOREST_MODELS } from '../speed/speedScenery';
+import type { SanctuaryModels } from './palaceSanctuary';
 
 export interface PalaceScene {
   readonly scene:Scene;
@@ -61,7 +65,9 @@ export async function createPalaceScene(engine:Engine,stage:PalaceStage=getPalac
     // Closed palace masonry can cast from its rear faces: avoid surface self-shadow striping.
     shadows.generator.forceBackFacesOnly = true;
     shadows.generator.bias = .0001;
-    const scenery=createPalaceScenery(scene,shadows,layout,stage.theme);
+    const woods=forest?Object.fromEntries(await Promise.all(FOREST_MODELS.map(async kind=>[kind,await loadUnitModel(scene,`/continent/${kind}.glb`,kind)]))) as SanctuaryModels:undefined;
+    if(forest)createWind(scene);
+    const scenery=createPalaceScenery(scene,shadows,layout,stage.theme,woods);
     let state=createPalaceRun(layout);
     const playerRoot=new TransformNode('palacePlayer',scene);
     playerRoot.position.set(state.player.x,state.player.y+CAPSULE_HALF,0);

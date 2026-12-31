@@ -20,7 +20,7 @@ import { merge } from './speedMerge';
 import { circledTower, type SceneryModels } from './speedScenery';
 import { SWING, hash, hideInHaze } from './speedDream';
 import { STRETCH, bush, flowers, scatter, type Place } from './speedOutdoors';
-import { drawn, earthMaterial, planks, smooth, tiled } from './speedSurfaces';
+import { barkMaterial, drawn, earthMaterial, planks, smooth, tiled } from './speedSurfaces';
 
 const CHUNK = 80;
 /** Past this the forest's mist has swallowed whatever stands there. */
@@ -32,15 +32,6 @@ const BANK = [0, 2.5, 6, 11, 17, 24, 31, 36, 40] as const;
 /** Which acts run on boards; the others are paths of earth or bark. */
 const BOARDS: readonly DreamScene[] = ['lake', 'canopy', 'great-tree'];
 
-/** Bark: broad ridges wandering up the trunk, deep between them, with moss in the hollows. */
-function barkMaterial(kit: SpeedKit): PBRMaterial {
-  const wander = tiled(4, 71), fine = tiled(32, 72), patches = tiled(6, 73);
-  return drawn(kit, 'speed-bark-ridged', 512, (u, v) => {
-    const bent = u * 9 + (wander(u * 4, v * 4) - .5) * 1.7, ridge = Math.abs((bent - Math.floor(bent)) * 2 - 1), grain = fine(u * 32, v * 8 * 4);
-    const tone = .5 + smooth(ridge * 1.5) * .42 + (grain - .5) * .22, moss = smooth((patches(u * 6, v * 6) - .58) * 5) * .55;
-    return [[148, 116], [114, 138], [84, 62]].map(([bark, green]) => (bark + (green - bark) * moss) * tone * 1.12) as [number, number, number];
-  });
-}
 /** A trunk of a given foot radius and height, flaring into buttressed roots, its foot at the origin. */
 function trunkMesh(kit: SpeedKit, name: string, radius: number, height: number, bark: PBRMaterial, sides = 14): Mesh {
   const profile = [[1.9, 0], [1.35, 1.6], [1.08, 5], [1, 11], [.92, height * .4], [.84, height * .7], [.72, height]] as const;

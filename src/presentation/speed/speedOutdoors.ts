@@ -301,7 +301,7 @@ function along(kit: SpeedKit, ground: SpeedGround, seed: number, every: number, 
 }
 
 /** A sprig of five small flowers on stems, in two colours: a ring of petals round a yellow eye. */
-export function flowers(kit: SpeedKit, name: string, a: string, b: string): Mesh {
+export function flowers(kit: { readonly scene: Scene }, name: string, a: string, b: string): Mesh {
   const random = rng(name.length * 97), positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
   const stem = new Color3(.36, .6, .22), eye = new Color3(1, .82, .3);
   const vertex = (x: number, y: number, z: number, c: Color3) => { positions.push(x, y, z); normals.push(0, 1, 0); colors.push(c.r, c.g, c.b, 1); return positions.length / 3 - 1; };

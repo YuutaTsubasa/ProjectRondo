@@ -31,7 +31,7 @@
  }
 </script>
 <svelte:window onkeydown={keys}/>
-{#if settings}<SettingsScreen onClose={closeSettings} chapterTitle={title} chapterNumber={info.number} subtitle="白色王城"/>{/if}
+{#if settings}<SettingsScreen onClose={closeSettings} chapterTitle={title} chapterNumber={info.number} subtitle={info.place.name}/>{/if}
 <div use:duckMusic class="expedition-intro" class:leaving={exit.leaving} class:covered={settings} inert={settings} role="dialog" aria-modal="true" aria-label="關卡介紹" aria-labelledby="region-dialog-title" aria-busy={exit.leaving} tabindex="-1" bind:this={dialog} use:regionModal>
  <div class="veil" aria-hidden="true"></div>
  <div class="shell">
@@ -47,11 +47,11 @@
    <div class="copy">
     <p class="chapter">CHAPTER <strong>{info.number}</strong></p>
     <header><span aria-hidden="true">✦</span><h1 id="region-dialog-title">{title}</h1><i></i></header>
-    <p class="english">{course?'THE WHITE PALACE SKYWAY':'THE PALACE AQUEDUCT'}</p>
+    <p class="english">{info.place.english}</p>
     <p class="description">{#if host}<span aria-label="接待員問候"><strong>{host.role} · {host.name}</strong><br/>{host.greeting}</span>{:else}{info.description}{/if}</p>
     <div class="mode"><span>{course?'3D ACTION':'SIDE-SCROLLING'}</span><p>{course?'衝刺 · 滑鏟 · 追蹤突進 · 滑軌':'橫向跑跳 · 二段跳 · 揮劍 · 盾衝'}</p></div>
    </div>
-   <figure class="preview"><img src={info.preview} alt={title+'場景風格示意'}/><figcaption><span>WHITE PALACE</span><b>{completed?'已完成 · 可再次挑戰':'遠征路線已開啟'}</b></figcaption></figure>
+   <figure class="preview"><img src={info.preview} alt={title+'實景'}/><figcaption><span>{info.place.name}</span><b>{completed?'已完成 · 可再次挑戰':'遠征路線已開啟'}</b></figcaption></figure>
    <section class="objectives"><h2><span aria-hidden="true">✧</span>任務目標<small>OBJECTIVES</small></h2><ol>{#each objectives as objective,i}<li class:primary={i===0}><span aria-hidden="true">{i===0?'◆':'✦'}</span>{objective}</li>{/each}</ol></section>
    <section class="details" aria-label="關卡情報">
     <div class="timing"><span class="detail-icon" aria-hidden="true">◷</span><h2>建議時間<small>BEST / TARGET</small></h2><strong><span aria-label="最佳紀錄">{stageTime(best)}</span><em>/</em><span aria-label="建議時間">{stageTime(recommended)}</span></strong></div>

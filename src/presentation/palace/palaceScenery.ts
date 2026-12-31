@@ -13,10 +13,10 @@ import { createPalaceLowMist, SANCTUARY_FOREST_HAZE } from './palaceLowMist';
 import { createPalaceDistrict } from './palaceDistrict';
 import { createPalaceCoins, createCheckpointFeedback } from './palaceCollectibles';
 import { createPalaceMovingPlatforms } from './palaceMovingPlatforms';
-import { createSanctuaryForest, createSanctuaryTerraces, createSanctuaryThorns } from './palaceSanctuary';
+import { createSanctuaryForest, createSanctuaryTerraces, createSanctuaryThorns, SanctuaryParts, type SanctuaryModels } from './palaceSanctuary';
 import type { PalaceTheme } from '../../domain/palace/palaceStages';
 
-export function createPalaceScenery(scene: Scene, shadows: Shadows, layout:PalaceLayout=PALACE_LAYOUT, theme:PalaceTheme='white-palace') {
+export function createPalaceScenery(scene: Scene, shadows: Shadows, layout:PalaceLayout=PALACE_LAYOUT, theme:PalaceTheme='white-palace', models?: SanctuaryModels) {
   // The sanctuary shares every palace role (checkpoints, gate, coins) in its own moss-grown stone.
   const sanctuary = theme === 'emerald-sanctuary' ? createSanctuaryMaterials(scene) : null;
   const materials: PalaceMaterials = sanctuary ?? createPalaceMaterials(scene);
@@ -75,7 +75,7 @@ export function createPalaceScenery(scene: Scene, shadows: Shadows, layout:Palac
     flush('palaceBridge' + index);
   }
   if (sanctuary) {
-    createSanctuaryForest(scene, shadows, sanctuary, layout.width);
+    createSanctuaryForest(scene, shadows, sanctuary, layout.width, models);
     createSanctuaryThorns(scene, shadows, sanctuary, layout.hazards ?? []);
   } else createPalaceDistrict(scene, shadows, materials,layout.width);
   const mist = sanctuary ? createPalaceLowMist(scene, SANCTUARY_FOREST_HAZE) : createPalaceLowMist(scene);
@@ -103,6 +103,18 @@ export function createPalaceScenery(scene: Scene, shadows: Shadows, layout:Palac
   box('palaceGateKeystone', goal.x, goal.y + 4.6, -.72, .42, .65, .18, materials.gold);
   const goalRing = CreateTorus('palaceGoal', { diameter: 1.35, thickness: .07, tessellation: 56 }, scene);
   goalRing.position.set(goal.x, goal.y + 1.7, -1.25); goalRing.rotation.x = Math.PI / 2; goalRing.material = glow;
+  if (sanctuary) {
+    // Leaves over the gate, and mushrooms that glow by it and by every checkpoint.
+    const garland = new SanctuaryParts(scene);
+    garland.leaves([...[-2.2, 2.2].flatMap(dx => [[goal.x + dx, goal.y + 2.9, -.95, .55, .45, 26], [goal.x + dx, goal.y + 1.5, -1, .36, .9, 16]] as const),
+      ...[-1.5, 0, 1.5].map(dx => [goal.x + dx, goal.y + 4.7 - dx * dx * .32, -.85, .7, .34, 26] as const)], sanctuary.leaf, 501);
+    garland.flush('sanctuaryGarland', shadows, true);
+    const glowing = (x: number, y: number, tall: number) => {
+      if (layout.platforms.some(p => Math.abs(p.y - y) < .1 && x - .6 > p.x && x + .6 < p.x + p.width)) models?.['glow-mushrooms'].place(x, y - .05, -1.6, tall, x);
+    };
+    for (const p of layout.checkpoints) glowing(p.x - 1.1, p.y, 1.1);
+    for (const dx of [-3.2, 3.1]) glowing(goal.x + dx, goal.y, 1.5);
+  }
   flush('palaceWaymarkers');
 
   return { update(run: PalaceRun, _cameraX: number) {

@@ -35,7 +35,7 @@ export function createPalaceMovingPlatforms(scene: Scene, shadows: Shadows, mate
       if (m.travel.y !== 0) {
         for (const x of [.35, m.width - .35]) parts.cylinder(x, 7, -DEPTH / 2 + .3, 14, .07, .09, sanctuary.bark, 6);
       } else {
-        for (const x of [.4, m.width - .4]) parts.blob(x, .3, -DEPTH / 2 + .4, .9, .6, .8, sanctuary.foliage, 8);
+        parts.leaves([.4, m.width - .4].map(x => [x, .25, -DEPTH / 2 + .4, .5, .38, 14] as const), sanctuary.leaf, 300 + index);
       }
     } else {
       parts.box(m.width / 2, -.28 - m.height / 2 + .14, 0, m.width - .1, m.height - .28, DEPTH - .2, materials.stone, .06);
@@ -66,7 +66,7 @@ function merge(parts: Mesh[]): Mesh[] {
     const mesh = Mesh.MergeMeshes(meshes, true, true, undefined, false, false)!;
     mesh.name = 'palaceMovingPart:' + material.name; mesh.material = material; mesh.isPickable = false;
     // Stone maps need UVs; project them in the platform's own space, so the texture rides along.
-    if (material instanceof PBRMaterial && material.bumpTexture) applyStoneUV(mesh);
+    if (material instanceof PBRMaterial && (material.bumpTexture || material.albedoTexture)) applyStoneUV(mesh);
     return mesh;
   });
 }
