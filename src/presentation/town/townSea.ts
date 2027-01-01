@@ -8,6 +8,7 @@ import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
+import { MIRRORED, skyState } from '../sky/skyState';
 import { SHORE_REACH, type ShoreMap } from '../../domain/region/shoreMap';
 
 const SIZE = 256;
@@ -47,8 +48,8 @@ class SeaPlugin extends MaterialPluginBase {
   dispose() { this.ripple.dispose(); this.shore.dispose(); }
   getUniforms() {
     return {
-      ubo: [{ name: 'seaArea', size: 4, type: 'vec4' }, { name: 'seaSun', size: 4, type: 'vec4' }, { name: 'seaSky', size: 4, type: 'vec4' }],
-      fragment: 'uniform vec4 seaArea; uniform vec4 seaSun; uniform vec4 seaSky;',
+      ubo: [{ name: 'seaArea', size: 4, type: 'vec4' }, { name: 'seaSun', size: 4, type: 'vec4' }, { name: 'seaSky', size: 4, type: 'vec4' }, { name: 'seaLight', size: 4, type: 'vec4' }, { name: 'seaBursts', size: 4, type: 'vec4', arraySize: MIRRORED }, { name: 'seaBurstLight', size: 4, type: 'vec4', arraySize: MIRRORED }],
+      fragment: `uniform vec4 seaArea; uniform vec4 seaSun; uniform vec4 seaSky; uniform vec4 seaLight; uniform vec4 seaBursts[${MIRRORED}]; uniform vec4 seaBurstLight[${MIRRORED}];`,
     };
   }
   bindForSubMesh(buffer: UniformBuffer) {
@@ -57,6 +58,8 @@ class SeaPlugin extends MaterialPluginBase {
     buffer.updateFloat4('seaSun', -(sun?.x ?? 0), -(sun?.y ?? -1), -(sun?.z ?? 0), this.time);
     // The map is taken straight down with an orthographic camera, where the sun's glare would bleach the sea.
     buffer.updateFloat4('seaSky', r, g, b, this.scene.activeCamera?.mode === Camera.ORTHOGRAPHIC_CAMERA ? 0 : 1);
+    const sky = skyState(this.scene);
+    buffer.updateFloat4('seaLight', ...sky.sea); buffer.updateFloatArray('seaBursts', sky.bursts); buffer.updateFloatArray('seaBurstLight', sky.burstLight);
     buffer.setTexture('seaRipple', this.ripple); buffer.setTexture('seaShore', this.shore);
   }
   getCustomCode(shaderType: string) {
@@ -77,18 +80,24 @@ class SeaPlugin extends MaterialPluginBase {
   float shore = texture2D(seaShore, (at - seaArea.xy) / seaArea.zw).r * ${SHORE_REACH.toFixed(1)};
   float crest = mix(.5, wave.a, middle) * .6 + mix(.5, chop.a, fine) * .4, patches = texture2D(seaRipple, at / 610. + .001 * t).a;
   vec3 body = mix(vec3(.03, .33, .55), vec3(.05, .44, .66), clamp(patches * 1.6 - .45, 0., 1.));
-  body = mix(body, vec3(.24, .72, .74), exp(-shore / 6.) * .9) * (.72 + crest * .55);
+  body = mix(body, vec3(.24, .72, .74), exp(-shore / 6.) * .9) * (.72 + crest * .55) * seaLight.rgb;
   float fresnel = .03 + .97 * pow(1. - max(dot(n, eye), 0.), 5.);
   vec3 up = reflect(-eye, n);
   vec3 sky = mix(seaSky.rgb, seaSky.rgb * vec3(.32, .58, .88), clamp(abs(up.y) * 1.7, 0., 1.));
   vec3 sea = mix(body, sky, fresnel * .72);
   float sparkle = pow(max(dot(n, normalize(eye + seaSun.xyz)), 0.), 260.);
-  sea += vec3(1., .95, .82) * sparkle * 1.1 * seaSky.w;
+  sea += vec3(1., .95, .82) * sparkle * 1.1 * seaSky.w * seaLight.w;
+  // Fireworks: each open burst lies on the water as a broken streak of its own colour.
+  for (int i = 0; i < ${MIRRORED}; i++) if (seaBursts[i].w > 0.) {
+    vec3 to = seaBursts[i].xyz - vPositionW; float off = length(to); to /= off;
+    vec2 miss = vec2(length(normalize(up.xz + 1e-5) - normalize(to.xz)), (abs(up.y) - to.y) * .42) * off / seaBursts[i].w;
+    sea += seaBurstLight[i].rgb * exp(-dot(miss, miss) * 1.6) * (.25 + fresnel) * (.35 + crest) * 1.5;
+  }
   // Foam: a ragged line where water meets stone or sand, and thin waves rolling in towards it.
   float ragged = chop.a * 1.3 + wave.a * .9 - 1.;
   float edge = 1. - smoothstep(.2, 1.5, shore + ragged);
   float roll = smoothstep(.86, 1., sin(shore * 1.15 + wave.a * 3. + t * ${(2 * Math.PI * 111 / PERIOD).toFixed(9)})) * smoothstep(.45, .75, chop.a) * (1. - smoothstep(2., 9., shore));
-  color.rgb = mix(sea, vec3(.90, .96, .98), clamp(edge * .8 + roll * .5, 0., .85));
+  color.rgb = mix(sea, vec3(.90, .96, .98) * seaLight.rgb, clamp(edge * .8 + roll * .5, 0., .85));
 }`,
     };
   }

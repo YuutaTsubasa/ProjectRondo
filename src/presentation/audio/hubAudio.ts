@@ -222,8 +222,8 @@ async function buildHubAudio(
         // level with no music is a normal state, not a caller mistake, so this stays a silent no-op.
         crossfade?.setScene(next);
       },
-      play(cue) {
-        soundBank.play(cue, { variant: variants.next(cue) });
+      play(cue, gain) {
+        soundBank.play(cue, { variant: variants.next(cue), ...(gain === undefined ? {} : { gain }) });
       },
       dispose() {
         stopWatchingForGestures();

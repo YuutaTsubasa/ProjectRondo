@@ -37,6 +37,7 @@ import { createCityDressing } from '../city/cityDressing';
 import { createPigeons } from '../city/cityPigeons';
 import { createNearCasters } from '../babylon/nearCasters';
 import { applyClearDay } from '../babylon/clearDay';
+import { createDaySky } from '../sky/daySky';
 import { createParlorFrontage } from '../town/parlorFrontage';
 import { createPostFrontage } from '../town/postFrontage';
 import { createLetterMarkers } from './letterMarkers';
@@ -175,7 +176,7 @@ export async function createRegionScene(
     const folkModels = await loadFolkModels(scene);
     const gallery = await createGallery(scene, folkModels[1]);
     const walkGrid = createCityWalkGrid(opening ? [[GUIDE_SPOT.x, GUIDE_SPOT.z, .6]] : []), folk = createCityFolk(scene, dressing.homes, folkModels, walkGrid, (x, z, near) => regionHeight(x, z, near + .6));
-    let playCue: (cue: SoundCue) => void = () => {};
+    let playCue: (cue: SoundCue) => void = () => {}, playFirework: (loudness: number) => void = () => {};
     const volley = createBeachVolleyball(scene, folkModels, cue => playCue(VOLLEY_SOUNDS[cue]));
     const fishing = createCoveFishing(scene, cue => playCue(FISHING_SOUNDS[cue]));
     const objectiveMarker = createRegionObjectiveMarker(scene), letterMarkers = createLetterMarkers(scene);
@@ -214,9 +215,11 @@ export async function createRegionScene(
     applyClearDay(scene, sun);
     balanceLight(scene, [terrain.ground, ...city.receivers, ...dressing.casters, ...dressing.receivers, ...scenery.receivers, ...railway.receivers]);
     scene.fogDensity = .0013;
+    // Last, once everything that stands in the open is lit for midday.
+    const day = createDaySky(scene, sun, dressing.lanterns, loudness => playFirework(loudness));
     const audio = createHubAudio(scene, rig.readMotion, rig.knight, {musicCues:REGION_MUSIC});
     parts.audio = audio;
-    playCue = cue => audio.play(cue);
+    playCue = cue => audio.play(cue); playFirework = loudness => audio.play('sky.firework', loudness);
     let musicZone = onContinent(initial.x, initial.z) ? 'meadow' as const : regionMusicScene(initial.z), musicScene: 'town' | 'meadow' | 'parlor' = musicZone;
     audio.setMusicScene(musicScene);
     let disposed = false, suspended = true, view: ReturnType<typeof createTelescopeView> | null = null;
@@ -348,6 +351,7 @@ export async function createRegionScene(
       parlor.update(seconds, rig.player.root.position.add(new Vector3(0, 1.6, 0)));
       gallery.update(rig.player, rig.follow);
       const indoors = indoorsAt(position);
+      day.update(dt, !!indoors, railway.riding);
       // The rooms sit far outside the city, so their own z says nothing about the zone.
       if (!indoors) musicZone = onContinent(rig.player.root.position.x, rig.player.root.position.z) ? 'meadow' : regionMusicScene(rig.player.root.position.z, musicZone); // the wilds beyond take the meadow's music until they have their own
       const nextMusicScene = indoors === 'parlor' ? 'parlor' : musicZone;
@@ -366,7 +370,7 @@ export async function createRegionScene(
       useSeat: () => { if (!disposed && railway.useSeat(rig.player, rig.follow)) showSeated(); },
       inspect: onVerdict => { if (!disposed) gallery.inspect(onVerdict); }, galleryReady: gallery.isReady,
       sailIn, watchKnight: onFrame => { knightWatcher = onFrame; },
-      revealContinent: () => continent.revealAll(),
+      revealContinent: () => { day.holdDay(); continent.revealAll(); },
       getLocationLabel: () => ({ parlor: `${PARLOR_NAME} · MAHJONG PARLOR`, lobby: `${GALLERY_NAME} · WHITE STONE COLLECTION`, cellar: '地下藏品廊 · WHITE STONE COLLECTION' })[indoorsAt(rig.player.root.position)!] ?? railway.label(rig.player) ?? regionLocation(rig.player.root.position.x, rig.player.capsulePosition().y, rig.player.root.position.z),
       suspendInput: on => { if (disposed) return; suspended = on; rig.suspendInput(on); viewInput.setEnabled(!on && !!view); volley.suspend(on); fishing.suspend(on); for (const game of townGames) game.suspend(on); },
       setObjective: id => { if (!disposed) objectiveMarker.setTarget(id); },
@@ -375,6 +379,7 @@ export async function createRegionScene(
       dispose: () => { if (disposed) return; disposed = true; disposeLevel(scene, parts); },
     };
     exposeDevHandle(scene, 'region', region);
+    exposeDevHandle(scene, 'day', day);
     exposeDevHandle(scene, 'railway', railway);
     exposeDevHandle(scene, 'gallery', gallery);
     exposeDevHandle(scene, 'shadows', rig.shadows);

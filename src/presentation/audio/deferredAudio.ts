@@ -18,7 +18,8 @@ export interface DeferredAudio {
    * to the moment it happened — a typing tick replayed when the graph finishes loading would fire
    * seconds after the character it belongs to was drawn, which is worse than the silence it replaced.
    */
-  play(cue: SoundCue): void;
+  /** `gain` scales the cue's own volume, 1 by default. */
+  play(cue: SoundCue, gain?: number): void;
   dispose(): void;
 }
 
@@ -85,8 +86,8 @@ export function createDeferredAudio(build: () => Promise<DeferredAudio>): ReadyA
       live?.setMusicScene(next);
     },
     // No `pending` equivalent, deliberately — see the interface.
-    play(cue) {
-      live?.play(cue);
+    play(cue, gain) {
+      if (gain === undefined) live?.play(cue); else live?.play(cue, gain);
     },
     dispose() {
       disposed = true;

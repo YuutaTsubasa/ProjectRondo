@@ -92,6 +92,8 @@ export const MANIFEST = {
   'game.bike.land': { files: [`${AUDIO}/sfx/games/bike-land.ogg`], bus: 'sfx', volume: 0.45 },
   'game.bike.crash': { files: [`${AUDIO}/sfx/games/bike-crash.ogg`], bus: 'sfx', volume: 0.5 },
   'game.bike.lap': { files: [`${AUDIO}/sfx/games/bike-lap.ogg`], bus: 'sfx', volume: 0.4 },
+  // Synthesised by tools/audio/firework-sfx.py: a far, round thump, and one that crackles.
+  'sky.firework': { files: [`${AUDIO}/sfx/firework-01.ogg`, `${AUDIO}/sfx/firework-02.ogg`, `${AUDIO}/sfx/firework-03.ogg`], bus: 'sfx', volume: 0.6 },
   'music.result': { files: [`${AUDIO}/music/result_victoire.ogg`], bus: 'music', volume: .5 },
 
   // Decode phrase loops once for gapless full-buffer playback.
