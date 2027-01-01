@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_MINUTES, SKY_CHOICES, advanceClock, createWorldClock, moonlit, skyAt } from '../../src/domain/sky/dayCycle';
+import { DAY_MINUTES, SKY_CHOICES, advanceClock, createWorldClock, moonlit, morningSun, skyAt } from '../../src/domain/sky/dayCycle';
 import { MAX_ALOFT, ROUND, burstLife, shell, showOn } from '../../src/domain/sky/fireworksShow';
 
 describe('the day', () => {
@@ -17,6 +17,22 @@ describe('the day', () => {
   });
   it('swaps sun and moon only while the light is faint', () => {
     for (let hour = 0; hour < 24; hour += .01) if (moonlit(hour) !== moonlit(hour + .01)) expect(skyAt(hour).sunPower).toBeLessThan(.2);
+  });
+  it('brings the sun up out of the sea in the east, and on to where it stands all day', () => {
+    expect(morningSun(5.2)).toBeNull(); expect(morningSun(9)).toBeNull(); expect(morningSun(18)).toBeNull();
+    expect(morningSun(5.31)!.y).toBeLessThan(0); expect(morningSun(6.05)!.y).toBeGreaterThan(0);
+    let last = -1;
+    for (let hour = 5.3; hour < 9; hour += .05) {
+      const { x, y, z } = morningSun(hour)!;
+      expect(Math.hypot(x, y, z)).toBeCloseTo(1); expect(x).toBeLessThan(0); expect(y).toBeGreaterThanOrEqual(last); last = y;
+    }
+    // The light the region's midday is made with, (.5, -1, .45), comes from here.
+    const end = morningSun(8.999)!, noon = Math.hypot(.5, 1, .45);
+    expect(end.x).toBeCloseTo(-.5 / noon, 2); expect(end.y).toBeCloseTo(1 / noon, 2); expect(end.z).toBeCloseTo(-.45 / noon, 2);
+  });
+  it('shows the disc only in the morning', () => {
+    expect(skyAt(advanceClock(createWorldClock(), 0, 'dawn')).halo).toBeGreaterThan(.9);
+    for (const hour of [0, 4, 8, 12, 18, 22]) expect(skyAt(hour).halo).toBe(0);
   });
   it('takes its minutes to go round, and stands still when the sky is held', () => {
     const clock = createWorldClock(9);

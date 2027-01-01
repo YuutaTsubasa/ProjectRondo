@@ -9,6 +9,10 @@ export const MIRRORED = 4;
 export interface SkyState {
   /** The sea's own colour as a share of its colour by day, and how strongly sun or moon glitter on it. */
   sea: [r: number, g: number, b: number, glitter: number];
+  /** The way to the sun or the moon, and how strongly a low sun lays its road of light on the sea. */
+  orb: [x: number, y: number, z: number, road: number] | null;
+  /** The colour of that light on the sea. */
+  glint: [r: number, g: number, b: number];
   /** How far lamps and windows are lit. */
   lamps: number;
   /** The nearest lamps' lanterns: x, y, z and strength each. */
@@ -21,6 +25,6 @@ const states = new WeakMap<Scene, SkyState>();
 /** A scene's sky as the shaders see it. One that no day passes over stays in full daylight. */
 export function skyState(scene: Scene): SkyState {
   let state = states.get(scene);
-  if (!state) states.set(scene, state = { sea: [1, 1, 1, 1], lamps: 0, near: new Float32Array(LIT_LAMPS * 4), bursts: new Float32Array(MIRRORED * 4), burstLight: new Float32Array(MIRRORED * 4) });
+  if (!state) states.set(scene, state = { sea: [1, 1, 1, 1], orb: null, glint: [1, .95, .82], lamps: 0, near: new Float32Array(LIT_LAMPS * 4), bursts: new Float32Array(MIRRORED * 4), burstLight: new Float32Array(MIRRORED * 4) });
   return state;
 }
