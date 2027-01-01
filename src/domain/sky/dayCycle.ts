@@ -25,12 +25,19 @@ export interface SkyLight {
   readonly stars: number;
   /** How far the lamps and windows are lit. */
   readonly lamps: number;
+  /** The low sun's disc, the glow round it and its road of light on the sea. */
+  readonly halo: number;
+  /** What the sun or the moon glitters like on the sea. */
+  readonly glint: Rgb;
+  /** How thick the haze is, as a share of the haze by day. */
+  readonly haze: number;
 }
 
 const DAY: SkyLight = {
   horizon: [.576, .804, 1], low: [.306, .639, .961], high: [.11, .435, .863], zenith: [.059, .31, .706],
   sun: [1, .95, .84], sunPower: 2.9, ambient: [.80, .90, 1], ground: [.52, .50, .47], ambientPower: .36, fill: [.34, .38, .44],
   glow: 1, sea: [1, 1, 1], clouds: [0, 0, 0], cloudPower: 1, stars: 0, lamps: 0,
+  halo: 0, glint: [1, .95, .82], haze: 1,
 };
 const GOLDEN: SkyLight = {
   ...DAY, horizon: [1, .74, .50], low: [.86, .67, .66], high: [.36, .48, .78], zenith: [.12, .27, .60],
@@ -44,19 +51,35 @@ const NIGHT: SkyLight = {
   horizon: [.23, .34, .58], low: [.13, .21, .44], high: [.065, .105, .28], zenith: [.03, .05, .17],
   sun: [.55, .70, 1], sunPower: .7, ambient: [.42, .56, 1], ground: [.16, .19, .32], ambientPower: .26, fill: [.17, .22, .38],
   glow: .24, sea: [.20, .22, .34], clouds: [-.42, -.36, -.18], cloudPower: .5, stars: 1, lamps: 1,
+  halo: 0, glint: [1, .95, .82], haze: 1,
 };
-const DAWN: SkyLight = { ...DUSK, horizon: [.93, .62, .56], low: [.60, .50, .68], high: [.24, .32, .62], zenith: [.08, .15, .38], clouds: [-.06, -.24, -.18], stars: .1, lamps: .35 };
+const DAWN: SkyLight = { ...DUSK, horizon: [.78, .46, .46], low: [.44, .36, .57], high: [.16, .22, .49], zenith: [.055, .10, .30], clouds: [-.14, -.30, -.20], stars: .2, lamps: .5, halo: 0, glint: [1, .50, .28], haze: 1.35 };
+/** The sun on the edge of the sea. Its glow is added to this sky, which leaves room for it. */
+const SUNRISE: SkyLight = {
+  ...GOLDEN, horizon: [.92, .62, .47], low: [.68, .56, .66], high: [.32, .47, .78], zenith: [.11, .26, .60],
+  sun: [1, .64, .36], sunPower: 2.1, ambient: [.74, .74, 1], fill: [.28, .27, .37], glow: .72, sea: [.70, .62, .74], clouds: [.02, -.20, -.28], halo: 1, glint: [1, .60, .28], haze: 1.3,
+};
 
 /** The moon takes over from the sun, and gives way to it, while neither sheds light worth a shadow. */
 const DAWN_TURN = 5.3, DUSK_TURN = 18.9;
 const KEYS: readonly (readonly [hour: number, light: SkyLight])[] = [
-  [0, NIGHT], [4.5, NIGHT], [DAWN_TURN, DAWN], [6, { ...GOLDEN, lamps: 0 }], [7.2, DAY], [16.6, DAY], [18, GOLDEN], [DUSK_TURN, DUSK], [19.8, NIGHT], [24, NIGHT],
+  [0, NIGHT], [4.5, NIGHT], [DAWN_TURN, DAWN], [6, SUNRISE], [6.8, { ...GOLDEN, halo: .8, glint: [1, .78, .48] }], [8, DAY], [16.6, DAY], [18, GOLDEN], [DUSK_TURN, DUSK], [19.8, NIGHT], [24, NIGHT],
 ];
 
 export const HOURS = 24;
 export const wrapHour = (hour: number) => ((hour % HOURS) + HOURS) % HOURS;
 /** Whether the moon is the light in the sky. */
 export const moonlit = (hour: number) => { const h = wrapHour(hour); return h < DAWN_TURN || h >= DUSK_TURN; };
+
+/** Where the sun stands from nine in the morning on, and where it comes up: degrees from east towards south, and degrees up. */
+const NOON = { round: 42, up: 56 }, RISE = { round: 4, up: -3 }, MORNING_ENDS = 9;
+/** The way to the sun in the morning, or null when it stands where it does all day. East is -x and south -z. */
+export function morningSun(hour: number): { readonly x: number; readonly y: number; readonly z: number } | null {
+  const h = wrapHour(hour);
+  if (h < DAWN_TURN || h >= MORNING_ENDS) return null;
+  const x = (h - DAWN_TURN) / (MORNING_ENDS - DAWN_TURN), t = x * x * (3 - 2 * x), rad = Math.PI / 180, up = mix(RISE.up, NOON.up, t) * rad, round = mix(RISE.round, NOON.round, t) * rad;
+  return { x: -Math.cos(up) * Math.cos(round), y: Math.sin(up), z: -Math.cos(up) * Math.sin(round) };
+}
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 /** The sky and light at an hour of the day (0 to 24, wrapping). */
@@ -72,9 +95,9 @@ export function skyAt(hour: number): SkyLight {
 }
 
 /** The player's choice of sky: let the day go by, or hold it at one time. */
-export const SKY_CHOICES = ['flow', 'day', 'dusk', 'night'] as const;
+export const SKY_CHOICES = ['flow', 'dawn', 'day', 'dusk', 'night'] as const;
 export type SkyChoice = typeof SKY_CHOICES[number];
-const HELD: Record<Exclude<SkyChoice, 'flow'>, number> = { day: 10, dusk: 18.35, night: 21 };
+const HELD: Record<Exclude<SkyChoice, 'flow'>, number> = { dawn: 6.05, day: 10, dusk: 18.35, night: 21 };
 /** A day of the world lasts this many minutes of play: an hour a minute. */
 export const DAY_MINUTES = 24;
 const HOURS_PER_SECOND = HOURS / (DAY_MINUTES * 60);

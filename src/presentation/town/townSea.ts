@@ -48,17 +48,17 @@ class SeaPlugin extends MaterialPluginBase {
   dispose() { this.ripple.dispose(); this.shore.dispose(); }
   getUniforms() {
     return {
-      ubo: [{ name: 'seaArea', size: 4, type: 'vec4' }, { name: 'seaSun', size: 4, type: 'vec4' }, { name: 'seaSky', size: 4, type: 'vec4' }, { name: 'seaLight', size: 4, type: 'vec4' }, { name: 'seaBursts', size: 4, type: 'vec4', arraySize: MIRRORED }, { name: 'seaBurstLight', size: 4, type: 'vec4', arraySize: MIRRORED }],
-      fragment: `uniform vec4 seaArea; uniform vec4 seaSun; uniform vec4 seaSky; uniform vec4 seaLight; uniform vec4 seaBursts[${MIRRORED}]; uniform vec4 seaBurstLight[${MIRRORED}];`,
+      ubo: [{ name: 'seaArea', size: 4, type: 'vec4' }, { name: 'seaSun', size: 4, type: 'vec4' }, { name: 'seaSky', size: 4, type: 'vec4' }, { name: 'seaLight', size: 4, type: 'vec4' }, { name: 'seaOrb', size: 4, type: 'vec4' }, { name: 'seaGlint', size: 4, type: 'vec4' }, { name: 'seaBursts', size: 4, type: 'vec4', arraySize: MIRRORED }, { name: 'seaBurstLight', size: 4, type: 'vec4', arraySize: MIRRORED }],
+      fragment: `uniform vec4 seaArea; uniform vec4 seaSun; uniform vec4 seaSky; uniform vec4 seaLight; uniform vec4 seaOrb; uniform vec4 seaGlint; uniform vec4 seaBursts[${MIRRORED}]; uniform vec4 seaBurstLight[${MIRRORED}];`,
     };
   }
   bindForSubMesh(buffer: UniformBuffer) {
-    const sun = (this.scene.getLightByName('sun') as DirectionalLight | null)?.direction.normalizeToNew(), { r, g, b } = this.scene.fogColor;
+    const sky = skyState(this.scene), sun = (this.scene.getLightByName('sun') as DirectionalLight | null)?.direction.normalizeToNew(), { r, g, b } = this.scene.fogColor;
     buffer.updateFloat4('seaArea', ...this.area);
-    buffer.updateFloat4('seaSun', -(sun?.x ?? 0), -(sun?.y ?? -1), -(sun?.z ?? 0), this.time);
+    buffer.updateFloat4('seaSun', 0, 0, 0, this.time);
+    buffer.updateFloat4('seaOrb', ...(sky.orb ?? [-(sun?.x ?? 0), -(sun?.y ?? -1), -(sun?.z ?? 0), 0] as const)); buffer.updateFloat4('seaGlint', ...sky.glint, 0);
     // The map is taken straight down with an orthographic camera, where the sun's glare would bleach the sea.
     buffer.updateFloat4('seaSky', r, g, b, this.scene.activeCamera?.mode === Camera.ORTHOGRAPHIC_CAMERA ? 0 : 1);
-    const sky = skyState(this.scene);
     buffer.updateFloat4('seaLight', ...sky.sea); buffer.updateFloatArray('seaBursts', sky.bursts); buffer.updateFloatArray('seaBurstLight', sky.burstLight);
     buffer.setTexture('seaRipple', this.ripple); buffer.setTexture('seaShore', this.shore);
   }
@@ -67,7 +67,8 @@ class SeaPlugin extends MaterialPluginBase {
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: 'uniform sampler2D seaRipple; uniform sampler2D seaShore;',
       // Every speed is a multiple of 1 / PERIOD, so the wrap of the clock cannot be seen.
-      CUSTOM_FRAGMENT_BEFORE_FOG: `{
+      CUSTOM_FRAGMENT_BEFORE_FOG: `vec3 seaRoad = vec3(0.);
+{
   vec2 at = vPositionW.xz; float t = seaSun.w;
   vec3 eye = vEyePosition.xyz - vPositionW; float away = length(eye); eye /= away;
   // Small waves fade out before their tiles can line up towards the horizon.
@@ -85,8 +86,16 @@ class SeaPlugin extends MaterialPluginBase {
   vec3 up = reflect(-eye, n);
   vec3 sky = mix(seaSky.rgb, seaSky.rgb * vec3(.32, .58, .88), clamp(abs(up.y) * 1.7, 0., 1.));
   vec3 sea = mix(body, sky, fresnel * .72);
-  float sparkle = pow(max(dot(n, normalize(eye + seaSun.xyz)), 0.), 260.);
-  sea += vec3(1., .95, .82) * sparkle * 1.1 * seaSky.w * seaLight.w;
+  float sparkle = pow(max(dot(n, normalize(eye + seaOrb.xyz)), 0.), 260.);
+  sea += seaGlint.rgb * sparkle * 1.1 * seaSky.w * seaLight.w;
+  // A low sun: a road of broken light from the horizon to the viewer. Haze does not dim it, so it reaches the sun.
+  if (seaOrb.w > 0.) {
+    vec3 back = normalize(vec3(up.x, abs(up.y), up.z));
+    float aside = length(normalize(back.xz + 1e-5) - normalize(seaOrb.xz)), over = back.y - max(seaOrb.y, 0.);
+    float road = exp(-aside * aside * 38. - over * over * 7.) * smoothstep(-.035, .01, seaOrb.y), warm = exp(-aside * aside * 3.5) * .16;
+    float glints = smoothstep(.42, .74, crest + (1. - middle) * .1);
+    seaRoad = seaGlint.rgb * seaOrb.w * seaSky.w * (road * (.16 + glints * 1.15) + warm);
+  }
   // Fireworks: each open burst lies on the water as a broken streak of its own colour.
   for (int i = 0; i < ${MIRRORED}; i++) if (seaBursts[i].w > 0.) {
     vec3 to = seaBursts[i].xyz - vPositionW; float off = length(to); to /= off;
@@ -99,6 +108,7 @@ class SeaPlugin extends MaterialPluginBase {
   float roll = smoothstep(.86, 1., sin(shore * 1.15 + wave.a * 3. + t * ${(2 * Math.PI * 111 / PERIOD).toFixed(9)})) * smoothstep(.45, .75, chop.a) * (1. - smoothstep(2., 9., shore));
   color.rgb = mix(sea, vec3(.90, .96, .98) * seaLight.rgb, clamp(edge * .8 + roll * .5, 0., .85));
 }`,
+      CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR: 'color.rgb += seaRoad;',
     };
   }
 }

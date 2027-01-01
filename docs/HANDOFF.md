@@ -1467,10 +1467,13 @@ What grows and stands in the lands, as seen on foot and from the island train.
 
 - **The clock.** `src/domain/sky/dayCycle.ts` holds the hours, their colours and the world's clock: an hour a minute of play,
   so a day is 24 minutes. It starts at 9:00 with the page and outlives the region scene, so a stage does not turn it back; it is not saved.
-  Settings > display > sky (`displayPreferences.sky`) holds it at day, dusk or night. Midday is exactly what `applyClearDay` and `balanceLight` make.
+  Settings > display > sky (`displayPreferences.sky`) holds it at sunrise, day, dusk or night. Midday is exactly what `applyClearDay` and `balanceLight` make.
 - **The light.** `src/presentation/sky/daySky.ts` moves the one shadow light, the ambient, fog, sky gradient, clouds and sea. Sun and moon
   swap direction at 5:18 and 18:54, when the light is too faint for its shadows to be seen jumping. Many materials carry a painted-in
   `emissiveColor` as fill light: it is found once and scaled down at night. A material that is a light itself must have a name `OWN_LIGHT` matches.
+- **Sunrise** (`morningSun`, `risingSun.ts`; 2027-01-02). From 5:18 to 9:00 the sun climbs out of the sea in the east to where midday has it, and
+  the shadows turn with it; its light never comes from lower than `LOWEST`. The disc and its glow are one additive cap of the sky, and the sea's shader
+  lays a road of light under it, added after the fog so that it reaches the horizon. Settings > display > sky can hold it at 6:03. The evening has no disc: the sun would set over land.
 - **Rooms** (`indoorsAt`) and the baked map always get midday light.
 - **Lamps and windows** (`nightLights.ts`) are a material plugin, not lights: the 8 lamps nearest the view warm the stone, and dark blue
   upright panes glow. Which model shines how is in `MODELS`. The trains' panes glow unless the player is aboard.
