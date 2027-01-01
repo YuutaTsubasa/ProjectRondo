@@ -53,7 +53,7 @@ const NIGHT: SkyLight = {
   glow: .24, sea: [.20, .22, .34], clouds: [-.42, -.36, -.18], cloudPower: .5, stars: 1, lamps: 1,
   halo: 0, glint: [1, .95, .82], haze: 1,
 };
-const DAWN: SkyLight = { ...DUSK, horizon: [.78, .46, .46], low: [.44, .36, .57], high: [.16, .22, .49], zenith: [.055, .10, .30], clouds: [-.14, -.30, -.20], stars: .2, lamps: .5, halo: .4, glint: [1, .50, .28], haze: 1.35 };
+const DAWN: SkyLight = { ...DUSK, horizon: [.78, .46, .46], low: [.44, .36, .57], high: [.16, .22, .49], zenith: [.055, .10, .30], clouds: [-.14, -.30, -.20], stars: .2, lamps: .5, halo: 0, glint: [1, .50, .28], haze: 1.35 };
 /** The sun on the edge of the sea. Its glow is added to this sky, which leaves room for it. */
 const SUNRISE: SkyLight = {
   ...GOLDEN, horizon: [.92, .62, .47], low: [.68, .56, .66], high: [.32, .47, .78], zenith: [.11, .26, .60],

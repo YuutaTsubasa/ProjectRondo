@@ -34,6 +34,10 @@ describe('the day', () => {
     expect(skyAt(advanceClock(createWorldClock(), 0, 'dawn')).halo).toBeGreaterThan(.9);
     for (const hour of [0, 4, 8, 12, 18, 22]) expect(skyAt(hour).halo).toBe(0);
   });
+  it('lets the glow grow from nothing, as no sun is shown before it comes up', () => {
+    for (let hour = 0; hour < 24; hour += .01) if (!morningSun(hour)) expect(skyAt(hour).halo).toBeLessThan(.01);
+    expect(skyAt(5.31).halo).toBeLessThan(.03); expect(skyAt(5.8).halo).toBeGreaterThan(.6);
+  });
   it('takes its minutes to go round, and stands still when the sky is held', () => {
     const clock = createWorldClock(9);
     expect(advanceClock(clock, DAY_MINUTES * 60 / 2, 'flow')).toBeCloseTo(21);
